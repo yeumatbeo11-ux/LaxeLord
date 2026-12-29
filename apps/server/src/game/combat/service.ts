@@ -7,7 +7,7 @@ import { CELL, MonsterObject, PlayerObject, type MapObject } from "../world/obje
 import { dieFrame } from "../world/wire.js";
 import { GOLD, type Effect } from "../items/data.js";
 import { weightOf } from "../items/inventory.js";
-import { bonusOf } from "./stats.js";
+import { bonusOf, loadBonus } from "./stats.js";
 import { combatData, type CombatData } from "./data.js";
 import {
   EffectOp,
@@ -31,6 +31,8 @@ const REGEN_EVERY = 3000;
 const REGEN_SHARE = 0.05;
 const OVER_TIME_EVERY = 1000;
 const PASSIVE = new Set([10001, 10002]);
+/** Stat n of the client's message is entry n - 1. */
+const SPENDABLE = ["strength", "condition", "agility", "intelligence", "wisdom"] as const;
 
 interface OverTime {
   effectId: number;
@@ -237,6 +239,27 @@ export class CombatService {
     ];
     s.sendAll(frames);
     if (p) this.w.emit(p, [levelFrame(c.id, c.level), hpMp(c.id, c.hp, c.mp, d.maxHp, d.maxMp)], { except: s });
+  }
+
+  /** One point raises a stat by one; false when the request is not allowed, with nothing changed. */
+  async spendStat(s: GameSession, stat: number, count: number): Promise<boolean> {
+    const key = SPENDABLE[stat - 1];
+    if (!s.char || !key || count < 1) return false;
+    return this.ctx.saves.transact(s.char, async ({ c }) => {
+      if (c.statPoints < count) return false;
+      c[key] += count;
+      c.statPoints -= count;
+      return true;
+    });
+  }
+
+  /** After the base stats changed: they decide the derived ones and whether worn items count. */
+  async refreshStats(s: GameSession): Promise<void> {
+    const c = s.char;
+    if (!c) return;
+    await loadBonus(this.ctx, c);
+    s.send(charUiFrame(c, this.derived(s), await weightOf(this.ctx, c.id)));
+    this.setVitals(s, c.hp, c.mp);
   }
 
   monsterReached(m: MonsterObject, target: MapObject, now: number): void {

@@ -1,9 +1,11 @@
 import type { Reader } from "@laxelore/protocol/reader.js";
 import type { Frame } from "@laxelore/protocol/framing.js";
 import { ClientMessage } from "@laxelore/protocol/ids.js";
+import { ItemMessage } from "@laxelore/protocol/item-codec.js";
 import { ProcessRequest } from "@laxelore/protocol/wire.js";
 import type { ServerContext } from "../../core/context.js";
 import type { GameSession } from "../../core/session.js";
+import { errorCode } from "../../core/wire.js";
 import { CELL, MonsterObject } from "../world/objects.js";
 import { worldOf } from "../world/service.js";
 import { combatOf, untouched, GAUGE_MAX, GAUGE_STEP, type CombatService, type Fighter } from "./service.js";
@@ -51,6 +53,20 @@ export function register(ctx: ServerContext): void {
     const req = r.u32(20);
     if (req !== ProcessRequest.reviveOnTheSpot && req !== ProcessRequest.reviveAtReturnPoint) return false;
     return revive(combat, s, req === ProcessRequest.reviveOnTheSpot);
+  });
+
+  ctx.on(ItemMessage.statPoint, async (s, r) => {
+    const c = s.char;
+    if (!c) return false;
+    let spent = false;
+    try {
+      spent = r.u32(8) === c.id && (await combat.spendStat(s, r.u16(28), r.u16(30)));
+    } catch (e) {
+      console.error("[combat] stat point:", e);
+    }
+    if (spent) await combat.refreshStats(s);
+    else s.send(errorCode(c.id, ItemMessage.statPoint, Err.cannot));
+    return true;
   });
 }
 

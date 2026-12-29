@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { eq } from "drizzle-orm";
 import { Reader } from "@laxelore/protocol/reader.js";
 import type { Frame } from "@laxelore/protocol/framing.js";
-import { decodeInventory, decodeItemUpdate, decodeMapItem, decodeMoney } from "@laxelore/protocol/item-codec.js";
+import { decodeInventory, decodeItemUpdate, decodeMapItem, decodeMoney, encodeStatPoint } from "@laxelore/protocol/item-codec.js";
 import {
   decodeAttack,
   decodeEffectChange,
@@ -19,7 +19,7 @@ import {
   encodeSelectCharacter,
   encodeWarp,
 } from "@laxelore/protocol/wire.js";
-import { ACCOUNT, PASSWORD, RawClient, startTestServer, type TestServer } from "../helpers.js";
+import { ACCOUNT, PASSWORD, RawClient, startTestServer, whileFailing, type TestServer } from "../helpers.js";
 import { Container, insertCharacter } from "../../src/core/characters.js";
 import { accounts, characters } from "../../src/core/schema.js";
 import * as tables from "../../src/db/tables.js";
@@ -394,6 +394,55 @@ test("level up on the final blow: 34028, 34026, 34022, 34023 and 34015 before th
     assert.deepEqual([row!.level, row!.hp], [4, 236], "saved on level-up, still in the world");
   } finally {
     combat.rng = rng;
+    game.close();
+  }
+});
+
+test("stat points: spent on the server, refused when not allowed, kept across a relog", async () => {
+  const charId = await makeChar("Lxstats");
+  const db = server.app.ctx.db;
+  await db.update(characters).set({ statPoints: 5 }).where(eq(characters.id, charId));
+  const row = async () => (await db.select().from(characters).where(eq(characters.id, charId)))[0]!;
+  const FIELDS = ["strength", "condition", "agility", "intelligence", "wisdom"] as const;
+  const values = (c: Record<(typeof FIELDS)[number] | "statPoints", number>): number[] => [...FIELDS.map((k) => c[k]), c.statPoints];
+  let { game, init } = await enter(charId);
+  const me = decodeMyCharacter(reader(31021, init.body)).stats;
+  const base = values(me);
+  const spend = async (stat: number, count: number, owner = charId): Promise<Frame> => {
+    const { id, body } = encodeStatPoint(owner, charId, stat, count);
+    game.send(id, body);
+    return (await until(game, (f) => f.id === 34022 || f.id === 34050)).hit;
+  };
+  try {
+    const refused = async (what: string, stat: number, count: number, owner?: number): Promise<void> => {
+      const f = await spend(stat, count, owner);
+      assert.deepEqual([f.id, reader(f.id, f.body).u32(16)], [34050, 34027], what);
+      assert.deepEqual(values(await row()), base, what);
+    };
+    await refused("more than available", 1, 6);
+    await refused("zero", 1, 0);
+    await refused("negative", 1, -1);
+    await refused("stat 0", 0, 1);
+    await refused("stat 6", 6, 1);
+    await refused("another character", 1, 1, charId + 1);
+    await whileFailing(db, "update", "characters", () => refused("the save fails", 1, 1));
+
+    const ui = decodeStats(reader(34022, (await spend(2, 2)).body));
+    const want = [base[0]!, base[1]! + 2, base[2]!, base[3]!, base[4]!, 3];
+    assert.deepEqual(values(ui), want);
+    assert.equal(ui.maxHp, me.maxHp + 20);
+    const { hit: vitals } = await until(game, (f) => f.id === 34023);
+    assert.equal(reader(34023, vitals.body).u16(24), me.maxHp + 20);
+    assert.deepEqual(values(await row()), want, "saved at once");
+    for (const stat of [1, 3, 5]) assert.equal((await spend(stat, 1)).id, 34022);
+    const spent = [base[0]! + 1, base[1]! + 2, base[2]! + 1, base[3]!, base[4]! + 1, 0];
+    assert.equal((await spend(4, 1)).id, 34050, "none left");
+
+    game.close();
+    ({ game, init } = await enter(charId));
+    const again = decodeMyCharacter(reader(31021, init.body)).stats;
+    assert.deepEqual(values(again), spent);
+  } finally {
     game.close();
   }
 });
