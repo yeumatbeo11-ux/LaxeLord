@@ -9,3 +9,4 @@ dist/
 
 # local dev settings
 *.local
+run.txt
