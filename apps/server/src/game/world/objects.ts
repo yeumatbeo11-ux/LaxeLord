@@ -175,6 +175,8 @@ export class GroundObject extends MapObject {
   ownerId: number;
   partyId = 0;
   readonly droppedAt: number;
+  /** Set while someone's pick-up is being written, so nobody else gets the same item. */
+  claimed = false;
 
   constructor(id: number, itemId: number, count: number, at: XY, ownerId: number, now: number) {
     super(id, at);

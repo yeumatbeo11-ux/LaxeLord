@@ -100,7 +100,7 @@ export function register(ctx: ServerContext): void {
     };
     const p = w.playerOf(s);
     const g = w.object(r.u32(18));
-    if (!p || !(g instanceof GroundObject) || g.mapId !== p.mapId) return fail(Err.gone);
+    if (!p || !(g instanceof GroundObject) || g.claimed || g.mapId !== p.mapId) return fail(Err.gone);
     const now = w.now();
     const at = p.at(now);
     const there = g.at(now);
@@ -115,9 +115,20 @@ export function register(ctx: ServerContext): void {
       w.removeObject(g);
       return true;
     }
-    const inv = await open(s);
-    const placed = await inv.add(g.itemId, g.count);
-    if (!placed) return fail(Err.noRoom);
+    g.claimed = true;
+    let placed: Place[] | null;
+    try {
+      const data = await itemData(ctx);
+      placed = await ctx.saves.transact(c, async ({ db }) => (await Inventory.open(db, c.id, data)).add(g.itemId, g.count));
+    } catch (e) {
+      console.error("[items] pick up:", e);
+      g.claimed = false;
+      return fail(Err.cannot);
+    }
+    if (!placed) {
+      g.claimed = false;
+      return fail(Err.noRoom);
+    }
     s.sendAll(placed.map((pl) => itemUpdate(c.id, ItemOp.picked, 0, EMPTY_SLOT, slotOf(s, pl))));
     w.removeObject(g);
     return true;

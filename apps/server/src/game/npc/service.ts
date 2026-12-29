@@ -1,6 +1,7 @@
 import type { Frame } from "@laxelore/protocol/framing.js";
 import type { ItemSlot } from "@laxelore/protocol/item-codec.js";
 import type { ServerContext } from "../../core/context.js";
+import type { CharacterTx } from "../../core/saves.js";
 import type { GameSession } from "../../core/session.js";
 import { NpcObject, worldOf, type WorldService } from "../world/index.js";
 import { Box, Container, type Change } from "./bag.js";
@@ -34,6 +35,12 @@ export interface NearNpc {
   info: NpcInfo;
 }
 
+/** One economy operation: everything inside goes through `db`, the outer connection would deadlock. */
+export interface Op extends CharacterTx {
+  readonly s: GameSession;
+  readonly data: NpcData;
+}
+
 export class NpcService {
   readonly ctx: ServerContext;
   readonly world: WorldService;
@@ -62,8 +69,13 @@ export class NpcService {
     return s.state<NpcSession>("npc", () => ({ sold: new Map(), storageNpc: 0, quests: undefined }));
   }
 
-  open(s: GameSession, box: number): Promise<Container> {
-    return Container.open(this.ctx.db, s.charId, box);
+  async transact(s: GameSession, work: (op: Op) => Promise<Frame[]>): Promise<Frame[]> {
+    const data = await this.tables();
+    return this.ctx.saves.transact(s.char!, (t) => work({ ...t, s, data }));
+  }
+
+  open(op: Op, box: number): Promise<Container> {
+    return Container.open(op.db, op.c.id, box);
   }
 
   async near(s: GameSession, objectId: number, reach = REACH): Promise<NearNpc | undefined> {
@@ -78,23 +90,22 @@ export class NpcService {
     return info && { objectId, info };
   }
 
-  async weight(s: GameSession, bag?: Container): Promise<number> {
-    const data = await this.tables();
-    const [b, e] = await Promise.all([bag ?? this.open(s, Box.bag), this.open(s, Box.equipment)]);
-    return b.weight(data) + e.weight(data);
+  async weight(op: Op, bag?: Container): Promise<number> {
+    const b = bag ?? (await this.open(op, Box.bag));
+    const e = await this.open(op, Box.equipment);
+    return b.weight(op.data) + e.weight(op.data);
   }
 
-  async charUi(s: GameSession, bag?: Container): Promise<Frame> {
-    const c = s.char!;
+  async charUi(op: Op, bag?: Container): Promise<Frame> {
+    const { c } = op;
     const derived = this.ctx.rules.deriveStats(c);
-    const weight = await this.weight(s, bag);
+    const weight = await this.weight(op, bag);
     return charUi({ c, derived, weight, hp: Math.min(c.hp, derived.maxHp), mp: Math.min(c.mp, derived.maxMp) });
   }
 
-  async gainExp(s: GameSession, amount: number): Promise<Frame[]> {
-    const c = s.char!;
+  async gainExp(op: Op, amount: number): Promise<Frame[]> {
+    const { s, c, data } = op;
     if (amount <= 0) return [];
-    const data = await this.tables();
     c.exp += amount;
     const out = [exp(c.id, c.exp)];
     const next = data.levelFor(c.exp);
@@ -106,14 +117,12 @@ export class NpcService {
     const d = this.ctx.rules.deriveStats(c);
     c.hp = d.maxHp;
     c.mp = d.maxMp;
-    out.push(level(c.id, c.level, c.exp, c.statPoints), await this.charUi(s), skillBook(c.id, c.skills, c.skillPoints));
-    const me = this.world.playerOf(s);
-    if (me) this.world.emit(me, level(c.id, c.level));
+    out.push(level(c.id, c.level, c.exp, c.statPoints), await this.charUi(op), skillBook(c.id, c.skills, c.skillPoints));
+    op.onCommit(() => {
+      const me = this.world.playerOf(s);
+      if (me) this.world.emit(me, level(c.id, c.level));
+    });
     return out;
-  }
-
-  async save(s: GameSession): Promise<void> {
-    if (s.char) await this.ctx.saves.save(s.char);
   }
 
   remember(s: GameSession, npcObject: number, sold: Sold): void {

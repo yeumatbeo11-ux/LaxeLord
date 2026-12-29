@@ -1,7 +1,8 @@
+import { sql } from "drizzle-orm";
 import { WebSocket } from "ws";
 import { FrameDecoder, encodeFrame, type Frame } from "@laxelore/protocol/framing.js";
 import { startApp, type App } from "../src/app.js";
-import { openDatabase } from "../src/db/client.js";
+import { openDatabase, type Db } from "../src/db/client.js";
 import { seedAccount, seedGameData } from "../src/db/seed-data.js";
 import { loadConfig, type Config } from "../src/config.js";
 
@@ -29,6 +30,17 @@ export async function startTestServer(config: Partial<Config> = {}): Promise<Tes
       await database.close();
     },
   };
+}
+
+/** Every such write to the table fails inside the DB while `work` runs. */
+export async function whileFailing(db: Db, write: "insert" | "update", table: string, work: () => Promise<void>): Promise<void> {
+  await db.execute(sql`create or replace function test_fail() returns trigger language plpgsql as $$ begin raise exception 'simulated failure'; end $$`);
+  await db.execute(sql.raw(`create trigger test_fail before ${write} on ${table} for each row execute function test_fail()`));
+  try {
+    await work();
+  } finally {
+    await db.execute(sql.raw(`drop trigger test_fail on ${table}`));
+  }
 }
 
 export class RawClient {

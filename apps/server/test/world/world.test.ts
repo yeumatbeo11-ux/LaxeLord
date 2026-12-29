@@ -2,11 +2,12 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { eq } from "drizzle-orm";
+import { ServerMessage } from "@laxelore/protocol/ids.js";
 import { Reader } from "@laxelore/protocol/reader.js";
 import type { Frame } from "@laxelore/protocol/framing.js";
 import { decodeMonster, decodeNpc, decodePlayer, decodeMove, encodeGameServerLogin, encodeLogin, encodeSelectCharacter, encodeWarp } from "@laxelore/protocol/wire.js";
-import { ACCOUNT, PASSWORD, RawClient, startTestServer, type TestServer } from "../helpers.js";
-import { insertCharacter } from "../../src/core/characters.js";
+import { ACCOUNT, PASSWORD, RawClient, startTestServer, whileFailing, type TestServer } from "../helpers.js";
+import { insertCharacter, loadItems } from "../../src/core/characters.js";
 import { accounts, characters } from "../../src/core/schema.js";
 import { seedAccount } from "../../src/db/seed-data.js";
 import { observed } from "../../src/game/world/data.js";
@@ -441,4 +442,52 @@ test("teleport through the service: 33512 for what it saw, Warp type 4, arrival 
   const row = await saved(charId, (c) => c.mapId === 40003);
   assert.deepEqual([row.x / CELL, row.y / CELL], [583, 60]);
   await dropChars(accountId);
+});
+
+test("an item on the ground goes to one player only, and stays there when picking it up fails", async (t) => {
+  t.mock.method(console, "error", () => {});
+  const { ctx } = server.app;
+  const a = await makeChar(accountId, 40006, 300, 300);
+  const b = await makeChar(otherId, 40006, 300, 300);
+  const A = await enter(ACCOUNT, a);
+  const B = await enter(OTHER, b);
+  const w = worldOf(ctx);
+  const g = w.dropItem(40006, { x: 300 * CELL, y: 300 * CELL }, 5111001, 3, 0)!;
+  const pick = (charId: number): Uint8Array => {
+    const body = new Uint8Array(18);
+    const v = new DataView(body.buffer);
+    v.setUint32(0, 22, true);
+    v.setUint32(4, charId, true);
+    v.setUint16(12, 10, true);
+    v.setUint32(14, g.id, true);
+    return body;
+  };
+  const isError = (f: Frame): boolean => f.id === ServerMessage.ReceiveErrorCode;
+  let release = (): void => {};
+  try {
+    await whileFailing(ctx.db, "insert", "character_items", async () => {
+      A.game.send(34045, pick(a));
+      await until(A.game, isError);
+    });
+    assert.equal(w.object(g.id), g);
+
+    void ctx.saves.run(a, () => new Promise<void>((r) => (release = r)));
+    A.game.send(34045, pick(a));
+    const end = Date.now() + 2000;
+    while (!g.claimed && Date.now() < end) await new Promise((r) => setTimeout(r, 5));
+    B.game.send(34045, pick(b));
+    await until(B.game, isError);
+    release();
+    await until(A.game, (f) => f.id === 34034);
+    assert.equal(w.object(g.id), undefined);
+    assert.deepEqual((await loadItems(ctx.db, a, 1)).map((i) => [i.itemId, i.count]), [[5111001, 3]]);
+    assert.deepEqual(await loadItems(ctx.db, b, 1), []);
+  } finally {
+    release();
+    A.game.close();
+    B.game.close();
+    await new Promise((r) => setTimeout(r, 200));
+    await dropChars(accountId);
+    await dropChars(otherId);
+  }
 });

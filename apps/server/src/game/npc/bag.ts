@@ -57,6 +57,20 @@ export class Container {
     return this.slots.reduce((n, r) => n + (r === null ? most : plain(r, itemId) ? Math.max(0, most - r.count) : 0), 0);
   }
 
+  /** Whether all of these fit together; `room` alone would promise the same free slot to each. */
+  fits(items: [number, number][], data: NpcData): boolean {
+    const want = new Map<number, number>();
+    for (const [itemId, count] of items) if (count > 0) want.set(itemId, (want.get(itemId) ?? 0) + count);
+    const free = this.slots.filter((r) => r === null).length;
+    let used = 0;
+    for (const [itemId, count] of want) {
+      const most = data.maxStack(itemId);
+      const stacked = this.room(itemId, data) - free * most;
+      used += Math.ceil(Math.max(0, count - stacked) / most);
+    }
+    return used <= free;
+  }
+
   weight(data: NpcData): number {
     return this.slots.reduce((n, r) => n + (r ? r.count * data.weight(r.itemId) : 0), 0);
   }

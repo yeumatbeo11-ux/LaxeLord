@@ -6,7 +6,7 @@ import { Reader } from "@laxelore/protocol/reader.js";
 import type { Frame } from "@laxelore/protocol/framing.js";
 import { decodeInitCharacter, decodeInventory, makeItem, type Item } from "@laxelore/protocol/item-codec.js";
 import { decodeMyCharacter, encodeGameServerLogin, encodeLogin, encodeSelectCharacter, encodeWarp } from "@laxelore/protocol/wire.js";
-import { ACCOUNT, PASSWORD, RawClient } from "../helpers.js";
+import { ACCOUNT, PASSWORD, RawClient, whileFailing } from "../helpers.js";
 import { startApp, type App } from "../../src/app.js";
 import { openDatabase, type Database } from "../../src/db/client.js";
 import { seedAccount, seedGameData } from "../../src/db/seed-data.js";
@@ -15,7 +15,9 @@ import { insertCharacter, type NewItemRow } from "../../src/core/characters.js";
 import { characters } from "../../src/core/schema.js";
 import { NpcObject, worldOf } from "../../src/game/world/index.js";
 import { npcOf, questKill } from "../../src/game/npc/index.js";
+import { Container } from "../../src/game/npc/bag.js";
 import { characterQuests, characterStorage } from "../../src/game/npc/schema.js";
+import { characterItems } from "../../src/game/items/schema.js";
 
 interface FixtureFrame {
   line: number;
@@ -323,4 +325,126 @@ test("Wheena's storage: open, store and take out an item and gold", async () => 
   const [kept] = await app.ctx.db.select().from(characterStorage).where(eq(characterStorage.characterId, CHAR));
   assert.equal(kept?.money, 0);
   await leave(c);
+});
+
+/** What an economy operation may touch, as the DB has it. */
+async function stored() {
+  const { db } = app.ctx;
+  const [row] = await db.select().from(characters).where(eq(characters.id, CHAR));
+  const items = await db.select().from(characterItems).where(eq(characterItems.characterId, CHAR)).orderBy(characterItems.id);
+  const quests = await db.select().from(characterQuests).where(eq(characterQuests.characterId, CHAR));
+  const { money, exp, level, statPoints, skillPoints, skills } = row!;
+  return { money, exp, level, statPoints, skillPoints, skills, items, quests };
+}
+
+const frameAt = (part: Part, line: number): FixtureFrame => fixture[part].find((f) => f.line === line && f.dir === "c2s")!;
+
+test("a buy that fails after the item was added leaves gold and bag as they were; the next one works", async (t) => {
+  const log = t.mock.method(console, "error", () => {});
+  await makeLxteste1({ bag: Array(60).fill(null), level: 3, money: 500, at: [349, 296] });
+  const c = await enter();
+  const pirro = besideNpc(41121);
+  const s = app.ctx.online.get(accountId)!;
+  const request = frameAt("shopPirro", 8033);
+  const body = patch(bytes(request), 20, PIRRO, pirro);
+  await app.ctx.saves.save(s.char!);
+  const before = await stored();
+  await whileFailing(app.ctx.db, "update", "characters", async () => {
+    c.send(request.id, body);
+    const [refused] = await ours(c, 1);
+    assert.deepEqual([refused!.id, reader(refused!).u16(18)], [34034, 130]);
+  });
+  assert.equal(log.mock.callCount(), 1);
+  assert.equal(s.char!.money, 500);
+  assert.deepEqual(await stored(), before);
+
+  c.send(request.id, body);
+  await ours(c, 3);
+  const after = await stored();
+  assert.ok(after.money < 500);
+  assert.equal(after.money, s.char!.money);
+  assert.equal(after.items.length, before.items.length + 1);
+  await leave(c);
+});
+
+test("a quest turn-in that fails or has no room for every reward grants nothing", async (t) => {
+  t.mock.method(console, "error", () => {});
+  const bag: (Item | null)[] = Array.from({ length: 60 }, () => makeItem(2180001));
+  bag[59] = null;
+  await makeLxteste1({ bag, level: 1, exp: 0, money: 10, at: [357, 450] });
+  await app.ctx.db.insert(characterQuests).values({ characterId: CHAR, questId: 10010, state: 1, progress: [0, 0, 0, 0] });
+  const n = npcOf(app.ctx);
+  const q = (await n.tables()).quests.get(10010)!;
+  const real = { ...q };
+  const c = await enter();
+  besideNpc(41325);
+  const s = app.ctx.online.get(accountId)!;
+  const request = frameAt("nia", 7392);
+  const refused = async (): Promise<void> => {
+    c.send(request.id, bytes(request));
+    const [f] = await ours(c, 1);
+    assert.deepEqual([f!.id, reader(f!).u32(16)], [34017, 1]);
+  };
+  const live = () => {
+    const { money, exp, level, statPoints, skillPoints, skills } = s.char!;
+    return { money, exp, level, statPoints, skillPoints, skills, quest: structuredClone(n.session(s).quests!.get(10010)) };
+  };
+  try {
+    await app.ctx.saves.save(s.char!);
+    const [before, memory] = [await stored(), live()];
+    // One free slot: each reward fits alone, not both.
+    Object.assign(q, { items: [[2180001, 1], [2123001, 1]], money: 40, exp: 5000 });
+    await refused();
+    assert.deepEqual([await stored(), live()], [before, memory]);
+
+    q.items = [[2180001, 1]];
+    await whileFailing(app.ctx.db, "update", "characters", refused);
+    assert.deepEqual([await stored(), live()], [before, memory]);
+
+    c.send(request.id, bytes(request));
+    await ours(c, 6);
+    const after = await stored();
+    assert.deepEqual([after.money, after.exp, after.quests[0]!.state], [50, 5000, 2]);
+    assert.ok(after.level > 1);
+    assert.equal(after.items.length, before.items.length + 1);
+    const { quest, ...row } = live();
+    assert.deepEqual(row, { money: after.money, exp: after.exp, level: after.level, statPoints: after.statPoints, skillPoints: after.skillPoints, skills: after.skills });
+    assert.equal(quest!.state, 2);
+  } finally {
+    Object.assign(q, real);
+    await leave(c);
+  }
+});
+
+test("storing gold that fails halfway keeps it in the bag", async (t) => {
+  t.mock.method(console, "error", () => {});
+  await makeLxteste1({ level: 3, money: 262, at: [348, 248] });
+  const c = await enter();
+  const s = app.ctx.online.get(accountId)!;
+  npcOf(app.ctx).session(s).storageNpc = besideNpc(41180);
+  const request = frameAt("storage", 9490);
+  await whileFailing(app.ctx.db, "update", "characters", async () => {
+    c.send(request.id, bytes(request));
+    const [f] = await ours(c, 1);
+    assert.deepEqual([f!.id, reader(f!).u32(16)], [34013, 703]);
+  });
+  assert.equal(s.char!.money, 262);
+  assert.equal((await stored()).money, 262);
+  assert.deepEqual(await app.ctx.db.select().from(characterStorage).where(eq(characterStorage.characterId, CHAR)), []);
+  await leave(c);
+});
+
+test("fits counts what stacks take before asking for free slots", async () => {
+  const data = await npcOf(app.ctx).tables();
+  const most = data.maxStack(5111002);
+  assert.ok(most > 1);
+  const bag: (Item | null)[] = Array.from({ length: 60 }, () => makeItem(2180001));
+  bag[0] = makeItem(5111002, most - 1);
+  bag[1] = null;
+  await makeLxteste1({ bag, at: [357, 450] });
+  const box = await Container.open(app.ctx.db, CHAR, 1);
+  assert.equal(box.fits([[5111002, 1], [2180001, 1]], data), true);
+  assert.equal(box.fits([[5111002, 1], [5111002, 1], [2180001, 1]], data), false);
+  assert.equal(box.fits([[5111002, most + 1]], data), true);
+  assert.equal(box.fits([[5111002, most + 2]], data), false);
 });

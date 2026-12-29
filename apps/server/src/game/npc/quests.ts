@@ -1,16 +1,17 @@
 import { and, eq } from "drizzle-orm";
 import type { Frame } from "@laxelore/protocol/framing.js";
 import type { Reader } from "@laxelore/protocol/reader.js";
-import type { GameSession } from "../../core/session.js";
+import type { Db } from "../../db/client.js";
+import type { CharacterRow, GameSession } from "../../core/session.js";
 import { announce, questBook } from "../../core/wire.js";
 import { characterQuests } from "./schema.js";
 import { Box, type Change, type Container } from "./bag.js";
 import { QuestWhat, type NpcData, type QuestDef } from "./data.js";
-import { own, type NpcService, type QuestState } from "./service.js";
+import { own, type NpcService, type Op, type QuestState } from "./service.js";
 import { NO_CHOICE, handedIn, ItemOp, itemUpdate, money, processEcho, questBlock, questProgress, type QuestBlock } from "./wire.js";
 
 const MAX_ACTIVE = 25;
-const REFUSED = 1;
+export const REFUSED = 1;
 const ACTIVE = 1;
 const DONE = 2;
 const COMPLETED_PREFIX = "Quest completed: ";
@@ -22,12 +23,19 @@ const counted = (q: QuestDef): boolean =>
 
 const carried = (q: QuestDef): [number, number][] => (q.what ? [] : q.bring);
 
-export async function quests(n: NpcService, s: GameSession): Promise<Map<number, QuestState>> {
+export async function quests(n: NpcService, s: GameSession, db: Db): Promise<Map<number, QuestState>> {
   const st = n.session(s);
   if (st.quests) return st.quests;
-  const rows = await n.ctx.db.select().from(characterQuests).where(eq(characterQuests.characterId, s.charId));
-  st.quests = new Map(rows.map((r) => [r.questId, { state: r.state, progress: r.progress }]));
-  return st.quests;
+  const rows = await db.select().from(characterQuests).where(eq(characterQuests.characterId, s.charId));
+  // An operation may have committed its map while the rows loaded.
+  return (st.quests ??= new Map(rows.map((r) => [r.questId, { state: r.state, progress: r.progress }])));
+}
+
+/** The operation's own copy, which becomes the session's quest map on commit. */
+async function draftQuests(n: NpcService, op: Op): Promise<Map<number, QuestState>> {
+  const all = structuredClone(await quests(n, op.s, op.db));
+  op.onCommit(() => (n.session(op.s).quests = all));
+  return all;
 }
 
 export function block(q: QuestDef, st: QuestState): QuestBlock {
@@ -41,9 +49,7 @@ export function block(q: QuestDef, st: QuestState): QuestBlock {
   };
 }
 
-export async function book(n: NpcService, s: GameSession): Promise<Frame> {
-  const data = await n.tables();
-  const all = await quests(n, s);
+export function book(data: NpcData, s: GameSession, all: Map<number, QuestState>): Frame {
   const active = [...all].filter(([, st]) => st.state === ACTIVE);
   const completed = [...all].filter(([, st]) => st.state === DONE).map(([id]) => id);
   return questBook(
@@ -56,24 +62,22 @@ export async function book(n: NpcService, s: GameSession): Promise<Frame> {
   );
 }
 
-async function save(n: NpcService, s: GameSession, questId: number, st: QuestState | undefined): Promise<void> {
-  const db = n.ctx.db;
-  const where = and(eq(characterQuests.characterId, s.charId), eq(characterQuests.questId, questId));
+async function save({ db, c }: Op, questId: number, st: QuestState | undefined): Promise<void> {
+  const where = and(eq(characterQuests.characterId, c.id), eq(characterQuests.questId, questId));
   if (!st) {
     await db.delete(characterQuests).where(where);
     return;
   }
   await db
     .insert(characterQuests)
-    .values({ characterId: s.charId, questId, state: st.state, progress: st.progress })
+    .values({ characterId: c.id, questId, state: st.state, progress: st.progress })
     .onConflictDoUpdate({ target: [characterQuests.characterId, characterQuests.questId], set: { state: st.state, progress: st.progress } });
 }
 
 const added = (s: GameSession, changes: Change[]): Frame[] =>
   changes.map((ch) => itemUpdate(s.charId, ItemOp.added, undefined, own(s, Box.bag, ch)));
 
-function mayAccept(q: QuestDef, s: GameSession, all: Map<number, QuestState>): boolean {
-  const c = s.char!;
+function mayAccept(q: QuestDef, c: CharacterRow, all: Map<number, QuestState>): boolean {
   const active = [...all.values()].filter((st) => st.state === ACTIVE).length;
   return (
     !all.has(q.id) &&
@@ -84,26 +88,35 @@ function mayAccept(q: QuestDef, s: GameSession, all: Map<number, QuestState>): b
   );
 }
 
-export async function accept(n: NpcService, s: GameSession, r: Reader): Promise<Frame[]> {
-  const data = await n.tables();
+/** After `fits` said yes; should it be wrong, the throw rolls everything back. */
+async function grant(bag: Container, items: [number, number][], data: NpcData): Promise<Change[]> {
+  const out: Change[] = [];
+  for (const [itemId, count] of items) {
+    const ch = await bag.add(itemId, count, data);
+    if (!ch) throw new Error(`no room for item ${itemId} x${count}`);
+    out.push(...ch);
+  }
+  return out;
+}
+
+export const accept = (n: NpcService, s: GameSession, r: Reader): Promise<Frame[]> => n.transact(s, (op) => acceptQuest(n, op, r));
+
+async function acceptQuest(n: NpcService, op: Op, r: Reader): Promise<Frame[]> {
+  const { s, c, data } = op;
   const npcId = r.u32(56);
   const q = data.quests.get(r.u32(88));
-  const all = await quests(n, s);
+  const all = await draftQuests(n, op);
   const request = r.frame.body;
-  if (!q || q.start !== npcId || !mayAccept(q, s, all)) return [processEcho(s.charId, request, REFUSED)];
-  const bag = await n.open(s, Box.bag);
-  const given: Change[] = [];
-  for (const [itemId, count] of carried(q)) {
-    const ch = await bag.add(itemId, count, data);
-    if (!ch) return [processEcho(s.charId, request, REFUSED)];
-    given.push(...ch);
-  }
+  if (!q || q.start !== npcId || !mayAccept(q, c, all)) return [processEcho(s.charId, request, REFUSED)];
+  const bag = await n.open(op, Box.bag);
+  if (!bag.fits(carried(q), data)) return [processEcho(s.charId, request, REFUSED)];
+  const given = await grant(bag, carried(q), data);
   const need = [0, 1, 2].map((i) => q.need[i]?.[1] ?? 0);
   if (q.what === QuestWhat.collect) need.forEach((v, i) => (need[i] = Math.max(0, v - bag.count(q.need[i]?.[0] ?? 0))));
   const st: QuestState = { state: ACTIVE, progress: [...need, counted(q) ? textSerial++ : 0] };
   all.set(q.id, st);
-  await save(n, s, q.id, st);
-  return [...added(s, given), processEcho(s.charId, request), await book(n, s)];
+  await save(op, q.id, st);
+  return [...added(s, given), processEcho(s.charId, request), book(data, s, all)];
 }
 
 function finished(q: QuestDef, st: QuestState, bag: Container): boolean {
@@ -111,63 +124,70 @@ function finished(q: QuestDef, st: QuestState, bag: Container): boolean {
   return !q.what || st.progress.slice(0, 3).every((left) => left <= 0);
 }
 
-export async function complete(n: NpcService, s: GameSession, r: Reader): Promise<Frame[]> {
-  const c = s.char!;
-  const data = await n.tables();
+export const complete = (n: NpcService, s: GameSession, r: Reader): Promise<Frame[]> => n.transact(s, (op) => completeQuest(n, op, r));
+
+async function completeQuest(n: NpcService, op: Op, r: Reader): Promise<Frame[]> {
+  const { s, c, data } = op;
   const npcId = r.u32(56);
   const q = data.quests.get(r.u32(88));
   const choice = r.u32(92);
-  const all = await quests(n, s);
+  const all = await draftQuests(n, op);
   const st = q && all.get(q.id);
   const request = r.frame.body;
-  const bag = await n.open(s, Box.bag);
+  const bag = await n.open(op, Box.bag);
   if (!q || !st || st.state !== ACTIVE || q.end !== npcId || !finished(q, st, bag)) return [processEcho(s.charId, request, REFUSED)];
   const pick = q.pick.length ? q.pick[Math.floor(choice / Math.max(1, q.pickStep))] : undefined;
   if (q.pick.length && (choice === NO_CHOICE || !pick)) return [processEcho(s.charId, request, REFUSED)];
   const rewards = [...q.items, ...(pick ? [pick] : [])];
   const taken = [...carried(q), ...(q.what === QuestWhat.collect ? q.need.filter(([t, k]) => t && k > 0) : [])];
+  if (!bag.fits(rewards, data)) return [processEcho(s.charId, request, REFUSED)];
   const out: Frame[] = [];
-  const changes: Change[] = [];
-  for (const [itemId, count] of rewards) {
-    const ch = await bag.add(itemId, count, data);
-    if (!ch) return [processEcho(s.charId, request, REFUSED)];
-    changes.push(...ch);
-  }
+  const changes = await grant(bag, rewards, data);
   for (const [itemId, count] of taken) changes.push(...(await bag.take(itemId, count)));
   out.push(...added(s, changes));
-  if (changes.length) out.push(await n.charUi(s, bag));
+  if (changes.length) out.push(await n.charUi(op, bag));
   c.money += q.money;
-  out.push(money(s.charId, c.money), ...(await n.gainExp(s, q.exp)));
+  out.push(money(s.charId, c.money), ...(await n.gainExp(op, q.exp)));
   st.state = DONE;
   st.progress = [];
-  await save(n, s, q.id, st);
-  await n.save(s);
-  out.push(handedIn(s.charId, q.id), await book(n, s));
+  await save(op, q.id, st);
+  out.push(handedIn(s.charId, q.id), book(data, s, all));
   if (!q.next) out.push(announce(COMPLETED_PREFIX + q.title, n.ctx.enc));
   return out;
 }
 
-export async function abandon(n: NpcService, s: GameSession, r: Reader): Promise<Frame[]> {
-  const data = await n.tables();
+export const abandon = (n: NpcService, s: GameSession, r: Reader): Promise<Frame[]> => n.transact(s, (op) => abandonQuest(n, op, r));
+
+async function abandonQuest(n: NpcService, op: Op, r: Reader): Promise<Frame[]> {
+  const { s, data } = op;
   const q = data.quests.get(r.u32(88));
-  const all = await quests(n, s);
+  const all = await draftQuests(n, op);
   const request = r.frame.body;
   if (!q || all.get(q.id)?.state !== ACTIVE) return [processEcho(s.charId, request, REFUSED)];
-  const bag = await n.open(s, Box.bag);
+  const bag = await n.open(op, Box.bag);
   const changes: Change[] = [];
   for (const [itemId, count] of carried(q)) changes.push(...(await bag.take(itemId, count)));
   all.delete(q.id);
-  await save(n, s, q.id, undefined);
-  return [...added(s, changes), processEcho(s.charId, request), await book(n, s)];
+  await save(op, q.id, undefined);
+  return [...added(s, changes), processEcho(s.charId, request), book(data, s, all)];
 }
 
 export async function advance(n: NpcService, s: GameSession, kinds: number[], target: number): Promise<Frame[]> {
   const data = await n.tables();
-  const all = await quests(n, s);
-  const out: Frame[] = [];
-  for (const [questId, st] of all) {
+  const tracked = (questId: number, st: QuestState): QuestDef | undefined => {
     const q = data.quests.get(questId);
-    if (!q || st.state !== ACTIVE || !kinds.includes(q.what)) continue;
+    return q && st.state === ACTIVE && kinds.includes(q.what) ? q : undefined;
+  };
+  // Runs on every kill and skill, mostly with nothing to count: no transaction for those.
+  if (![...(await quests(n, s, n.ctx.db))].some(([id, st]) => tracked(id, st))) return [];
+  return n.transact(s, (op) => count(n, op, tracked, target));
+}
+
+async function count(n: NpcService, op: Op, tracked: (questId: number, st: QuestState) => QuestDef | undefined, target: number): Promise<Frame[]> {
+  const out: Frame[] = [];
+  for (const [questId, st] of await draftQuests(n, op)) {
+    const q = tracked(questId, st);
+    if (!q) continue;
     let changed = false;
     q.need.forEach(([t], i) => {
       if (t === target && (st.progress[i] ?? 0) > 0) {
@@ -176,16 +196,16 @@ export async function advance(n: NpcService, s: GameSession, kinds: number[], ta
       }
     });
     if (!changed) continue;
-    await save(n, s, questId, st);
-    out.push(questProgress(s.charId, questId, block(q, st)));
+    await save(op, questId, st);
+    out.push(questProgress(op.s.charId, questId, block(q, st)));
   }
   return out;
 }
 
-export async function recount(n: NpcService, s: GameSession, bag?: Container): Promise<Frame[]> {
-  const data: NpcData = await n.tables();
-  const all = await quests(n, s);
-  const b = bag ?? (await n.open(s, Box.bag));
+export async function recount(n: NpcService, op: Op, bag?: Container): Promise<Frame[]> {
+  const { s, data } = op;
+  const all = await draftQuests(n, op);
+  const b = bag ?? (await n.open(op, Box.bag));
   const out: Frame[] = [];
   for (const [questId, st] of all) {
     const q = data.quests.get(questId);
@@ -196,7 +216,7 @@ export async function recount(n: NpcService, s: GameSession, bag?: Container): P
     });
     if (left.every((v, i) => v === (st.progress[i] ?? 0))) continue;
     st.progress = [...left, st.progress[3] ?? 0];
-    await save(n, s, questId, st);
+    await save(op, questId, st);
     out.push(questProgress(s.charId, questId, block(q, st)));
   }
   return out;

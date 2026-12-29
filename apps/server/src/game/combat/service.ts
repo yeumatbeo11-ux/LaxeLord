@@ -210,15 +210,19 @@ export class CombatService {
     const c = s.char;
     if (!c || amount <= 0) return;
     const data = await this.data();
-    c.exp += amount;
-    s.send(expFrame(c.id, c.exp, fromKill));
-    const was = c.level;
-    while (c.level < data.exp.length && c.exp >= data.expFor(c.level + 1)) {
-      c.level++;
-      c.statPoints += 5;
-      c.skillPoints += 1;
-    }
-    if (c.level === was) return;
+    // In the save queue: a quest reward being committed would otherwise overwrite this exp.
+    const leveled = await this.ctx.saves.run(c.id, () => {
+      c.exp += amount;
+      s.send(expFrame(c.id, c.exp, fromKill));
+      const was = c.level;
+      while (c.level < data.exp.length && c.exp >= data.expFor(c.level + 1)) {
+        c.level++;
+        c.statPoints += 5;
+        c.skillPoints += 1;
+      }
+      return c.level !== was;
+    });
+    if (!leveled) return;
     const d = this.derived(s);
     c.hp = d.maxHp;
     c.mp = d.maxMp;

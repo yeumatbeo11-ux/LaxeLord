@@ -115,6 +115,8 @@ async function portal(w: WorldService, s: GameSession, v: Viewer, fromId: number
     return true;
   };
   if (!src || !dst || price === undefined || !here || src.mapId !== here.id) return refuse();
+  // Loaded before paying: from the debit to the arrival nothing waits, so no save sees one without the other.
+  if (!(await w.map(dst.mapId))) return refuse();
   const at = v.player.at(now);
   const npc = [...here.objects.values()].find((o) => o instanceof NpcObject && o.templateId === src.npcId);
   const anchor: XY = npc ? npc.at(now) : { x: src.at[0]! * CELL, y: src.at[1]! * CELL };

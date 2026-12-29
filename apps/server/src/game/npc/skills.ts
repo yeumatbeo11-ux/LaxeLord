@@ -1,7 +1,7 @@
 import type { Frame } from "@laxelore/protocol/framing.js";
 import type { Reader } from "@laxelore/protocol/reader.js";
 import type { GameSession } from "../../core/session.js";
-import type { NpcService } from "./service.js";
+import type { NpcService, Op } from "./service.js";
 import { skillBook } from "./wire.js";
 
 export const SkillError = { maxLevel: 204, class: 24, level: 70, before: 201, points: 205, bookFull: 73 } as const;
@@ -22,9 +22,9 @@ const learnedLevel = (learned: number[], baseId: number): number => {
 
 const overlaps = (a: number, b: number): boolean => (a & b) !== 0;
 
-export async function learn(n: NpcService, s: GameSession, r: Reader): Promise<Frame[]> {
-  const c = s.char!;
-  const data = await n.tables();
+export const learn = (n: NpcService, s: GameSession, r: Reader): Promise<Frame[]> => n.transact(s, async (op) => learnSkill(op, r));
+
+function learnSkill({ c, data }: Op, r: Reader): Frame[] {
   const code = r.u16(28);
   const teacher = r.u32(24);
   const rule = data.skills.get(code);
@@ -42,6 +42,5 @@ export async function learn(n: NpcService, s: GameSession, r: Reader): Promise<F
   const at = c.skills.findIndex((k) => Math.floor(k / 10) === rule.baseId);
   c.skills = at >= 0 ? c.skills.map((k, i) => (i === at ? code : k)) : [...c.skills, code];
   c.skillPoints -= rule.points;
-  await n.save(s);
   return [skillBook(c.id, c.skills, c.skillPoints)];
 }

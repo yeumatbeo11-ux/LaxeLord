@@ -1,22 +1,21 @@
 import { eq } from "drizzle-orm";
 import type { Frame } from "@laxelore/protocol/framing.js";
 import type { ItemSlot } from "@laxelore/protocol/item-codec.js";
+import type { Db } from "../../db/client.js";
 import type { GameSession } from "../../core/session.js";
 import { Box, type Container } from "./bag.js";
 import { characterStorage } from "./schema.js";
 import { own, type NpcService } from "./service.js";
-import { ItemError } from "./shop.js";
+import { ItemError, refuse } from "./shop.js";
 import { ItemOp, itemUpdate, money, storage } from "./wire.js";
 
-const refuse = (s: GameSession, code: number): Frame => itemUpdate(s.charId, ItemOp.move, undefined, undefined, code);
-
-export async function storedMoney(n: NpcService, charId: number): Promise<number> {
-  const [row] = await n.ctx.db.select().from(characterStorage).where(eq(characterStorage.characterId, charId)).limit(1);
+async function storedMoney(db: Db, charId: number): Promise<number> {
+  const [row] = await db.select().from(characterStorage).where(eq(characterStorage.characterId, charId)).limit(1);
   return row?.money ?? 0;
 }
 
-async function saveMoney(n: NpcService, charId: number, total: number): Promise<void> {
-  await n.ctx.db
+async function saveMoney(db: Db, charId: number, total: number): Promise<void> {
+  await db
     .insert(characterStorage)
     .values({ characterId: charId, money: total })
     .onConflictDoUpdate({ target: characterStorage.characterId, set: { money: total } });
@@ -24,8 +23,10 @@ async function saveMoney(n: NpcService, charId: number, total: number): Promise<
 
 export async function openStorage(n: NpcService, s: GameSession, objectId: number): Promise<Frame[]> {
   n.session(s).storageNpc = objectId;
-  const box = await n.open(s, Box.storage);
-  return [storage(s.charId, await storedMoney(n, s.charId), box.items())];
+  return n.transact(s, async (op) => {
+    const box = await n.open(op, Box.storage);
+    return [storage(s.charId, await storedMoney(op.db, s.charId), box.items())];
+  });
 }
 
 async function atStorage(n: NpcService, s: GameSession): Promise<boolean> {
@@ -36,29 +37,29 @@ async function atStorage(n: NpcService, s: GameSession): Promise<boolean> {
 const feeOf = (price: number): number => (price >= 100 ? Math.floor(price / 100) : 0);
 
 export async function moveStored(n: NpcService, s: GameSession, from: ItemSlot, to: ItemSlot): Promise<Frame[]> {
-  const c = s.char!;
   if (!(await atStorage(n, s))) return [refuse(s, ItemError.cannotSell)];
-  const data = await n.tables();
-  const src = await n.open(s, from.container);
-  const dst = from.container === to.container ? src : await n.open(s, to.container);
-  const have = src.item(from.slot);
-  const count = Math.min(from.item?.count ?? have?.count ?? 0, have?.count ?? 0);
-  if (!have || have.id !== from.item?.id || count < 1) return [refuse(s, ItemError.badCount)];
-  const fee = to.container === Box.storage && from.container !== Box.storage ? feeOf(data.items.get(have.id)?.price ?? 0) : 0;
-  if (fee > c.money) return [refuse(s, ItemError.noMoney)];
-  const slot = target(dst, to.slot, have.id, count, data.maxStack(have.id), src === dst ? from.slot : -1);
-  if (slot < 0) return [refuse(s, ItemError.tooMany)];
-  const there = dst.item(slot);
-  const left = await src.setCount(from.slot, have.count - count);
-  const placed = await dst.put(slot, there ? { ...there, count: there.count + count } : { ...have, count });
-  const out: Frame[] = [itemUpdate(s.charId, ItemOp.stored, own(s, from.container, left), own(s, to.container, placed))];
-  if (fee > 0) {
-    c.money -= fee;
-    await n.save(s);
-    out.push(money(s.charId, c.money));
-  }
-  out.push(await n.charUi(s, from.container === Box.bag ? src : to.container === Box.bag ? dst : undefined));
-  return out;
+  return n.transact(s, async (op) => {
+    const { c, data } = op;
+    const src = await n.open(op, from.container);
+    const dst = from.container === to.container ? src : await n.open(op, to.container);
+    const have = src.item(from.slot);
+    const count = Math.min(from.item?.count ?? have?.count ?? 0, have?.count ?? 0);
+    if (!have || have.id !== from.item?.id || count < 1) return [refuse(s, ItemError.badCount)];
+    const fee = to.container === Box.storage && from.container !== Box.storage ? feeOf(data.items.get(have.id)?.price ?? 0) : 0;
+    if (fee > c.money) return [refuse(s, ItemError.noMoney)];
+    const slot = target(dst, to.slot, have.id, count, data.maxStack(have.id), src === dst ? from.slot : -1);
+    if (slot < 0) return [refuse(s, ItemError.tooMany)];
+    const there = dst.item(slot);
+    const left = await src.setCount(from.slot, have.count - count);
+    const placed = await dst.put(slot, there ? { ...there, count: there.count + count } : { ...have, count });
+    const out: Frame[] = [itemUpdate(s.charId, ItemOp.stored, own(s, from.container, left), own(s, to.container, placed))];
+    if (fee > 0) {
+      c.money -= fee;
+      out.push(money(s.charId, c.money));
+    }
+    out.push(await n.charUi(op, from.container === Box.bag ? src : to.container === Box.bag ? dst : undefined));
+    return out;
+  });
 }
 
 function target(box: Container, wanted: number, itemId: number, count: number, most: number, self: number): number {
@@ -72,12 +73,12 @@ function target(box: Container, wanted: number, itemId: number, count: number, m
 }
 
 export async function moveMoney(n: NpcService, s: GameSession, amount: number): Promise<Frame[]> {
-  const c = s.char!;
-  if (!(await atStorage(n, s)) || amount === 0) return [money(s.charId, c.money, Box.bag, ItemError.badCount)];
-  const kept = await storedMoney(n, s.charId);
-  if (amount > c.money || -amount > kept) return [money(s.charId, c.money, Box.bag, ItemError.noMoney)];
-  c.money -= amount;
-  await saveMoney(n, s.charId, kept + amount);
-  await n.save(s);
-  return [money(s.charId, c.money), money(s.charId, kept + amount, Box.storage)];
+  if (!(await atStorage(n, s)) || amount === 0) return [money(s.charId, s.char!.money, Box.bag, ItemError.badCount)];
+  return n.transact(s, async ({ db, c }) => {
+    const kept = await storedMoney(db, s.charId);
+    if (amount > c.money || -amount > kept) return [money(s.charId, c.money, Box.bag, ItemError.noMoney)];
+    c.money -= amount;
+    await saveMoney(db, s.charId, kept + amount);
+    return [money(s.charId, c.money), money(s.charId, kept + amount, Box.storage)];
+  });
 }
