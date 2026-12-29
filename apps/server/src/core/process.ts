@@ -12,6 +12,8 @@ export function registerProcess(ctx: ServerContext): void {
     async (s, r) => {
       const request = r.u32(20);
       if (request === ProcessRequest.quitGame) {
+        // Only here: a kicked session shares its token with the one that replaced it.
+        ctx.tokens.revoke(s.token);
         await leaveWorld(ctx, s, "closed");
         s.conn.close(1000, "quit");
         return true;

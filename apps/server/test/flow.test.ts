@@ -7,6 +7,8 @@ import type { NewCharacter } from "@laxelore/protocol/wire.js";
 import { eq } from "drizzle-orm";
 import { ACCOUNT, PASSWORD, startTestServer, type TestServer } from "./helpers.js";
 import { characters } from "../src/core/schema.js";
+import { PER_ACCOUNT, PER_IP, countFailure, lockedOut } from "../src/core/login-throttle.js";
+import { seedAccount } from "../src/db/seed-data.js";
 
 let server: TestServer;
 
@@ -53,6 +55,15 @@ const codeOf = async (p: Promise<unknown>): Promise<number> => {
     return e.code;
   }
 };
+
+async function listWith(token: number): Promise<number> {
+  const game = new GameConnection({ url: `${server.base}/game`, account: ACCOUNT, token, pingIntervalMs: 0 });
+  try {
+    return await codeOf(game.connect());
+  } finally {
+    game.close();
+  }
+}
 
 test("login rejects a wrong account and password", async () => {
   assert.equal(await codeOf(logIn("nobody", "x")), 1);
@@ -117,6 +128,13 @@ test("login → list → create → enter → back → quit", async () => {
   } finally {
     game.close();
   }
+  assert.equal(await listWith(token), 1, "the token ends with the quit");
+});
+
+test("a dropped connection keeps its token", async () => {
+  const { token } = await logIn();
+  assert.equal(await listWith(token), 0);
+  assert.equal(await listWith(token), 0);
 });
 
 test("an invalid token does not open the list", async () => {
@@ -126,4 +144,48 @@ test("an invalid token does not open the list", async () => {
   } finally {
     game.close();
   }
+});
+
+test("wrong passwords lock the account, also for guesses sent at once; good logins do not count", async () => {
+  await seedAccount(server.app.ctx.db, "locked", PASSWORD);
+  for (let i = 0; i < PER_ACCOUNT.failures + 1; i++) assert.equal(await codeOf(logIn("locked")), 0);
+  const codes = await Promise.all(Array.from({ length: PER_ACCOUNT.failures + 3 }, () => codeOf(logIn("locked", "wrong"))));
+  assert.equal(codes.filter((c) => c === 2).length, PER_ACCOUNT.failures);
+  assert.equal(codes.filter((c) => c === 5).length, 3);
+  assert.equal(await codeOf(logIn("LOCKED")), 5, "the right password waits too");
+  assert.equal(await codeOf(logIn()), 0, "other accounts do not");
+});
+
+test("login locks double up to their limit, then are forgotten", () => {
+  const fail = (key: string, limit: typeof PER_IP, times: number, now: number) => {
+    for (let i = 0; i < times; i++) countFailure(key, limit, now);
+  };
+  const locks = (key: string, from: number, ms: number) => {
+    assert.equal(lockedOut(key, from + ms - 1), true, `${key} ${ms}`);
+    assert.equal(lockedOut(key, from + ms), false, `${key} ${ms}`);
+  };
+  let now = Date.now();
+  fail("a", PER_ACCOUNT, PER_ACCOUNT.failures - 1, now);
+  assert.equal(lockedOut("a", now), false);
+  for (const ms of [5_000, 10_000, 20_000, 30_000, 30_000]) {
+    fail("a", PER_ACCOUNT, 1, now);
+    locks("a", now, ms);
+    now += ms;
+  }
+  now += 10 * 60_000 + 1;
+  fail("a", PER_ACCOUNT, 1, now);
+  assert.equal(lockedOut("a", now), false);
+
+  // Good logins that overlap leave nothing behind either.
+  for (let i = 0; i < PER_IP.failures; i++) {
+    const [first, second] = [countFailure("b", PER_IP, now), countFailure("b", PER_IP, now)];
+    first();
+    second();
+  }
+  fail("b", PER_IP, PER_IP.failures - 1, now);
+  assert.equal(lockedOut("b", now), false);
+  fail("b", PER_IP, 1, now);
+  locks("b", now, 5_000);
+  fail("b", PER_IP, 10, now);
+  locks("b", now, 60_000);
 });

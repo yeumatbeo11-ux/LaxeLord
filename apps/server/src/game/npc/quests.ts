@@ -99,7 +99,11 @@ async function grant(bag: Container, items: [number, number][], data: NpcData): 
   return out;
 }
 
-export const accept = (n: NpcService, s: GameSession, r: Reader): Promise<Frame[]> => n.transact(s, (op) => acceptQuest(n, op, r));
+/** Accepting and turning in happen at the NPC the message names. */
+const atNpc = async (n: NpcService, s: GameSession, r: Reader, work: (op: Op) => Promise<Frame[]>): Promise<Frame[]> =>
+  n.nearTemplate(s, r.u32(56)) ? n.transact(s, work) : [processEcho(s.charId, r.frame.body, REFUSED)];
+
+export const accept = (n: NpcService, s: GameSession, r: Reader): Promise<Frame[]> => atNpc(n, s, r, (op) => acceptQuest(n, op, r));
 
 async function acceptQuest(n: NpcService, op: Op, r: Reader): Promise<Frame[]> {
   const { s, c, data } = op;
@@ -124,7 +128,7 @@ function finished(q: QuestDef, st: QuestState, bag: Container): boolean {
   return !q.what || st.progress.slice(0, 3).every((left) => left <= 0);
 }
 
-export const complete = (n: NpcService, s: GameSession, r: Reader): Promise<Frame[]> => n.transact(s, (op) => completeQuest(n, op, r));
+export const complete = (n: NpcService, s: GameSession, r: Reader): Promise<Frame[]> => atNpc(n, s, r, (op) => completeQuest(n, op, r));
 
 async function completeQuest(n: NpcService, op: Op, r: Reader): Promise<Frame[]> {
   const { s, c, data } = op;

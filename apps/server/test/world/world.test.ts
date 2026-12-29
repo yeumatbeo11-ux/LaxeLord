@@ -239,6 +239,21 @@ test("crossing Mioden → Twilight Forest: 48271, snapshot of the new map and th
   }
 });
 
+test("a gate far away does not let anyone cross", async () => {
+  const charId = await makeChar(accountId, 40006, 357, 450);
+  const { game } = await enter(ACCOUNT, charId);
+  const cross = fixture.cross.frames.find((f) => f.dir === "c2s" && f.id === 48271)!;
+  game.send(cross.id, bytes(cross));
+  const { hit } = await until(game, (f) => f.id === 48271);
+  assert.deepEqual([reader(hit).u32(16), reader(hit).u32(20)], [40003, 1]);
+  const w = worldOf(server.app.ctx);
+  const session = server.app.ctx.online.get(accountId)!;
+  assert.equal(w.playerOf(session)!.mapId, 40006);
+  assert.equal(session.char!.mapId, 40006);
+  game.close();
+  await dropChars(accountId);
+});
+
 test("Captain Leo's portal: gold, everything vanishes, Warp type 4 and Elf Island snapshot", async () => {
   const { map, at, money, frames } = fixture.portal;
   const charId = await makeChar(accountId, map, at![0]!, at![1]!, money);

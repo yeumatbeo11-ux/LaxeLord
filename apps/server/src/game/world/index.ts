@@ -4,7 +4,7 @@ import { ClientMessage } from "@laxelore/protocol/ids.js";
 import type { ServerContext } from "../../core/context.js";
 import type { GameSession } from "../../core/session.js";
 import { changeMotion, errorCode, hpMp } from "../../core/wire.js";
-import { gateBetween, gateShift, applyShift } from "./gates.js";
+import { gateBetween, gatePlace, gateShift, applyShift } from "./gates.js";
 import { CELL, NpcObject, unitsPerMs } from "./objects.js";
 import { worldOf, type Viewer, type WorldService } from "./service.js";
 import { WarpKind, WorldMessage, gateFrame, moneyFrame, warpFrame, type XY } from "./wire.js";
@@ -16,6 +16,8 @@ const LINKED = 1;
 const UNLINKED = 2;
 const REFUSED = 0;
 const PORTAL_REACH = 30;
+/** In cells. The client gives up the next map beyond 63 (UNASK_FAR in its onward.ts), so it never crosses from farther. */
+const GATE_REACH = 70;
 
 export function register(ctx: ServerContext): void {
   const w = worldOf(ctx);
@@ -81,7 +83,10 @@ export function register(ctx: ServerContext): void {
     const from = v.player.mapId;
     const gate = gateBetween(from, target);
     const shift = gate && gateShift(gate);
-    if (!shift || !(await w.map(target))) {
+    const spot = v.player.at(w.now());
+    const place = gate && gatePlace(gate);
+    const near = place && Math.hypot(spot.x - place.x, spot.y - place.y) <= GATE_REACH * CELL;
+    if (!shift || !near || !(await w.map(target))) {
       s.send(gateFrame(WorldMessage.cross, v.player.id, target, 1));
       return;
     }

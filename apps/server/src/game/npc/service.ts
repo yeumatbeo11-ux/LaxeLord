@@ -90,6 +90,20 @@ export class NpcService {
     return info && { objectId, info };
   }
 
+  /** For messages that name an NPC by template: is any of that kind in reach? */
+  nearTemplate(s: GameSession, templateId: number, reach = REACH): boolean {
+    const me = this.world.playerOf(s);
+    const here = me && this.world.loaded(me.mapId);
+    if (!here) return false;
+    const now = this.world.now();
+    const b = me.at(now);
+    return [...here.objects.values()].some((o) => {
+      if (!(o instanceof NpcObject) || o.templateId !== templateId) return false;
+      const a = o.at(now);
+      return Math.hypot(a.x - b.x, a.y - b.y) <= reach;
+    });
+  }
+
   async weight(op: Op, bag?: Container): Promise<number> {
     const b = bag ?? (await this.open(op, Box.bag));
     const e = await this.open(op, Box.equipment);

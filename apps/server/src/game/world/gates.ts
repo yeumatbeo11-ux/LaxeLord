@@ -24,6 +24,9 @@ export const GATES: Gate[] = [
 
 const UNIT = 25;
 
+/** Where the gate stands, in world units; `at` is the model's place in cells, its z pointing the other way. */
+export const gatePlace = (g: Gate): { x: number; y: number } => ({ x: g.at[0] * UNIT, y: -g.at[2] * UNIT });
+
 export const gateBetween = (from: number, to: number): Gate | undefined =>
   GATES.find((g) => g.map === from && g.to === to);
 

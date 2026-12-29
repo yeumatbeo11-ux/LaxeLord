@@ -17,6 +17,7 @@ import { NpcObject, worldOf } from "../../src/game/world/index.js";
 import { npcOf, questKill } from "../../src/game/npc/index.js";
 import { Container } from "../../src/game/npc/bag.js";
 import { characterQuests, characterStorage } from "../../src/game/npc/schema.js";
+import { Process } from "../../src/game/npc/wire.js";
 import { characterItems } from "../../src/game/items/schema.js";
 
 interface FixtureFrame {
@@ -259,7 +260,13 @@ test("Nia's quests: accept, skill progress, turn in and rewards", async () => {
     assert.equal(hex(got!.body), hex(bytes(want)), `34031 from line ${want.line}`);
   }
   Object.assign(session.char!, { exp: 364, money: 72 });
-  const m = await replay(c, fixture.nia2, { weight: true });
+  const m = await replay(c, fixture.nia2, {
+    weight: true,
+    // The rest was recorded at the next quest NPC.
+    then: (f) => {
+      if (f.line === 7819) besideNpc(41222);
+    },
+  });
   assert.equal(m, 24);
   const rows = await app.ctx.db.select().from(characterQuests).where(eq(characterQuests.characterId, CHAR));
   assert.deepEqual(
@@ -414,6 +421,39 @@ test("a quest turn-in that fails or has no room for every reward grants nothing"
     Object.assign(q, real);
     await leave(c);
   }
+});
+
+test("quests are neither accepted nor turned in far from their NPC", async () => {
+  await makeLxteste1({ level: 1, exp: 0, money: 10, at: [349, 296] });
+  const c = await enter();
+  const s = app.ctx.online.get(accountId)!;
+  await app.ctx.saves.save(s.char!);
+  const request = frameAt("nia", 7392);
+  const send = async (process: number): Promise<number> => {
+    const body = bytes(request);
+    new DataView(body.buffer).setUint32(16, process, true);
+    c.send(request.id, body);
+    const [f] = await ours(c, 1);
+    assert.equal(f!.id, 34017);
+    return reader(f!).u32(16);
+  };
+  const fresh = await stored();
+  assert.equal(await send(Process.accept), 1);
+  assert.deepEqual(await stored(), fresh);
+
+  await app.ctx.db.insert(characterQuests).values({ characterId: CHAR, questId: 10010, state: 1, progress: [0, 0, 0, 0] });
+  npcOf(app.ctx).session(s).quests = undefined;
+  const active = await stored();
+  assert.equal(await send(Process.complete), 1);
+  assert.deepEqual(await stored(), active);
+  assert.equal(s.char!.money, 10);
+
+  // The same message works at the NPC, so distance was the reason.
+  besideNpc(41325);
+  c.send(request.id, bytes(request));
+  await ours(c, 4);
+  assert.equal((await stored()).quests[0]!.state, 2);
+  await leave(c);
 });
 
 test("storing gold that fails halfway keeps it in the bag", async (t) => {
