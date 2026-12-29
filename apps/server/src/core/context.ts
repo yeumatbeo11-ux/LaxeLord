@@ -1,0 +1,62 @@
+import { TextCodec } from "@laxelore/protocol/text-codec.js";
+import type { Config } from "../config.js";
+import type { Db } from "../db/client.js";
+import { Registry, type GameHandler, type LoginHandler } from "./registry.js";
+import type { GameSession, Phase } from "./session.js";
+import { Tokens } from "./tokens.js";
+import { World, type Ticker } from "./world.js";
+import { deriveStats, type DeriveStats } from "./stats.js";
+
+export type Hook = (s: GameSession) => void | Promise<void>;
+
+export class Hooks {
+  readonly enterWorld: Hook[] = [];
+  readonly leaveWorld: Hook[] = [];
+
+  async run(list: Hook[], s: GameSession): Promise<void> {
+    for (const fn of list) {
+      try {
+        await fn(s);
+      } catch (e) {
+        console.error("[hook]", e);
+      }
+    }
+  }
+}
+
+export class ServerContext {
+  readonly config: Config;
+  readonly db: Db;
+  readonly enc = new TextCodec("euc-kr");
+  readonly registry = new Registry(this.enc);
+  readonly hooks = new Hooks();
+  readonly world = new World();
+  readonly tokens = new Tokens();
+  readonly online = new Map<number, GameSession>();
+  rules: { deriveStats: DeriveStats } = { deriveStats };
+
+  constructor(config: Config, db: Db) {
+    this.config = config;
+    this.db = db;
+  }
+
+  on(id: number, fn: GameHandler, phases?: readonly Phase[]): void {
+    this.registry.game(id, fn, phases);
+  }
+
+  onLogin(id: number, fn: LoginHandler): void {
+    this.registry.login(id, fn);
+  }
+
+  onTick(fn: Ticker): void {
+    this.world.onTick(fn);
+  }
+
+  onEnterWorld(fn: Hook): void {
+    this.hooks.enterWorld.push(fn);
+  }
+
+  onLeaveWorld(fn: Hook): void {
+    this.hooks.leaveWorld.push(fn);
+  }
+}

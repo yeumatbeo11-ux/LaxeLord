@@ -1,0 +1,443 @@
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { eq } from "drizzle-orm";
+import { Reader } from "@laxelore/protocol/reader.js";
+import type { Frame } from "@laxelore/protocol/framing.js";
+import { decodeMonster, decodeNpc, decodePlayer, decodeMove, encodeGameServerLogin, encodeLogin, encodeSelectCharacter, encodeWarp } from "@laxelore/protocol/wire.js";
+import { ACCOUNT, PASSWORD, RawClient, startTestServer, type TestServer } from "../helpers.js";
+import { insertCharacter } from "../../src/core/characters.js";
+import { accounts, characters } from "../../src/core/schema.js";
+import { seedAccount } from "../../src/db/seed-data.js";
+import { observed } from "../../src/game/world/data.js";
+import { applyShift, gateBetween, gateShift } from "../../src/game/world/gates.js";
+import { MonsterObject, worldOf } from "../../src/game/world/index.js";
+import { MapInstance } from "../../src/game/world/maps.js";
+import { NpcObject } from "../../src/game/world/objects.js";
+
+interface FixtureFrame {
+  t: number;
+  dir: "c2s" | "s2c";
+  id: number;
+  body: string;
+}
+const fixture = JSON.parse(readFileSync(new URL("../fixtures/world.json", import.meta.url), "utf8")) as Record<
+  "enter" | "cross" | "portal",
+  { map: number; at?: number[]; money?: number; frames: FixtureFrame[] }
+>;
+const bytes = (f: FixtureFrame): Uint8Array => new Uint8Array(Buffer.from(f.body, "base64"));
+const reader = (f: Frame): Reader => new Reader(f);
+const CELL = 25;
+const OTHER = "lxworld2";
+
+let server: TestServer;
+let accountId = 0;
+let otherId = 0;
+let slot = 0;
+
+before(async () => {
+  server = await startTestServer();
+  const db = server.app.ctx.db;
+  const [acc] = await db.select().from(accounts).where(eq(accounts.name, ACCOUNT));
+  accountId = acc!.id;
+  otherId = await seedAccount(db, OTHER, PASSWORD);
+});
+
+after(async () => {
+  await server.stop();
+});
+
+async function makeChar(owner: number, mapId: number, x: number, y: number, money = 0): Promise<number> {
+  const db = server.app.ctx.db;
+  slot++;
+  const made = await insertCharacter(
+    db,
+    {
+      accountId: owner,
+      slot: (slot % 5) + 1,
+      name: `Lxw${slot}`,
+      tribe: 1,
+      classId: 1,
+      gender: 1,
+      face: 1,
+      hairStyle: 1,
+      hairColor: 1,
+      eye: 1,
+      bodySize: 2,
+      strength: 16,
+      condition: 14,
+      agility: 10,
+      intelligence: 7,
+      wisdom: 8,
+      hp: 188,
+      mp: 46,
+      money,
+      mapId,
+      x: x * CELL,
+      y: y * CELL,
+    },
+    [],
+  );
+  return made.id;
+}
+
+async function dropChars(owner: number): Promise<void> {
+  await server.app.ctx.db.delete(characters).where(eq(characters.accountId, owner));
+}
+
+type Row = typeof characters.$inferSelect;
+
+async function saved(charId: number, ok: (c: Row) => boolean): Promise<Row> {
+  const end = Date.now() + 2000;
+  for (;;) {
+    const [row] = await server.app.ctx.db.select().from(characters).where(eq(characters.id, charId));
+    if (row && ok(row)) return row;
+    if (Date.now() > end) throw new Error(`character ${charId} was not saved`);
+    await new Promise((r) => setTimeout(r, 20));
+  }
+}
+
+async function drain(c: RawClient, ms: number): Promise<Frame[]> {
+  const out: Frame[] = [];
+  const end = Date.now() + ms;
+  for (;;) {
+    const left = end - Date.now();
+    if (left <= 0) return out;
+    try {
+      out.push(await c.next(left));
+    } catch {
+      return out;
+    }
+  }
+}
+
+async function until(c: RawClient, pred: (f: Frame) => boolean, ms = 3000): Promise<{ before: Frame[]; hit: Frame }> {
+  const before: Frame[] = [];
+  const end = Date.now() + ms;
+  for (;;) {
+    const f = await c.next(Math.max(1, end - Date.now()));
+    if (pred(f)) return { before, hit: f };
+    before.push(f);
+  }
+}
+
+async function enter(account: string, charId: number): Promise<{ game: RawClient; snapshot: Frame[] }> {
+  const enc = server.app.ctx.enc;
+  const login = await RawClient.open(`${server.base}/login`);
+  await login.next();
+  login.send(3000, encodeLogin(account, PASSWORD, enc));
+  const token = reader(await login.next()).u32(6);
+  login.close();
+  const game = await RawClient.open(`${server.base}/game`);
+  await game.next();
+  game.send(3202, encodeGameServerLogin(token));
+  await game.next();
+  game.send(3205, encodeSelectCharacter(account, token, 1, charId, enc));
+  await game.next();
+  game.send(34003, encodeWarp({ charId, serial: 0, tileX: 0, tileY: 0, type: 2, mapId: 0 }));
+  let marks = 0;
+  await until(game, (f) => f.id === 48110 && ++marks === 2);
+  return { game, snapshot: await drain(game, 150) };
+}
+
+const patrolled = (mapId: number): Set<number> => new Set(Object.keys(observed.maps[mapId]?.patrols ?? {}).map(Number));
+
+async function patrolTemplates(mapId: number): Promise<Set<number>> {
+  const m = await worldOf(server.app.ctx).map(mapId);
+  const idx = patrolled(mapId);
+  return new Set(m!.data.npcs.filter((_, i) => idx.has(i)).map((n) => n.npcId));
+}
+
+const mask = (body: Uint8Array, ...ranges: [number, number][]): string => {
+  const copy = body.slice();
+  for (const [a, b] of ranges) copy.fill(0, a - 4, b - 4);
+  return Buffer.from(copy).toString("hex");
+};
+
+test("view by 30-cell sectors and gate shift", () => {
+  const p = { x: 357 * CELL, y: 450 * CELL };
+  const at = (x: number, y: number) => new NpcObject(1, 1, { x: x * CELL, y: y * CELL });
+  assert.equal(MapInstance.sees(p, at(276, 456), 0), true);
+  assert.equal(MapInstance.sees(p, at(269, 456), 0), false);
+  assert.equal(MapInstance.sees(p, at(419, 539), 0), true);
+  assert.equal(MapInstance.sees(p, at(420, 450), 0), false);
+  const q = applyShift(gateShift(gateBetween(40006, 40003)!)!, 498.6 * CELL, 310 * CELL);
+  assert.deepEqual([Math.round((q.x / CELL) * 10) / 10, Math.round((q.y / CELL) * 10) / 10], [583, 41.6]);
+  const back = applyShift(gateShift(gateBetween(40003, 40006)!)!, q.x, q.y);
+  assert.deepEqual([Math.round((back.x / CELL) * 10) / 10, Math.round((back.y / CELL) * 10) / 10], [498.6, 310]);
+});
+
+test("snapshot on entering Mioden: same NPCs and scarecrows, same bytes", async () => {
+  const { map, at, frames } = fixture.enter;
+  const charId = await makeChar(accountId, map, at![0]!, at![1]!);
+  const { game, snapshot } = await enter(ACCOUNT, charId);
+  game.close();
+  await dropChars(accountId);
+
+  const theirs = frames.map((f) => ({ id: f.id, body: bytes(f) }));
+  const patrol = await patrolTemplates(map);
+  const monsters = (list: Frame[]) => new Map(list.filter((f) => f.id === 33508).map((f) => {
+    const m = decodeMonster(reader(f), false);
+    return [`${m.templateId}@${m.position.x},${m.position.y}`, f];
+  }));
+  const a = monsters(snapshot);
+  const b = monsters(theirs);
+  assert.deepEqual([...a.keys()].sort(), [...b.keys()].sort());
+  for (const [k, f] of b) {
+    if (decodeMonster(reader(f), false).hp !== decodeMonster(reader(f), false).maxHp) continue;
+    assert.equal(mask(a.get(k)!.body, [60, 64]), mask(f.body, [60, 64]), `33508 ${k}`);
+    assert.equal(reader(a.get(k)!).u32(60) % 10, 2);
+  }
+  const npcs = (list: Frame[]) => new Map(list.filter((f) => f.id === 33509).map((f) => [decodeNpc(reader(f), false).templateId, f] as const).filter(([t]) => !patrol.has(t)));
+  const mine = npcs(snapshot);
+  const official = npcs(theirs);
+  assert.deepEqual([...mine.keys()].sort(), [...official.keys()].sort());
+  for (const [t, f] of official) {
+    assert.equal(mask(mine.get(t)!.body, [16, 20]), mask(f.body, [16, 20]), `33509 ${t}`);
+    assert.equal(reader(mine.get(t)!).u32(16) % 10, 3);
+  }
+});
+
+test("crossing Mioden → Twilight Forest: 48271, snapshot of the new map and the wrapped old one", async () => {
+  const charId = await makeChar(accountId, 40006, 498.6, 310);
+  const { game } = await enter(ACCOUNT, charId);
+  const frames = fixture.cross.frames;
+  for (const f of frames.filter((x) => x.dir === "c2s")) {
+    const body = bytes(f);
+    new DataView(body.buffer).setUint32(4, charId, true);
+    game.send(f.id, body);
+  }
+  const { hit } = await until(game, (f) => f.id === 48271);
+  const after = await drain(game, 150);
+  game.close();
+  await dropChars(accountId);
+
+  const theirs = frames.filter((f) => f.dir === "s2c").map((f) => ({ id: f.id, body: bytes(f) }));
+  assert.equal(mask(hit.body, [8, 12]), mask(theirs[0]!.body, [8, 12]));
+  const raw = (list: Frame[]) => new Map(list.filter((f) => f.id === 33509).map((f) => [decodeNpc(reader(f), false).templateId, f]));
+  const a = raw(after);
+  const b = raw(theirs);
+  assert.deepEqual([...a.keys()].sort(), [...b.keys()].sort());
+  for (const [t, f] of b) assert.equal(mask(a.get(t)!.body, [16, 20]), mask(f.body, [16, 20]), `33509 ${t}`);
+  assert.equal(after.filter((f) => f.id === 33508 || f.id === 33502).length, 0);
+  const patrol = await patrolTemplates(40006);
+  const wrapped = (list: Frame[]) =>
+    new Map(
+      list
+        .filter((f) => f.id === 48272 && reader(f).u32(20) === 33509)
+        .map((f) => [reader(f).u32(40), f] as const)
+        .filter(([t]) => !patrol.has(t)),
+    );
+  const c = wrapped(after);
+  const d = wrapped(theirs);
+  assert.deepEqual([...c.keys()].sort(), [...d.keys()].sort());
+  for (const [t, f] of d) {
+    assert.equal(reader(c.get(t)!).u32(16), 40006);
+    assert.equal(mask(c.get(t)!.body, [36, 40]), mask(f.body, [36, 40]), `48272/33509 ${t}`);
+  }
+});
+
+test("Captain Leo's portal: gold, everything vanishes, Warp type 4 and Elf Island snapshot", async () => {
+  const { map, at, money, frames } = fixture.portal;
+  const charId = await makeChar(accountId, map, at![0]!, at![1]!, money);
+  const { game } = await enter(ACCOUNT, charId);
+  const patch = (f: FixtureFrame): Uint8Array => {
+    const body = bytes(f);
+    const view = new DataView(body.buffer);
+    view.setUint32(4, charId, true);
+    view.setUint32(12, charId, true);
+    return body;
+  };
+  const theirs = frames.filter((f) => f.dir === "s2c").map((f) => ({ id: f.id, body: bytes(f) }));
+  const [request, loaded] = frames.filter((f) => f.dir === "c2s");
+  game.send(34003, patch(request!));
+  const money1 = await until(game, (f) => f.id === 34013);
+  const warp = await until(game, (f) => f.id === 34003);
+  assert.equal(mask(money1.hit.body, [8, 12]), mask(theirs[0]!.body, [8, 12]));
+  assert.ok(warp.before.length > 0 && warp.before.every((f) => f.id === 33512 || f.id === 33600));
+  const official4 = theirs.find((f) => f.id === 34003)!;
+  assert.equal(mask(warp.hit.body, [8, 12], [16, 20]), mask(official4.body, [8, 12], [16, 20]));
+  game.send(34003, patch(loaded!));
+  const warp2 = await until(game, (f) => f.id === 34003);
+  const after = await drain(game, 150);
+  game.close();
+  const official2 = theirs.filter((f) => f.id === 34003)[1]!;
+  assert.equal(mask(warp2.hit.body, [8, 12], [16, 20]), mask(official2.body, [8, 12], [16, 20]));
+  assert.equal(after[0]?.id, 34023);
+  const row = await saved(charId, (c) => c.mapId === 40001);
+  assert.equal(row.money, money! - 30);
+  await dropChars(accountId);
+  const npc = (list: Frame[], still: boolean) =>
+    new Set(
+      list
+        .filter((f) => f.id === 33509)
+        .map((f) => decodeNpc(reader(f), false))
+        .filter((n) => !still || (n.position.x === n.destination.x && n.position.y === n.destination.y))
+        .map((n) => n.templateId),
+    );
+  const mine = npc(after, false);
+  const listed = new Set((await worldOf(server.app.ctx).map(40001))!.data.npcs.map((n) => n.npcId));
+  for (const t of npc(theirs, true)) if (listed.has(t)) assert.ok(mine.has(t), `NPC ${t} on arrival`);
+  for (const t of mine) assert.ok(npc(theirs, false).has(t), `extra NPC ${t}`);
+});
+
+test("two players: presence, movement, jump and leave", async () => {
+  const a = await makeChar(accountId, 40006, 300, 300);
+  const b = await makeChar(otherId, 40006, 305, 300);
+  const A = await enter(ACCOUNT, a);
+  const B = await enter(OTHER, b);
+  const seen = B.snapshot.filter((f) => f.id === 33507).map((f) => decodePlayer(reader(f), false));
+  assert.deepEqual(seen.map((p) => [p.objectId, p.name]), [[a, "Lxw" + (slot - 1)]]);
+  const fresh = await until(A.game, (f) => f.id === 33501);
+  assert.equal(decodePlayer(reader(fresh.hit), true).objectId, b);
+
+  const move = new Uint8Array(53);
+  const v = new DataView(move.buffer);
+  v.setUint32(0, 57, true);
+  v.setUint32(4, a, true);
+  v.setFloat32(12, 310 * CELL, true);
+  v.setFloat32(16, 300 * CELL, true);
+  v.setFloat32(28, 300 * CELL, true);
+  v.setFloat32(32, 300 * CELL, true);
+  v.setFloat32(44, 1, true);
+  move[52] = 1;
+  A.game.send(33600, move);
+  const got = await until(B.game, (f) => f.id === 33600 && reader(f).u32(8) === a);
+  assert.equal(Buffer.from(got.hit.body).toString("hex"), Buffer.from(move).toString("hex"));
+  assert.deepEqual(decodeMove(reader(got.hit)).destination, { x: 310 * CELL, y: 300 * CELL, z: 0 });
+
+  B.game.send(33603, move.slice().fill(0, 4, 8));
+  const jump = await until(A.game, (f) => f.id === 33603);
+  assert.equal(reader(jump.hit).u32(8), b);
+
+  v.setFloat32(12, 100 * CELL, true);
+  v.setFloat32(28, 100 * CELL, true);
+  v.setFloat32(16, 100 * CELL, true);
+  v.setFloat32(32, 100 * CELL, true);
+  A.game.send(33600, move);
+  await until(B.game, (f) => f.id === 33512 && reader(f).u32(16) === a);
+  await until(A.game, (f) => f.id === 33512 && reader(f).u32(16) === b);
+
+  v.setFloat32(12, 300 * CELL, true);
+  v.setFloat32(28, 300 * CELL, true);
+  v.setFloat32(16, 300 * CELL, true);
+  v.setFloat32(32, 300 * CELL, true);
+  A.game.send(33600, move);
+  await until(B.game, (f) => f.id === 33501 && reader(f).u32(60) === a);
+  A.game.close();
+  await until(B.game, (f) => f.id === 33512 && reader(f).u32(16) === a);
+  B.game.close();
+  const row = await saved(a, (c) => c.lastSeenAt !== null);
+  assert.deepEqual([row.x / CELL, row.y / CELL], [300, 300]);
+  await dropChars(accountId);
+  await dropChars(otherId);
+});
+
+test("scarecrow dies, corpse vanishes and another spawns at the same spot; item on the ground", async () => {
+  const w = worldOf(server.app.ctx);
+  Object.assign(w.timing, { corpseMs: 150, respawnMs: 300 });
+  const charId = await makeChar(accountId, 40006, 357, 450);
+  const { game, snapshot } = await enter(ACCOUNT, charId);
+  const first = decodeMonster(reader(snapshot.find((f) => f.id === 33508)!), false);
+  const m = w.object(first.objectId) as MonsterObject;
+  w.killMonster(m, charId);
+  const die = await until(game, (f) => f.id === 33515);
+  assert.deepEqual([reader(die.hit).u32(16), reader(die.hit).u32(20)], [m.id, charId]);
+  await until(game, (f) => f.id === 33512 && reader(f).u32(16) === m.id);
+  const born = await until(game, (f) => f.id === 33502);
+  const again = decodeMonster(reader(born.hit), true);
+  assert.notEqual(again.objectId, m.id);
+  assert.equal(again.templateId, m.templateId);
+  assert.deepEqual(again.position, first.position);
+
+  const g = w.dropItem(40006, { x: 357 * CELL, y: 452 * CELL }, 70000, 6, charId)!;
+  const drop = await until(game, (f) => f.id === 33504);
+  const r = reader(drop.hit);
+  assert.deepEqual([r.u32(16), r.u32(20), r.u32(24), r.f32(44) / CELL, r.f32(48) / CELL, r.u32(60)], [g.id, 70000, 6, 357, 452, charId]);
+  assert.equal(g.id % 10, 4);
+  w.removeObject(g);
+  await until(game, (f) => f.id === 33512 && reader(f).u32(16) === g.id);
+  game.close();
+  Object.assign(w.timing, { corpseMs: 5000, respawnMs: 10000 });
+  await dropChars(accountId);
+});
+
+test("neighbor linked: 48270 = 1, NPCs from the other side in 48272; release = 2 and 33512", async () => {
+  const charId = await makeChar(accountId, 40006, 495, 310);
+  const { game } = await enter(ACCOUNT, charId);
+  const ask = new Uint8Array(16);
+  const v = new DataView(ask.buffer);
+  v.setUint32(0, 20, true);
+  v.setUint32(4, charId, true);
+  v.setUint32(12, 40003, true);
+  game.send(48270, ask);
+  const ok = await until(game, (f) => f.id === 48270);
+  assert.deepEqual([reader(ok.hit).u32(16), reader(ok.hit).u32(20)], [40003, 1]);
+  const wrapped = new Map<number, number>();
+  while (wrapped.size < 4) {
+    const { hit: f } = await until(game, (x) => x.id === 48272 && reader(x).u32(16) === 40003 && reader(x).u32(20) === 33509);
+    wrapped.set(reader(f).u32(40), reader(f).u32(36));
+  }
+  assert.deepEqual([...wrapped.keys()].sort(), [42236, 42237, 42324, 42325]);
+  v.setUint32(12, 0, true);
+  game.send(48270, ask);
+  const off = await until(game, (f) => f.id === 48270);
+  assert.deepEqual([reader(off.hit).u32(16), reader(off.hit).u32(20)], [0, 2]);
+  const gone = await drain(game, 100);
+  for (const id of wrapped.values()) assert.ok(gone.some((f) => f.id === 33512 && reader(f).u32(16) === id), `33512 for ${id}`);
+  game.close();
+  await dropChars(accountId);
+});
+
+test("monster chases the target, reports on arrival and gives up far from spawn", () => {
+  const moved: number[] = [];
+  const reached: number[] = [];
+  let serial = 0;
+  const data = { id: 1, name: "t", rect: null, npcs: [], gates: [], spawns: [], observed: undefined };
+  const map = new MapInstance(data, {
+    levels: new Map(),
+    nextId: (k) => ++serial * 10 + k,
+    timing: { corpseMs: 5000, respawnMs: 10000 },
+    rng: () => 0.5,
+    events: { moved: (o) => moved.push(o.id), removed: () => {}, reached: (m) => reached.push(m.id) },
+  });
+  const mon = map.spawn({ templateId: 10260, x: 100 * CELL, y: 100 * CELL, radius: 0, fixed: false }, 0);
+  const target = new NpcObject(999_993, 1, { x: 110 * CELL, y: 100 * CELL });
+  map.add(target, 0);
+  Object.assign(mon, { target, reach: 1.5 * CELL, held: true });
+  let now = 0;
+  const run = (ms: number) => {
+    for (const end = now + ms; now < end; ) map.tick((now += 100));
+  };
+  run(600);
+  assert.ok(moved.includes(mon.id));
+  run(5000);
+  assert.ok(reached.includes(mon.id));
+  assert.ok(Math.hypot(mon.at(now).x - 110 * CELL, mon.at(now).y - 100 * CELL) <= 1.5 * CELL);
+  target.place({ x: 300 * CELL, y: 100 * CELL }, now);
+  run(20_000);
+  assert.equal(mon.target, undefined);
+  assert.deepEqual(mon.to, { x: 100 * CELL, y: 100 * CELL });
+});
+
+test("teleport through the service: 33512 for what it saw, Warp type 4, arrival with type 2 and snapshot", async () => {
+  const w = worldOf(server.app.ctx);
+  const charId = await makeChar(accountId, 40006, 357, 450);
+  const { game } = await enter(ACCOUNT, charId);
+  const s = [...w.viewers.keys()].find((x) => x.char?.id === charId)!;
+  assert.ok(await w.teleport(s, 40003, { x: 583 * CELL, y: 60 * CELL }));
+  const warp = await until(game, (f) => f.id === 34003);
+  assert.ok(warp.before.some((f) => f.id === 33512));
+  const r = reader(warp.hit);
+  assert.deepEqual([r.u16(22), r.u16(24), r.u16(26), r.u16(28)], [583, 60, 4, 40003]);
+  game.send(34003, encodeWarp({ charId, serial: 0, tileX: 0, tileY: 0, type: 2, mapId: 0 }));
+  const back = await until(game, (f) => f.id === 34003);
+  assert.equal(reader(back.hit).u16(26), 2);
+  const after = await drain(game, 150);
+  assert.equal(after[0]?.id, 34023);
+  assert.ok(after.some((f) => f.id === 33509 && decodeNpc(reader(f), false).templateId === 42236));
+  game.close();
+  const row = await saved(charId, (c) => c.mapId === 40003);
+  assert.deepEqual([row.x / CELL, row.y / CELL], [583, 60]);
+  await dropChars(accountId);
+});

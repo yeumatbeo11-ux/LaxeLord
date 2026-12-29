@@ -1,0 +1,90 @@
+import { readFileSync } from "node:fs";
+import { asc, eq } from "drizzle-orm";
+import type { Db } from "../../db/client.js";
+import { mapGates, mapNpcs, mapSpawns, maps, portals } from "./schema.js";
+import { monsterTemplates } from "../combat/schema.js";
+
+export interface Patrol {
+  points: [number, number][];
+  links: [number, number][];
+}
+
+export interface Vitals {
+  hp: number;
+  mp: number;
+  moveSpeed: number;
+  attackSpeed: number;
+}
+
+export interface ObservedMap {
+  grids: Record<string, [number, number][]>;
+  patrols: Record<string, Patrol>;
+  extraNpcs: [number, number, number][];
+  nodes: [number, number, number][];
+}
+
+export interface Observed {
+  monsters: Record<string, Vitals>;
+  maps: Record<string, ObservedMap>;
+}
+
+export const observed = JSON.parse(readFileSync(new URL("./data/observed.json", import.meta.url), "utf8")) as Observed;
+
+export interface PortalData {
+  id: number;
+  npcId: number;
+  mapId: number;
+  at: number[];
+  destinations: number[][];
+}
+
+export interface MapData {
+  id: number;
+  name: string;
+  rect: number[] | null;
+  npcs: { npcId: number; x: number; y: number }[];
+  gates: { rect: number[]; toMap: number; toX: number; toY: number }[];
+  spawns: { monsterId: number; x: number; y: number; radius: number }[];
+  observed: ObservedMap | undefined;
+}
+
+export async function loadMap(db: Db, id: number): Promise<MapData | undefined> {
+  const [m] = await db.select().from(maps).where(eq(maps.id, id)).limit(1);
+  if (!m) return undefined;
+  const [npcs, gates, spawns] = await Promise.all([
+    db.select().from(mapNpcs).where(eq(mapNpcs.mapId, id)).orderBy(asc(mapNpcs.id)),
+    db.select().from(mapGates).where(eq(mapGates.mapId, id)).orderBy(asc(mapGates.id)),
+    db.select().from(mapSpawns).where(eq(mapSpawns.mapId, id)).orderBy(asc(mapSpawns.id)),
+  ]);
+  return {
+    id,
+    name: m.name,
+    rect: m.rect,
+    npcs: npcs.map((n) => ({ npcId: n.npcId, x: n.x, y: n.y })),
+    gates: gates.map((g) => ({ rect: g.rect, toMap: g.toMap, toX: g.toX, toY: g.toY })),
+    spawns: spawns.map((s) => ({ monsterId: s.monsterId, x: s.x, y: s.y, radius: s.radius })),
+    observed: observed.maps[id],
+  };
+}
+
+export async function loadPortals(db: Db): Promise<Map<number, PortalData>> {
+  const rows = await db.select().from(portals);
+  return new Map(rows.map((p) => [p.id, p]));
+}
+
+export async function loadMonsterLevels(db: Db): Promise<Map<number, number>> {
+  const rows = await db.select({ id: monsterTemplates.id, level: monsterTemplates.level }).from(monsterTemplates);
+  return new Map(rows.map((r) => [r.id, r.level]));
+}
+
+const HP_BY_LEVEL: Record<number, number> = {
+  1: 103, 2: 141, 3: 183, 4: 227, 5: 275, 6: 326, 7: 379, 9: 496, 10: 559, 11: 625, 12: 694, 13: 766,
+  14: 841, 15: 919, 16: 1000, 17: 1084, 18: 1171, 19: 1261,
+};
+
+export function monsterVitals(templateId: number, level: number): Vitals {
+  const seen = observed.monsters[templateId];
+  if (seen) return seen;
+  const hp = HP_BY_LEVEL[level] ?? Math.round(1.5 * level * level + 34.5 * level + 64);
+  return { hp, mp: 0, moveSpeed: 40, attackSpeed: 1200 };
+}

@@ -1,0 +1,7 @@
+{
+  "name": "العربية",
+  "locale": "ar-u-nu-latn",
+  "dir": "rtl",
+  "order": 15,
+  "fonts": "\"Segoe UI\", \"SF Arabic\", \"Geeza Pro\", \"Noto Sans Arabic\", \"Noto Naskh Arabic\", \"Dubai\", Tahoma"
+}

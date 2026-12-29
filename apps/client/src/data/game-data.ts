@@ -1,0 +1,175 @@
+import { dataText, fetchTexts } from "../i18n/i18n.js";
+import { lookAlike, ownMonster } from "./own.js";
+import { clipMs, fightAnims, hitMs, longIdle, shotTiming, skillAnim, standMs } from "./combat.js";
+import { parseTerrain, type GridTerrain } from "./terrain.js";
+
+export interface Skill {
+  code: number;
+  baseId: number;
+  level: number;
+  name: string;
+  costMp: number;
+  cooldownMs: number;
+  passive: boolean;
+  target: string;
+  rangeCells: number;
+  areaCells: number;
+  weapons?: string[];
+  gauge?: boolean;
+}
+export interface MonsterTemplate {
+  templateId: number;
+  name: string;
+  level: number;
+  modelId: number;
+  scale: number;
+  height: number;
+  [key: string]: unknown;
+}
+export interface NpcTemplate {
+  templateId: number;
+  name: string;
+  modelId: number;
+  height: number;
+  role?: string;
+}
+export interface ClassBase {
+  tribe: number;
+  stats: number[];
+  startEquip: number[];
+}
+export interface GameDataJson {
+  skills: Skill[];
+  monsters: MonsterTemplate[];
+  npcs: NpcTemplate[];
+  poses: Record<number, Record<number, number[]>>;
+  classes: Record<number, ClassBase>;
+  exp: number[];
+  hits: Record<number, Record<number, number>>;
+  maps: Record<number, string>;
+  texts: Record<string, string>;
+}
+
+const GAUGE_SKILLS: Skill[] = (
+  [
+    [2001, "Gauge: Invincible", "self", 0],
+    [2002, "Gauge: Light Speed", "self", 0],
+    [2003, "Gauge: Roar", "enemy", 10],
+    [2004, "Gauge: Disarm", "enemy", 10],
+    [2005, "Gauge: Growth", "self", 0],
+  ] as const
+).flatMap(([baseId, name, target, rangeCells]) =>
+  Array.from({ length: 5 }, (_, i) => ({
+    code: baseId * 10 + i,
+    baseId,
+    level: i + 1,
+    name,
+    costMp: 0,
+    cooldownMs: 0,
+    passive: false,
+    target,
+    rangeCells,
+    areaCells: 0,
+    gauge: true,
+  })),
+);
+
+const DEFAULT_HIT_MS = 400;
+
+export interface NpcPose {
+  facing: number;
+  dx: number;
+  dy: number;
+}
+
+export interface GameData {
+  skill(code: number): Skill | undefined;
+  monster(templateId: number): MonsterTemplate | undefined;
+  npc(templateId: number): NpcTemplate | undefined;
+  turnNpc(map: number, templateId: number, angle: number): void;
+  npcPose(map: number, templateId: number): NpcPose;
+  classBase(classId: number): ClassBase | undefined;
+  expForLevel(level: number): number;
+  fight: typeof fightAnims;
+  skillAnim(skillBase: number, variant: number): number;
+  shot: typeof shotTiming;
+  clipMs: typeof clipMs;
+  standMs: typeof standMs;
+  longIdle: typeof longIdle;
+  hitMs(seq: number, templateId?: number): number;
+  mapName(mapId: number): string;
+  text(key: string): string;
+}
+
+export function createGameData(json: GameDataJson): GameData {
+  const skills = new Map(
+    [...json.skills, ...GAUGE_SKILLS].map((s) => [s.code, { ...s, name: dataText(`skill.${s.baseId}.name`, s.name) }]),
+  );
+  const monsters = new Map(
+    json.monsters.map((m) => [m.templateId, { ...m, name: dataText(`monster.${m.templateId}`, m.name) }]),
+  );
+  const npcs = new Map(
+    json.npcs.map((n) => [
+      n.templateId,
+      {
+        ...n,
+        name: dataText(`npc.${n.templateId}.name`, n.name),
+        ...(n.role && { role: dataText(`npc.${n.templateId}.role`, n.role) }),
+      },
+    ]),
+  );
+  const turned = new Map<string, number[]>();
+  return {
+    skill: (code) => skills.get(code),
+    monster: (templateId) => monsters.get(templateId) ?? (ownMonster(templateId) as MonsterTemplate | undefined),
+    npc: (templateId) => npcs.get(templateId),
+    turnNpc(map, templateId, angle) {
+      turned.set(`${map} ${templateId}`, [angle]);
+    },
+    npcPose(map, templateId) {
+      const [angle = 0, dx = 0, dy = 0] = turned.get(`${map} ${templateId}`) ?? json.poses[map]?.[templateId] ?? [0];
+      return { facing: ((90 - angle) * Math.PI) / 180, dx, dy };
+    },
+    classBase: (classId) => json.classes[classId],
+    expForLevel: (level) => (level < 1 ? 0 : (json.exp[level - 1] ?? Infinity)),
+    fight: fightAnims,
+    skillAnim: (skillBase, variant) => skillAnim(skillBase, variant) ?? 0,
+    shot: shotTiming,
+    clipMs,
+    standMs,
+    longIdle,
+    hitMs: (seq, templateId = 0) =>
+      (templateId === 0 ? hitMs(seq) : json.hits[lookAlike(templateId)]?.[seq]) ?? DEFAULT_HIT_MS,
+    mapName: (mapId) => dataText(`map.${mapId}`, json.maps[mapId] ?? ""),
+    text: (key) => json.texts[key] ?? "",
+  };
+}
+
+export async function fetchData(url: string): Promise<Response> {
+  const res = await fetch(url, { cache: "no-cache" });
+  if (!res.ok || res.headers.get("content-type")?.includes("text/html")) throw Error(`${url} not found`);
+  return res;
+}
+
+export async function loadGameData(base = "/data/"): Promise<GameData> {
+  const [json] = await Promise.all([
+    fetchData(`${base}gamedata.json`).then((r) => r.json() as Promise<GameDataJson>),
+    fetchTexts("names"),
+    fetchTexts("play"),
+  ]);
+  return createGameData(json);
+}
+
+const TERRAIN_VERSION = 2;
+
+export const loadTerrain = async (
+  map: number | string,
+  base = "/data/",
+  yieldTurn?: () => Promise<void> | undefined,
+): Promise<GridTerrain> =>
+  parseTerrain(
+    new Uint8Array(
+      await (await fetchData(typeof map == "string" ? map : `${base}maps/${map}.bin?v=${TERRAIN_VERSION}`)).arrayBuffer(),
+    ),
+    yieldTurn,
+  );

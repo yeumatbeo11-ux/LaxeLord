@@ -1,0 +1,32 @@
+{
+  "name": "@laxelore/server",
+  "private": true,
+  "type": "module",
+  "version": "0.0.1",
+  "description": "LaxeLore's own server (login and game over WebSocket), with PostgreSQL via Drizzle.",
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "start": "tsx src/main.ts",
+    "test": "tsx --test \"test/**/*.test.ts\"",
+    "test:e2e": "tsx --test --test-concurrency=1 \"test/e2e/*.e2e.ts\"",
+    "seed": "tsx src/db/seed.ts",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "tsx src/db/migrate.ts",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p test/e2e"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@laxelore/protocol": "workspace:*",
+    "drizzle-orm": "^0.45.4",
+    "pg": "^8.23.1",
+    "tsx": "^4.23.16",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/pg": "^8.23.1",
+    "@types/ws": "^8.18.2",
+    "drizzle-kit": "^0.31.11",
+    "typescript": "^5.9.3"
+  }
+}

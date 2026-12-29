@@ -1,0 +1,86 @@
+import { WebSocket } from "ws";
+import { FrameDecoder, encodeFrame, type Frame } from "@laxelore/protocol/framing.js";
+import { startApp, type App } from "../src/app.js";
+import { openDatabase } from "../src/db/client.js";
+import { seedAccount, seedGameData } from "../src/db/seed-data.js";
+import { loadConfig, type Config } from "../src/config.js";
+
+export const ACCOUNT = "test";
+export const PASSWORD = "laxelore";
+
+export interface TestServer {
+  app: App;
+  base: string;
+  stop(): Promise<void>;
+}
+
+export async function startTestServer(config: Partial<Config> = {}): Promise<TestServer> {
+  process.env.LOG_UNHANDLED = "0";
+  const database = await openDatabase({ dataDir: "memory" });
+  await database.migrate();
+  await seedGameData(database.db, loadConfig().cacheDir);
+  await seedAccount(database.db, ACCOUNT, PASSWORD);
+  const app = await startApp({ database, config: { port: 0, host: "127.0.0.1", databaseUrl: undefined, ...config } });
+  return {
+    app,
+    base: `ws://127.0.0.1:${app.port}`,
+    async stop() {
+      await app.stop();
+      await database.close();
+    },
+  };
+}
+
+export class RawClient {
+  private readonly ws: WebSocket;
+  private readonly decoder = new FrameDecoder();
+  private readonly queue: Frame[] = [];
+  private waiter: (() => void) | undefined;
+  closed = false;
+
+  private constructor(ws: WebSocket) {
+    this.ws = ws;
+    ws.on("message", (data: Buffer) => {
+      this.queue.push(...this.decoder.push(new Uint8Array(data)));
+      this.waiter?.();
+    });
+    ws.on("close", () => {
+      this.closed = true;
+      this.waiter?.();
+    });
+  }
+
+  static open(url: string): Promise<RawClient> {
+    return new Promise((resolve, reject) => {
+      const ws = new WebSocket(url);
+      ws.once("open", () => resolve(new RawClient(ws)));
+      ws.once("error", reject);
+    });
+  }
+
+  send(id: number, body: Uint8Array): void {
+    this.ws.send(encodeFrame(id, body));
+  }
+
+  async next(timeoutMs = 3000): Promise<Frame> {
+    const end = Date.now() + timeoutMs;
+    while (!this.queue.length) {
+      if (this.closed) throw new Error("connection closed");
+      const left = end - Date.now();
+      if (left <= 0) throw new Error("no frame in time");
+      await new Promise<void>((resolve) => {
+        const t = setTimeout(resolve, left);
+        this.waiter = () => {
+          clearTimeout(t);
+          resolve();
+        };
+      });
+      this.waiter = undefined;
+    }
+    return this.queue.shift()!;
+  }
+
+  close(): void {
+    this.ws.close();
+  }
+}

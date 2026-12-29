@@ -1,0 +1,16 @@
+{
+  "name": "@laxelore/protocol",
+  "private": true,
+  "type": "module",
+  "version": "0.0.1",
+  "description": "LaxeLore protocol (frames, reading/writing, messages), rebuilt from the official client and shared by the client and the server.",
+  "exports": {
+    "./*.js": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.0"
+  }
+}

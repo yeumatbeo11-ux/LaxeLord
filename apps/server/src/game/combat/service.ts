@@ -1,0 +1,281 @@
+import type { Frame } from "@laxelore/protocol/framing.js";
+import type { ServerContext } from "../../core/context.js";
+import type { GameSession } from "../../core/session.js";
+import { hpMp } from "../../core/wire.js";
+import { worldOf, type WorldService } from "../world/service.js";
+import { CELL, MonsterObject, PlayerObject, type MapObject } from "../world/objects.js";
+import { dieFrame } from "../world/wire.js";
+import { GOLD, type Effect } from "../items/data.js";
+import { weightOf } from "../items/inventory.js";
+import { bonusOf } from "./stats.js";
+import { combatData, type CombatData } from "./data.js";
+import {
+  EffectOp,
+  Outcome,
+  charUiFrame,
+  effectFrame,
+  expFrame,
+  gaugeFrame,
+  levelFrame,
+  monsterAttack,
+  skillBookFrame,
+  type TargetResult,
+} from "./wire.js";
+
+export const Effects = { arrival: 19990, restoreHp: 11000, hpOverTime: 11001, restoreMp: 11010, mpOverTime: 11011 } as const;
+export const ARRIVAL_MS = 3000;
+export const GAUGE_STEP = 12;
+export const GAUGE_MAX = 3000;
+const DEAD = 9;
+const REGEN_EVERY = 3000;
+const REGEN_SHARE = 0.05;
+const OVER_TIME_EVERY = 1000;
+const PASSIVE = new Set([10001, 10002]);
+
+interface OverTime {
+  effectId: number;
+  hp: boolean;
+  perTick: number;
+  ticks: number;
+  next: number;
+}
+
+export class Fighter {
+  readonly s: GameSession;
+  lastBasic = 0;
+  readonly ready = new Map<number, number>();
+  gauge = 0;
+  nextRegen = 0;
+  overTime: OverTime[] = [];
+  readonly effects = new Map<number, { effect: Effect; until: number }>();
+  protectedUntil = 0;
+
+  constructor(s: GameSession) {
+    this.s = s;
+  }
+
+  get dead(): boolean {
+    return (this.s.char?.hp ?? 0) <= 0;
+  }
+}
+
+export class CombatService {
+  readonly ctx: ServerContext;
+  readonly w: WorldService;
+  readonly fighters = new Map<GameSession, Fighter>();
+  private readonly monsterNext = new Map<number, number>();
+  private readonly gauges = new Map<number, number>();
+  rng: () => number = Math.random;
+
+  constructor(ctx: ServerContext) {
+    this.ctx = ctx;
+    this.w = worldOf(ctx);
+  }
+
+  data(): Promise<CombatData> {
+    return combatData(this.ctx);
+  }
+
+  fighter(s: GameSession): Fighter | undefined {
+    return this.fighters.get(s);
+  }
+
+  derived(s: GameSession) {
+    return this.ctx.rules.deriveStats(s.char!);
+  }
+
+  enter(s: GameSession): void {
+    const c = s.char;
+    if (!c) return;
+    const f = new Fighter(s);
+    f.gauge = this.gauges.get(c.id) ?? 0;
+    this.fighters.set(s, f);
+    const now = this.w.now();
+    f.nextRegen = now + REGEN_EVERY;
+    s.send(gaugeFrame(c.id, f.gauge));
+    this.arrival(s, now);
+  }
+
+  arrival(s: GameSession, now = this.w.now()): void {
+    const f = this.fighters.get(s);
+    if (!f) return;
+    f.protectedUntil = now + ARRIVAL_MS;
+    this.addEffect(s, { id: Effects.arrival, p0: 0, p1: 0, p2: 0, ms: ARRIVAL_MS }, now);
+  }
+
+  leave(s: GameSession): void {
+    const f = this.fighters.get(s);
+    if (f && s.char) this.gauges.set(s.char.id, f.gauge);
+    this.fighters.delete(s);
+  }
+
+  setVitals(s: GameSession, hp: number, mp: number, send = true): void {
+    const c = s.char;
+    if (!c) return;
+    const d = this.derived(s);
+    c.hp = Math.max(0, Math.min(d.maxHp, Math.round(hp)));
+    c.mp = Math.max(0, Math.min(d.maxMp, Math.round(mp)));
+    const p = this.w.playerOf(s);
+    if (p) Object.assign(p.look, { hp: c.hp, mp: c.mp, maxHp: d.maxHp, maxMp: d.maxMp });
+    if (send) s.send(hpMp(c.id, c.hp, c.mp, d.maxHp, d.maxMp));
+  }
+
+  addEffect(s: GameSession, e: Effect, now = this.w.now()): void {
+    const f = this.fighters.get(s);
+    const c = s.char;
+    if (!f || !c) return;
+    const d = this.derived(s);
+    const amount = (max: number): number => (e.p0 === 1 ? e.p1 : Math.round((max * e.p1) / 100));
+    if (e.id === Effects.restoreHp) return this.setVitals(s, c.hp + amount(d.maxHp), c.mp);
+    if (e.id === Effects.restoreMp) return this.setVitals(s, c.hp, c.mp + amount(d.maxMp));
+    const had = f.effects.has(e.id);
+    if (e.ms > 0) f.effects.set(e.id, { effect: e, until: now + e.ms });
+    s.send(effectFrame(c.id, had ? EffectOp.refreshed : EffectOp.added, e, e.ms));
+    if (e.id === Effects.hpOverTime || e.id === Effects.mpOverTime) {
+      const hp = e.id === Effects.hpOverTime;
+      const ticks = Math.max(1, Math.round(e.ms / OVER_TIME_EVERY));
+      f.overTime = f.overTime.filter((o) => o.effectId !== e.id);
+      f.overTime.push({ effectId: e.id, hp, perTick: amount(hp ? d.maxHp : d.maxMp) / ticks, ticks, next: now + OVER_TIME_EVERY });
+    }
+  }
+
+  tick(now: number): void {
+    for (const f of this.fighters.values()) {
+      const c = f.s.char;
+      if (!c || f.s.phase !== "world") continue;
+      for (const [id, { effect, until }] of f.effects) {
+        if (now < until) continue;
+        f.effects.delete(id);
+        f.s.send(effectFrame(c.id, EffectOp.removed, effect, 0));
+      }
+      if (f.dead) continue;
+      let hp = c.hp;
+      let mp = c.mp;
+      for (const o of f.overTime) {
+        while (o.ticks > 0 && now >= o.next) {
+          if (o.hp) hp += o.perTick;
+          else mp += o.perTick;
+          o.ticks--;
+          o.next += OVER_TIME_EVERY;
+        }
+      }
+      f.overTime = f.overTime.filter((o) => o.ticks > 0);
+      if (now >= f.nextRegen) {
+        f.nextRegen = now + REGEN_EVERY;
+        const d = this.derived(f.s);
+        if (hp < d.maxHp) hp += Math.max(1, Math.round(d.maxHp * REGEN_SHARE));
+        if (mp < d.maxMp) mp += Math.max(1, Math.round(d.maxMp * REGEN_SHARE));
+      }
+      if (Math.round(hp) !== c.hp || Math.round(mp) !== c.mp) this.setVitals(f.s, hp, mp);
+    }
+  }
+
+
+  hit(s: GameSession, target: MapObject, extra: number, magic = false): TargetResult {
+    if (!(target instanceof MonsterObject) || target.dead) return untouched(target);
+    const d = this.derived(s);
+    const b = s.char ? bonusOf(this.ctx, s.char.id) : undefined;
+    const [lo, hi] = magic ? d.magicAttack : d.meleeAttack;
+    const roll = lo + Math.floor(this.rng() * (hi - lo + 1));
+    const defense = Math.max(0, target.level * 2 - 2);
+    let value = Math.max(1, Math.round(roll * (0.83 + this.rng() * 0.23)) + extra + (b?.damage ?? 0) - defense);
+    const critical = this.rng() < 0.1 + (b?.critical ?? 0) / 100;
+    if (critical) value = Math.round(value * 1.45);
+    value = Math.min(value, target.hp);
+    target.hp -= value;
+    return { objectId: target.id, outcome: critical ? Outcome.critical : Outcome.hit, value, hp: target.hp, mp: target.mp };
+  }
+
+  provoke(m: MonsterObject, by: PlayerObject): void {
+    if (!m.dead && !PASSIVE.has(m.templateId) && !m.target) this.w.chase(m, by, 1.5 * CELL);
+  }
+
+  async killed(s: GameSession, m: MonsterObject, now = this.w.now()): Promise<void> {
+    const c = s.char;
+    if (!c) return;
+    const at = m.at(now);
+    this.w.killMonster(m, c.id, now);
+    this.monsterNext.delete(m.id);
+    const gap = c.level - m.level;
+    const exp = Math.max(1, Math.round((10 + 6 * m.level) * (gap > 5 ? Math.max(0.1, 1 - 0.1 * (gap - 5)) : 1)));
+    await this.gainExp(s, exp, true);
+    const gold = Math.round(m.level * (5 + this.rng() * 5));
+    if (gold > 0) this.w.dropItem(m.mapId, at, GOLD, gold, c.id, now);
+    for (const itemId of (await this.data()).drops.get(m.templateId) ?? []) {
+      if (this.rng() < 0.1) this.w.dropItem(m.mapId, at, itemId, 1, c.id, now);
+    }
+  }
+
+  async gainExp(s: GameSession, amount: number, fromKill: boolean): Promise<void> {
+    const c = s.char;
+    if (!c || amount <= 0) return;
+    const data = await this.data();
+    c.exp += amount;
+    s.send(expFrame(c.id, c.exp, fromKill));
+    const was = c.level;
+    while (c.level < data.exp.length && c.exp >= data.expFor(c.level + 1)) {
+      c.level++;
+      c.statPoints += 5;
+      c.skillPoints += 1;
+    }
+    if (c.level === was) return;
+    const d = this.derived(s);
+    c.hp = d.maxHp;
+    c.mp = d.maxMp;
+    const p = this.w.playerOf(s);
+    if (p) Object.assign(p.look, { level: c.level, hp: c.hp, mp: c.mp, maxHp: d.maxHp, maxMp: d.maxMp });
+    const frames: Frame[] = [
+      levelFrame(c.id, c.level, { exp: c.exp, statPoints: c.statPoints }),
+      charUiFrame(c, d, await weightOf(this.ctx, c.id)),
+      hpMp(c.id, c.hp, c.mp, d.maxHp, d.maxMp),
+      skillBookFrame(c.id, c.skills, c.skillPoints),
+    ];
+    s.sendAll(frames);
+    if (p) this.w.emit(p, [levelFrame(c.id, c.level), hpMp(c.id, c.hp, c.mp, d.maxHp, d.maxMp)], { except: s });
+  }
+
+  monsterReached(m: MonsterObject, target: MapObject, now: number): void {
+    if (!(target instanceof PlayerObject) || m.dead) return;
+    const f = this.fighters.get(target.session);
+    const c = target.session.char;
+    if (!f || !c || f.dead) return this.w.release(m, now);
+    if (now < (this.monsterNext.get(m.id) ?? 0) || now < f.protectedUntil) return;
+    this.monsterNext.set(m.id, now + m.attackSpeed);
+    const d = this.derived(target.session);
+    const atk = 4 + 3 * m.level;
+    let value = Math.max(1, Math.round(atk * (0.85 + this.rng() * 0.2)) - Math.floor(d.defense / 2));
+    const critical = this.rng() < 0.05;
+    if (critical) value = Math.round(value * 1.45);
+    value = Math.min(value, c.hp);
+    this.setVitals(target.session, c.hp - value, c.mp, false);
+    const result = { objectId: target.id, outcome: critical ? Outcome.critical : Outcome.hit, value, hp: c.hp, mp: c.mp };
+    this.w.emit(m, monsterAttack(m.id, m.hp, m.mp, m.at(now), result));
+    target.session.send(hpMp(c.id, c.hp, c.mp, d.maxHp, d.maxMp));
+    if (c.hp === 0) this.die(target.session, m.id, now);
+  }
+
+  die(s: GameSession, killerId: number, now = this.w.now()): void {
+    const c = s.char;
+    const p = this.w.playerOf(s);
+    if (!c || !p) return;
+    c.state = DEAD;
+    const f = this.fighters.get(s);
+    if (f) f.overTime = [];
+    this.w.emit(p, dieFrame(p.id, killerId), { self: true });
+    const here = this.w.loaded(p.mapId);
+    for (const o of here?.objects.values() ?? []) if (o instanceof MonsterObject && o.target === p) this.w.release(o, now);
+  }
+}
+
+export function untouched(o: MapObject): TargetResult {
+  const v = o instanceof MonsterObject ? { hp: o.hp, mp: o.mp } : o instanceof PlayerObject ? { hp: o.look.hp, mp: o.look.mp } : { hp: 0, mp: 0 };
+  return { objectId: o.id, outcome: Outcome.none, value: 0, ...v };
+}
+
+const services = new WeakMap<ServerContext, CombatService>();
+
+export function combatOf(ctx: ServerContext): CombatService {
+  let c = services.get(ctx);
+  if (!c) services.set(ctx, (c = new CombatService(ctx)));
+  return c;
+}

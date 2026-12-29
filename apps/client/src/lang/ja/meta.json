@@ -1,0 +1,7 @@
+{
+  "name": "日本語",
+  "locale": "ja",
+  "dir": "ltr",
+  "order": 11,
+  "fonts": "\"Hiragino Sans\", \"Hiragino Kaku Gothic ProN\", \"Yu Gothic UI\", \"Yu Gothic\", Meiryo, \"Noto Sans CJK JP\", \"Noto Sans JP\", \"MS PGothic\""
+}

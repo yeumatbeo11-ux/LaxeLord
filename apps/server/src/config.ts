@@ -1,0 +1,44 @@
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+
+export const SERVER_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+export const REPO_ROOT = join(SERVER_ROOT, "..", "..");
+
+export function loadDotEnv(): void {
+  try {
+    process.loadEnvFile(join(SERVER_ROOT, ".env"));
+  } catch {
+  }
+}
+
+export interface Config {
+  port: number;
+  host: string;
+  databaseUrl: string | undefined;
+  dataDir: string;
+  cacheDir: string;
+  clientDir: string;
+  publicHost: string;
+  worldName: string;
+  channelName: string;
+  maxUsers: number;
+  announce: string;
+  staff: string[];
+}
+
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  return {
+    port: Number(env.PORT ?? 7100),
+    host: env.HOST ?? "0.0.0.0",
+    databaseUrl: env.DATABASE_URL || undefined,
+    dataDir: env.PGLITE_DIR ?? join(SERVER_ROOT, ".data", "pglite"),
+    cacheDir: env.GAMEDATA_DIR ?? join(REPO_ROOT, "gamedata"),
+    clientDir: env.CLIENT_DIR ?? join(REPO_ROOT, "apps", "client", "dist"),
+    publicHost: env.PUBLIC_HOST ?? "127.0.0.1",
+    worldName: env.WORLD_NAME ?? "LaxeLore",
+    channelName: env.CHANNEL_NAME ?? "Channel 1",
+    maxUsers: Number(env.MAX_USERS ?? 1000),
+    announce: env.ANNOUNCE ?? "Welcome to LaxeLore!",
+    staff: (env.STAFF ?? "").split(",").map((n) => n.trim()).filter(Boolean),
+  };
+}

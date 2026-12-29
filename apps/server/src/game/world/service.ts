@@ -1,0 +1,342 @@
+import type { Frame } from "@laxelore/protocol/framing.js";
+import type { ServerContext } from "../../core/context.js";
+import type { GameSession } from "../../core/session.js";
+import { Container, bySlot, loadItems } from "../../core/characters.js";
+import { EQUIPMENT_SLOTS } from "../../core/wire.js";
+import { loadMap, loadMonsterLevels, loadPortals, type PortalData } from "./data.js";
+import { applyShift, gateBetween, gateShift } from "./gates.js";
+import { MapInstance, type Timing } from "./maps.js";
+import { CELL, GroundObject, Kind, MonsterObject, PlayerObject, unitsPerMs, type MapObject, type PlayerLook } from "./objects.js";
+import { WarpKind, besideFrame, destroyFrame, dieFrame, moveFrame, warpFrame, type XY } from "./wire.js";
+
+interface Known {
+  obj: MapObject;
+  mapId: number;
+}
+
+export class Viewer {
+  readonly session: GameSession;
+  readonly player: PlayerObject;
+  known = new Map<number, Known>();
+  link = 0;
+  travel: { mapId: number; x: number; y: number } | undefined;
+
+  constructor(session: GameSession, player: PlayerObject) {
+    this.session = session;
+    this.player = player;
+  }
+}
+
+const FIRST_SERIAL = 100_000;
+
+export class WorldService {
+  readonly ctx: ServerContext;
+  readonly timing: Timing = { corpseMs: 5000, respawnMs: 10000 };
+  readonly viewers = new Map<GameSession, Viewer>();
+  private readonly loading = new Map<number, Promise<MapInstance | undefined>>();
+  private readonly ready = new Map<number, MapInstance>();
+  private portals: Promise<Map<number, PortalData>> | undefined;
+  private levels: Promise<Map<number, number>> | undefined;
+  private serial = FIRST_SERIAL;
+  rng: () => number = Math.random;
+  readonly onReach: ((m: MonsterObject, target: MapObject, now: number) => void)[] = [];
+
+  constructor(ctx: ServerContext) {
+    this.ctx = ctx;
+  }
+
+  nextId(kind: number): number {
+    return ++this.serial * 10 + kind;
+  }
+
+  now(): number {
+    return performance.now();
+  }
+
+
+  map(id: number): Promise<MapInstance | undefined> {
+    let p = this.loading.get(id);
+    if (!p) {
+      p = this.load(id);
+      this.loading.set(id, p);
+    }
+    return p;
+  }
+
+  loaded(id: number): MapInstance | undefined {
+    return this.ready.get(id);
+  }
+
+  private async load(id: number): Promise<MapInstance | undefined> {
+    const data = await loadMap(this.ctx.db, id);
+    if (!data) return undefined;
+    const levels = await (this.levels ??= loadMonsterLevels(this.ctx.db));
+    const m = new MapInstance(data, {
+      levels,
+      nextId: (k) => this.nextId(k),
+      timing: this.timing,
+      rng: () => this.rng(),
+      events: {
+        moved: (o, now) => this.emitMove(o, now),
+        removed: (o) => this.forget(o),
+        reached: (m, t, now) => {
+          for (const fn of this.onReach) fn(m, t, now);
+        },
+      },
+    });
+    m.populate(this.now());
+    this.ready.set(id, m);
+    return m;
+  }
+
+  portal(id: number): Promise<PortalData | undefined> {
+    return (this.portals ??= loadPortals(this.ctx.db)).then((all) => all.get(id));
+  }
+
+  object(id: number): MapObject | undefined {
+    for (const m of this.ready.values()) {
+      const o = m.objects.get(id);
+      if (o) return o;
+    }
+    return undefined;
+  }
+
+  viewer(s: GameSession): Viewer | undefined {
+    return this.viewers.get(s);
+  }
+
+
+  private wrap(v: Viewer, mapId: number, f: Frame): Frame {
+    return mapId === v.player.mapId ? f : besideFrame(mapId, f);
+  }
+
+  emit(o: MapObject, f: Frame | Frame[], opts: { except?: GameSession; self?: boolean } = {}): void {
+    const frames = Array.isArray(f) ? f : [f];
+    for (const v of this.viewers.values()) {
+      if (v.session === opts.except) continue;
+      const k = v.known.get(o.id);
+      if (k) v.session.sendAll(frames.map((x) => this.wrap(v, k.mapId, x)));
+      else if (opts.self && v.player === o) v.session.sendAll(frames);
+    }
+  }
+
+  private emitMove(o: MapObject, now: number): void {
+    this.emit(o, moveFrame(o.id, o.to, o.at(now), 0));
+  }
+
+  forget(o: MapObject): void {
+    const f = destroyFrame(o.id);
+    for (const v of this.viewers.values()) if (v.known.delete(o.id)) v.session.send(f);
+  }
+
+
+  private wanted(v: Viewer, now: number): Map<number, Known> {
+    const want = new Map<number, Known>();
+    const p = v.player;
+    const here = this.ready.get(p.mapId);
+    if (!here || v.travel) return want;
+    const at = p.at(now);
+    for (const o of here.near(at)) if (o !== p) want.set(o.id, { obj: o, mapId: here.id });
+    const there = v.link ? this.ready.get(v.link) : undefined;
+    const gate = there && gateBetween(here.id, there.id);
+    const shift = gate && gateShift(gate);
+    if (there && shift) {
+      const q = applyShift(shift, at.x, at.y);
+      for (const o of there.near(q)) if (o !== p && !want.has(o.id)) want.set(o.id, { obj: o, mapId: there.id });
+    }
+    return want;
+  }
+
+  refresh(v: Viewer, now: number, present = false): Frame[] {
+    const want = this.wanted(v, now);
+    const out: Frame[] = [];
+    for (const [id, k] of v.known) {
+      const w = want.get(id);
+      if (w && w.mapId === k.mapId && w.obj === k.obj) continue;
+      v.known.delete(id);
+      out.push(destroyFrame(id));
+    }
+    for (const [id, w] of want) {
+      if (v.known.has(id)) continue;
+      v.known.set(id, w);
+      const o = w.obj;
+      const beside = w.mapId !== v.player.mapId;
+      out.push(this.wrap(v, w.mapId, o.create(present || beside, now, this.ctx.enc)));
+      if (o.moving(now)) out.push(this.wrap(v, w.mapId, moveFrame(o.id, o.to, o.at(now), o.kind === Kind.player ? 1 : 0)));
+    }
+    return out;
+  }
+
+  snapshot(v: Viewer, now: number): Frame[] {
+    v.known.clear();
+    return this.refresh(v, now, true);
+  }
+
+  tick(now: number): void {
+    for (const m of this.ready.values()) m.tick(now);
+    for (const v of this.viewers.values()) {
+      if (v.travel) continue;
+      this.ready.get(v.player.mapId)?.resector(v.player, now);
+      const frames = this.refresh(v, now);
+      if (frames.length) v.session.sendAll(frames);
+    }
+  }
+
+
+  async look(s: GameSession): Promise<PlayerLook> {
+    const c = s.char!;
+    const d = this.ctx.rules.deriveStats(c);
+    const equip = await loadItems(this.ctx.db, c.id, Container.equipment);
+    return {
+      name: c.name,
+      classId: c.classId,
+      level: c.level,
+      gender: c.gender,
+      face: c.face,
+      faceVariant: c.faceVariant,
+      hairStyle: c.hairStyle,
+      hairColor: c.hairColor,
+      state: 0,
+      pk: c.tendency,
+      hp: Math.min(c.hp, d.maxHp),
+      mp: Math.min(c.mp, d.maxMp),
+      maxHp: d.maxHp,
+      maxMp: d.maxMp,
+      moveSpeed: d.moveSpeed,
+      attackSpeed: d.attackSpeed,
+      equipment: bySlot(equip, EQUIPMENT_SLOTS),
+    };
+  }
+
+  async enter(s: GameSession): Promise<void> {
+    const c = s.char;
+    if (!c) return;
+    const here = await this.map(c.mapId);
+    if (!here) return;
+    const now = this.now();
+    const p = new PlayerObject(s, { x: c.x, y: c.y }, await this.look(s));
+    const v = new Viewer(s, p);
+    this.viewers.set(s, v);
+    here.add(p, now);
+    s.sendAll(this.snapshot(v, now));
+  }
+
+  leave(s: GameSession): void {
+    const v = this.viewers.get(s);
+    if (!v) return;
+    this.viewers.delete(s);
+    if (!v.travel) this.savePosition(v, this.now());
+    this.detach(v.player);
+  }
+
+  savePosition(v: Viewer, now: number): void {
+    const c = v.session.char;
+    if (!c || v.travel) return;
+    const p = v.player.at(now);
+    c.mapId = v.player.mapId;
+    c.x = p.x;
+    c.y = p.y;
+  }
+
+  detach(p: PlayerObject): void {
+    this.ready.get(p.mapId)?.remove(p);
+    this.forget(p);
+  }
+
+  async attach(v: Viewer, mapId: number, at: XY, now: number): Promise<MapInstance | undefined> {
+    const there = await this.map(mapId);
+    if (!there) return undefined;
+    v.player.place(at, now);
+    there.add(v.player, now);
+    this.ctx.world.join(v.session, mapId);
+    const c = v.session.char;
+    if (c) Object.assign(c, { mapId, x: at.x, y: at.y });
+    return there;
+  }
+
+
+  killMonster(m: MonsterObject, killerId: number, now = this.now()): void {
+    const here = this.ready.get(m.mapId);
+    if (!here || m.dead) return;
+    here.kill(m, killerId, now);
+    this.emit(m, dieFrame(m.id, killerId));
+  }
+
+  dropItem(mapId: number, at: XY, itemId: number, count: number, ownerId: number, now = this.now()): GroundObject | undefined {
+    const here = this.ready.get(mapId);
+    if (!here) return undefined;
+    const g = new GroundObject(this.nextId(Kind.ground), itemId, count, at, ownerId, now);
+    here.add(g, now);
+    for (const v of this.viewers.values()) {
+      const w = this.wanted(v, now).get(g.id);
+      if (!w) continue;
+      v.known.set(g.id, w);
+      v.session.send(this.wrap(v, w.mapId, g.frame(true, now)));
+    }
+    return g;
+  }
+
+  removeObject(o: MapObject): void {
+    this.ready.get(o.mapId)?.remove(o);
+    this.forget(o);
+  }
+
+  moveObject(o: MapObject, to: XY, now = this.now()): void {
+    if (o instanceof MonsterObject) {
+      o.held = true;
+      o.target = undefined;
+    }
+    o.moveTo(to, now);
+    this.emitMove(o, now);
+  }
+
+  chase(m: MonsterObject, target: MapObject, reach = 1.5 * CELL): void {
+    if (m.dead || m.mapId !== target.mapId) return;
+    m.target = target;
+    m.reach = reach;
+    m.held = true;
+    m.lastChase = 0;
+  }
+
+  release(m: MonsterObject, now = this.now()): void {
+    this.ready.get(m.mapId)?.giveUp(m, now);
+  }
+
+  async teleport(s: GameSession, mapId: number, at: XY, before: Frame[] = [], kind: number = WarpKind.portal): Promise<boolean> {
+    const v = this.viewers.get(s);
+    const c = s.char;
+    if (!v || !c || v.travel || !(await this.map(mapId))) return false;
+    const gone = [...v.known.keys()];
+    this.detach(v.player);
+    v.known.clear();
+    v.link = 0;
+    v.travel = { mapId, x: at.x, y: at.y };
+    Object.assign(c, { mapId, x: at.x, y: at.y });
+    s.sendAll([...before, ...gone.map(destroyFrame), warpFrame(v.player.id, Math.floor(at.x / CELL), Math.floor(at.y / CELL), kind, mapId)]);
+    return true;
+  }
+
+  async relook(s: GameSession, now = this.now()): Promise<void> {
+    const v = this.viewers.get(s);
+    if (!v) return;
+    v.player.look = await this.look(s);
+    v.player.speed = unitsPerMs(v.player.look.moveSpeed);
+    this.emit(v.player, [destroyFrame(v.player.id), v.player.create(true, now, this.ctx.enc)]);
+  }
+
+  playerOf(s: GameSession): PlayerObject | undefined {
+    return this.viewers.get(s)?.player;
+  }
+
+  watchers(o: MapObject): GameSession[] {
+    return [...this.viewers.values()].filter((v) => v.known.has(o.id)).map((v) => v.session);
+  }
+}
+
+const services = new WeakMap<ServerContext, WorldService>();
+
+export function worldOf(ctx: ServerContext): WorldService {
+  let w = services.get(ctx);
+  if (!w) services.set(ctx, (w = new WorldService(ctx)));
+  return w;
+}

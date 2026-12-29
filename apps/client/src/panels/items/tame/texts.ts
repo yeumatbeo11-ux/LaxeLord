@@ -1,0 +1,130 @@
+import { currentLanguage } from "../../../i18n/i18n.js";
+
+export type TameTextKey = "hint" | "tamed" | "thrown" | "gone" | "lost" | "stopped";
+
+export const TAME_TEXTS: Record<string, Record<TameTextKey, string>> = {
+  en: {
+    hint: "Lean where it looks!",
+    tamed: "Tamed!",
+    thrown: "Thrown off!",
+    gone: "The collar is gone.",
+    lost: "The connection was lost.",
+    stopped: "The attempt was broken off.",
+  },
+  nl: {
+    hint: "Leun waar het dier heen kijkt!",
+    tamed: "Getemd!",
+    thrown: "Eraf gegooid!",
+    gone: "De halsband is weg.",
+    lost: "De verbinding viel weg.",
+    stopped: "De poging is afgebroken.",
+  },
+  de: {
+    hint: "Lehn dich dahin, wohin es schaut!",
+    tamed: "Gezähmt!",
+    thrown: "Abgeworfen!",
+    gone: "Das Halsband ist weg.",
+    lost: "Die Verbindung ist abgerissen.",
+    stopped: "Der Versuch wurde abgebrochen.",
+  },
+  fr: {
+    hint: "Penchez-vous là où il regarde !",
+    tamed: "Apprivoisé !",
+    thrown: "Désarçonné !",
+    gone: "Le collier est perdu.",
+    lost: "La connexion a été coupée.",
+    stopped: "La tentative a été interrompue.",
+  },
+  es: {
+    hint: "¡Inclínate hacia donde mira!",
+    tamed: "¡Domado!",
+    thrown: "¡Te ha tirado!",
+    gone: "El collar se ha perdido.",
+    lost: "Se perdió la conexión.",
+    stopped: "El intento se interrumpió.",
+  },
+  "pt-BR": {
+    hint: "Incline-se para onde ele olha!",
+    tamed: "Domado!",
+    thrown: "Você foi derrubado!",
+    gone: "A coleira se perdeu.",
+    lost: "A conexão caiu.",
+    stopped: "A tentativa foi interrompida.",
+  },
+  ru: {
+    hint: "Наклоняйтесь туда, куда он смотрит!",
+    tamed: "Приручён!",
+    thrown: "Сбросил!",
+    gone: "Ошейник потерян.",
+    lost: "Связь прервалась.",
+    stopped: "Попытка прервана.",
+  },
+  tr: {
+    hint: "Baktığı yöne eğil!",
+    tamed: "Evcilleşti!",
+    thrown: "Seni sırtından attı!",
+    gone: "Tasma gitti.",
+    lost: "Bağlantı koptu.",
+    stopped: "Deneme yarıda kaldı.",
+  },
+  id: {
+    hint: "Condong ke arah ia melihat!",
+    tamed: "Jinak!",
+    thrown: "Kamu terlempar!",
+    gone: "Kalungnya hilang.",
+    lost: "Koneksi terputus.",
+    stopped: "Percobaan dihentikan.",
+  },
+  ja: {
+    hint: "動物が見る方へ体を傾けよう！",
+    tamed: "手なずけた！",
+    thrown: "振り落とされた！",
+    gone: "首輪は失われた。",
+    lost: "接続が切れました。",
+    stopped: "挑戦は中断されました。",
+  },
+  ko: {
+    hint: "동물이 보는 쪽으로 몸을 기울이세요!",
+    tamed: "길들였습니다!",
+    thrown: "떨어졌습니다!",
+    gone: "목줄을 잃었습니다.",
+    lost: "연결이 끊어졌습니다.",
+    stopped: "시도가 중단되었습니다.",
+  },
+  "zh-CN": {
+    hint: "它看向哪边，就往哪边倾！",
+    tamed: "驯服了！",
+    thrown: "被甩下来了！",
+    gone: "项圈没了。",
+    lost: "连接中断了。",
+    stopped: "这次尝试中断了。",
+  },
+  ar: {
+    hint: "مِل إلى حيث ينظر!",
+    tamed: "تم الترويض!",
+    thrown: "أسقطك أرضًا!",
+    gone: "ضاع الطوق.",
+    lost: "انقطع الاتصال.",
+    stopped: "توقفت المحاولة.",
+  },
+  hi: {
+    hint: "वह जिधर देखे, उधर झुकें!",
+    tamed: "वश में हो गया!",
+    thrown: "उसने गिरा दिया!",
+    gone: "पट्टा चला गया।",
+    lost: "कनेक्शन टूट गया।",
+    stopped: "कोशिश बीच में रुक गई।",
+  },
+  bn: {
+    hint: "ও যেদিকে তাকায়, সেদিকে ঝুঁকুন!",
+    tamed: "পোষ মেনেছে!",
+    thrown: "ফেলে দিয়েছে!",
+    gone: "গলাবন্ধটি হারিয়ে গেছে।",
+    lost: "সংযোগ কেটে গেছে।",
+    stopped: "চেষ্টাটি থেমে গেছে।",
+  },
+};
+Object.keys(TAME_TEXTS);
+
+export const tameText = (key: TameTextKey, lang: string = currentLanguage().code): string =>
+  (TAME_TEXTS[lang] ?? TAME_TEXTS.en!)[key];

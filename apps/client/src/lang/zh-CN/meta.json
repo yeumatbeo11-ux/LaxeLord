@@ -1,0 +1,7 @@
+{
+  "name": "简体中文",
+  "locale": "zh-CN",
+  "dir": "ltr",
+  "order": 10,
+  "fonts": "\"PingFang SC\", \"Microsoft YaHei\", \"Noto Sans CJK SC\", \"Noto Sans SC\", \"Source Han Sans SC\", \"Heiti SC\", SimHei"
+}

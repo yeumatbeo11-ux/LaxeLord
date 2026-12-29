@@ -1,0 +1,7 @@
+{
+  "name": "हिन्दी",
+  "locale": "hi-u-nu-latn",
+  "dir": "ltr",
+  "order": 13,
+  "fonts": "\"Kohinoor Devanagari\", \"Nirmala UI\", \"Noto Sans Devanagari\", \"Devanagari Sangam MN\", Mangal"
+}

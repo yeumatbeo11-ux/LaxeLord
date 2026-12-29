@@ -1,0 +1,7 @@
+{
+  "name": "বাংলা",
+  "locale": "bn-u-nu-latn",
+  "dir": "ltr",
+  "order": 14,
+  "fonts": "\"Kohinoor Bangla\", \"Nirmala UI\", \"Noto Sans Bengali\", \"Bangla Sangam MN\", Vrinda"
+}

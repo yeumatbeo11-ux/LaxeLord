@@ -1,0 +1,146 @@
+import { and, eq } from "drizzle-orm";
+import { makeItem, type Item } from "@laxelore/protocol/item-codec.js";
+import type { Db } from "../../db/client.js";
+import { characterItems } from "../items/schema.js";
+import { toItem, type ItemRow } from "../../core/characters.js";
+import type { NpcData } from "./data.js";
+
+export const Box = { bag: 1, equipment: 3, storage: 4, shop: 8 } as const;
+export const SIZE: Record<number, number> = { [Box.bag]: 60, [Box.equipment]: 13, [Box.storage]: 45 };
+
+export interface Change {
+  slot: number;
+  item: Item | null;
+}
+
+export class Container {
+  readonly db: Db;
+  readonly charId: number;
+  readonly box: number;
+  readonly slots: (ItemRow | null)[];
+
+  private constructor(db: Db, charId: number, box: number, rows: ItemRow[]) {
+    this.db = db;
+    this.charId = charId;
+    this.box = box;
+    this.slots = Array<ItemRow | null>(SIZE[box] ?? 0).fill(null);
+    for (const r of rows) if (r.slot >= 0 && r.slot < this.slots.length) this.slots[r.slot] = r;
+  }
+
+  static async open(db: Db, charId: number, box: number): Promise<Container> {
+    const rows = await db
+      .select()
+      .from(characterItems)
+      .where(and(eq(characterItems.characterId, charId), eq(characterItems.container, box)));
+    return new Container(db, charId, box, rows);
+  }
+
+  item(slot: number): Item | null {
+    const r = this.slots[slot];
+    return r ? toItem(r) : null;
+  }
+
+  items(): (Item | null)[] {
+    return this.slots.map((r) => (r ? toItem(r) : null));
+  }
+
+  firstFree(): number {
+    return this.slots.findIndex((r) => r === null);
+  }
+
+  count(itemId: number): number {
+    return this.slots.reduce((n, r) => n + (r?.itemId === itemId ? r.count : 0), 0);
+  }
+
+  room(itemId: number, data: NpcData): number {
+    const most = data.maxStack(itemId);
+    return this.slots.reduce((n, r) => n + (r === null ? most : plain(r, itemId) ? Math.max(0, most - r.count) : 0), 0);
+  }
+
+  weight(data: NpcData): number {
+    return this.slots.reduce((n, r) => n + (r ? r.count * data.weight(r.itemId) : 0), 0);
+  }
+
+  async put(slot: number, item: Item): Promise<Change> {
+    const r = this.slots[slot];
+    const values = {
+      itemId: item.id,
+      count: item.count,
+      durability: item.durability,
+      intensify: item.intensify,
+      quality: item.quality,
+      options: item.options,
+      text: item.text,
+    };
+    if (r) {
+      await this.db.update(characterItems).set(values).where(eq(characterItems.id, r.id));
+      this.slots[slot] = { ...r, ...values };
+    } else {
+      const [made] = await this.db
+        .insert(characterItems)
+        .values({ characterId: this.charId, container: this.box, slot, ...values })
+        .returning();
+      this.slots[slot] = made!;
+    }
+    return { slot, item };
+  }
+
+  async clear(slot: number): Promise<Change> {
+    const r = this.slots[slot];
+    if (r) await this.db.delete(characterItems).where(eq(characterItems.id, r.id));
+    this.slots[slot] = null;
+    return { slot, item: null };
+  }
+
+  async setCount(slot: number, count: number): Promise<Change> {
+    const item = this.item(slot);
+    if (!item) return { slot, item: null };
+    return count <= 0 ? this.clear(slot) : this.put(slot, { ...item, count });
+  }
+
+  async add(itemId: number, count: number, data: NpcData): Promise<Change[] | null> {
+    if (count <= 0) return [];
+    if (this.room(itemId, data) < count) return null;
+    const most = data.maxStack(itemId);
+    const out: Change[] = [];
+    let left = count;
+    if (most > 1) {
+      for (let slot = 0; slot < this.slots.length && left > 0; slot++) {
+        const r = this.slots[slot];
+        if (!r || !plain(r, itemId) || r.count >= most) continue;
+        const n = Math.min(left, most - r.count);
+        out.push(await this.setCount(slot, r.count + n));
+        left -= n;
+      }
+    }
+    while (left > 0) {
+      const slot = this.firstFree();
+      const n = Math.min(left, most);
+      out.push(await this.put(slot, fresh(itemId, n, data)));
+      left -= n;
+    }
+    return out;
+  }
+
+  async take(itemId: number, count: number): Promise<Change[]> {
+    const out: Change[] = [];
+    let left = count;
+    for (let slot = this.slots.length - 1; slot >= 0 && left > 0; slot--) {
+      const r = this.slots[slot];
+      if (r?.itemId !== itemId) continue;
+      const n = Math.min(left, r.count);
+      out.push(await this.setCount(slot, r.count - n));
+      left -= n;
+    }
+    return out;
+  }
+}
+
+const plain = (r: ItemRow, itemId: number): boolean =>
+  r.itemId === itemId && r.intensify === 0 && r.quality === 0 && r.text === "" && r.options.every((o) => o === 0);
+
+export function fresh(itemId: number, count: number, data: NpcData): Item {
+  const item = makeItem(itemId, count);
+  if (data.isEquipment(itemId)) item.durability = data.items.get(itemId)?.durability ?? 0;
+  return item;
+}

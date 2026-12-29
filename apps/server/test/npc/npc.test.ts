@@ -1,0 +1,326 @@
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { eq } from "drizzle-orm";
+import { Reader } from "@laxelore/protocol/reader.js";
+import type { Frame } from "@laxelore/protocol/framing.js";
+import { decodeInitCharacter, decodeInventory, makeItem, type Item } from "@laxelore/protocol/item-codec.js";
+import { decodeMyCharacter, encodeGameServerLogin, encodeLogin, encodeSelectCharacter, encodeWarp } from "@laxelore/protocol/wire.js";
+import { ACCOUNT, PASSWORD, RawClient } from "../helpers.js";
+import { startApp, type App } from "../../src/app.js";
+import { openDatabase, type Database } from "../../src/db/client.js";
+import { seedAccount, seedGameData } from "../../src/db/seed-data.js";
+import { loadConfig } from "../../src/config.js";
+import { insertCharacter, type NewItemRow } from "../../src/core/characters.js";
+import { characters } from "../../src/core/schema.js";
+import { NpcObject, worldOf } from "../../src/game/world/index.js";
+import { npcOf, questKill } from "../../src/game/npc/index.js";
+import { characterQuests, characterStorage } from "../../src/game/npc/schema.js";
+
+interface FixtureFrame {
+  line: number;
+  dir: "c2s" | "s2c";
+  id: number;
+  body: string;
+}
+type Part = "enter" | "nia" | "niaKills" | "nia2" | "shopPirro" | "learn" | "shopRuiz" | "storage";
+const fixture = JSON.parse(readFileSync(new URL("../fixtures/npc.json", import.meta.url), "utf8")) as Record<Part, FixtureFrame[]>;
+const bytes = (f: FixtureFrame): Uint8Array => new Uint8Array(Buffer.from(f.body, "base64"));
+const reader = (f: Frame): Reader => new Reader(f);
+
+const CHAR = 4161;
+const MIODEN = 40006;
+const CELL = 25;
+const OURS = new Set([34007, 34013, 34015, 34017, 34022, 34026, 34028, 34030, 34031, 34034, 34002]);
+const PIRRO = 983;
+const RUIZ = 173;
+const WHEENA = 153;
+
+let database: Database;
+let app: App;
+let base = "";
+let accountId = 0;
+
+before(async () => {
+  process.env.LOG_UNHANDLED = "0";
+  database = await openDatabase({ dataDir: "memory" });
+  await database.migrate();
+  app = await startApp({ database, config: { port: 0, host: "127.0.0.1", databaseUrl: undefined } });
+  base = `ws://127.0.0.1:${app.port}`;
+  const cache = loadConfig().cacheDir;
+  await seedGameData(database.db, cache);
+  accountId = await seedAccount(database.db, ACCOUNT, PASSWORD);
+  npcOf(app.ctx).reload();
+});
+
+after(async () => {
+  await app.stop();
+  await database.close();
+});
+
+interface Change {
+  bag?: (Item | null)[];
+  equip?: (Item | null)[];
+  level?: number;
+  exp?: number;
+  statPoints?: number;
+  skillPoints?: number;
+  money?: number;
+  at: [number, number];
+}
+
+async function makeLxteste1(change: Change): Promise<void> {
+  const db = app.ctx.db;
+  await db.delete(characters).where(eq(characters.id, CHAR));
+  const init = fixture.enter.find((f) => f.id === 31021)!;
+  const inv = fixture.enter.find((f) => f.id === 34006)!;
+  const me = decodeMyCharacter(reader({ id: 31021, body: bytes(init) }));
+  const equip = change.equip ?? decodeInitCharacter(reader({ id: 31021, body: bytes(init) })).equipment;
+  const bag = change.bag ?? decodeInventory(reader({ id: 34006, body: bytes(inv) })).items;
+  const rows: NewItemRow[] = [];
+  const push = (container: number, list: (Item | null)[]): void =>
+    list.forEach((i, slot) => i && rows.push({ container, slot, itemId: i.id, count: i.count, durability: i.durability, intensify: i.intensify, quality: i.quality, options: i.options, text: i.text }));
+  push(3, equip);
+  push(1, bag);
+  const s = me.stats;
+  await insertCharacter(
+    db,
+    {
+      id: CHAR,
+      accountId,
+      slot: 1,
+      name: "Lxteste1",
+      tribe: 1,
+      classId: s.classId,
+      level: change.level ?? s.level,
+      exp: change.exp ?? s.exp,
+      money: change.money ?? s.money,
+      gender: 1,
+      face: 1,
+      faceVariant: 1,
+      hairStyle: 1,
+      hairColor: 1,
+      eye: 1,
+      bodySize: 2,
+      strength: s.strength,
+      condition: s.condition,
+      agility: s.agility,
+      intelligence: s.intelligence,
+      wisdom: s.wisdom,
+      statPoints: change.statPoints ?? s.statPoints,
+      skillPoints: change.skillPoints ?? s.skillPoints,
+      hp: s.hp,
+      mp: s.mp,
+      mapId: MIODEN,
+      x: change.at[0] * CELL,
+      y: change.at[1] * CELL,
+      skills: me.skills,
+    },
+    rows,
+  );
+}
+
+async function leave(c: RawClient): Promise<void> {
+  c.close();
+  const end = Date.now() + 3000;
+  while (app.ctx.online.has(accountId) && Date.now() < end) await new Promise((r) => setTimeout(r, 20));
+  await new Promise((r) => setTimeout(r, 50));
+}
+
+async function drain(c: RawClient, ms: number): Promise<void> {
+  const end = Date.now() + ms;
+  for (;;) {
+    const left = end - Date.now();
+    if (left <= 0) return;
+    try {
+      await c.next(left);
+    } catch {
+      return;
+    }
+  }
+}
+
+async function enter(): Promise<RawClient> {
+  const enc = app.ctx.enc;
+  const login = await RawClient.open(`${base}/login`);
+  await login.next();
+  login.send(3000, encodeLogin(ACCOUNT, PASSWORD, enc));
+  const token = reader(await login.next()).u32(6);
+  login.close();
+  const game = await RawClient.open(`${base}/game`);
+  await game.next();
+  game.send(3202, encodeGameServerLogin(token));
+  await game.next();
+  game.send(3205, encodeSelectCharacter(ACCOUNT, token, 1, CHAR, enc));
+  await game.next();
+  game.send(34003, encodeWarp({ charId: CHAR, serial: 0, tileX: 0, tileY: 0, type: 2, mapId: 0 }));
+  await drain(game, 300);
+  return game;
+}
+
+function besideNpc(templateId: number): number {
+  const w = worldOf(app.ctx);
+  const m = w.loaded(MIODEN)!;
+  const npc = [...m.objects.values()].find((o): o is NpcObject => o instanceof NpcObject && o.templateId === templateId)!;
+  assert.ok(npc, `NPC ${templateId} on the map`);
+  const session = app.ctx.online.get(accountId)!;
+  const now = w.now();
+  w.playerOf(session)!.place(npc.at(now), now);
+  return npc.id;
+}
+
+async function ours(c: RawClient, n: number): Promise<Frame[]> {
+  const out: Frame[] = [];
+  while (out.length < n) {
+    const f = await c.next(3000).catch((e: Error) => {
+      throw new Error(`${e.message}; received ${out.map((g) => g.id).join(",")}`);
+    });
+    if (OURS.has(f.id)) out.push(f);
+  }
+  return out;
+}
+
+const hex = (b: Uint8Array, ranges: [number, number][] = []): string => {
+  const copy = b.slice();
+  for (const [a, z] of ranges) copy.fill(0, a - 4, z - 4);
+  return Buffer.from(copy).toString("hex");
+};
+
+const CHAR_UI_MASK: [number, number][] = [[46, 50], [95, 197]];
+const WEIGHT: [number, number] = [83, 87];
+
+function patch(body: Uint8Array, a: number, from: number, to: number): Uint8Array {
+  const out = body.slice();
+  const v = new DataView(out.buffer);
+  if (v.getUint32(a - 4, true) === from) v.setUint32(a - 4, to, true);
+  return out;
+}
+
+interface Replay {
+  npcAt?: Record<number, number[]>;
+  npcs?: Record<number, number>;
+  weight?: boolean;
+  skip?: (f: FixtureFrame) => boolean;
+  ignore?: Set<number>;
+  then?: (f: FixtureFrame) => void;
+}
+
+async function replay(c: RawClient, part: FixtureFrame[], opts: Replay = {}): Promise<number> {
+  const fix = (id: number, body: Uint8Array): Uint8Array => {
+    let out = body;
+    for (const a of opts.npcAt?.[id] ?? []) for (const [from, to] of Object.entries(opts.npcs ?? {})) out = patch(out, a, Number(from), to);
+    return out;
+  };
+  let compared = 0;
+  for (let i = 0; i < part.length; i++) {
+    const f = part[i]!;
+    if (f.dir !== "c2s" || opts.skip?.(f)) continue;
+    const expected: FixtureFrame[] = [];
+    for (let k = i + 1; k < part.length && part[k]!.dir === "s2c"; k++) {
+      if (OURS.has(part[k]!.id) && !opts.ignore?.has(part[k]!.line)) expected.push(part[k]!);
+    }
+    c.send(f.id, fix(f.id, bytes(f)));
+    const got = await ours(c, expected.length).catch((e: Error) => {
+      throw new Error(`line ${f.line} (${f.id}): ${e.message}`);
+    });
+    assert.deepEqual(got.map((g) => g.id), expected.map((e) => e.id), `ids after line ${f.line}`);
+    expected.forEach((e, k) => {
+      if (e.id === 34002) return;
+      const mask = e.id === 34022 ? [...CHAR_UI_MASK, ...(opts.weight ? [] : [WEIGHT])] : [];
+      const want = fix(e.id, bytes(e));
+      assert.equal(hex(got[k]!.body, mask), hex(want, mask), `${e.id} from line ${e.line}`);
+      compared++;
+    });
+    opts.then?.(f);
+  }
+  return compared;
+}
+
+test("Nia's quests: accept, skill progress, turn in and rewards", async () => {
+  await makeLxteste1({ at: [357, 450] });
+  const c = await enter();
+  besideNpc(41325);
+  const n = await replay(c, fixture.nia, {
+    weight: true,
+    ignore: new Set([7442]),
+    then: (f) => {
+      if (f.line === 7426) app.ctx.online.get(accountId)!.char!.exp += 16;
+    },
+  });
+  assert.equal(n, 23);
+
+  const session = app.ctx.online.get(accountId)!;
+  const npc = npcOf(app.ctx);
+  const kills = fixture.niaKills.filter((f) => f.id === 34031);
+  for (const want of kills) {
+    const [got] = await questKill(npc, session, 10001);
+    assert.equal(hex(got!.body), hex(bytes(want)), `34031 from line ${want.line}`);
+  }
+  Object.assign(session.char!, { exp: 364, money: 72 });
+  const m = await replay(c, fixture.nia2, { weight: true });
+  assert.equal(m, 24);
+  const rows = await app.ctx.db.select().from(characterQuests).where(eq(characterQuests.characterId, CHAR));
+  assert.deepEqual(
+    rows.filter((r) => r.state === 2).map((r) => r.questId).sort(),
+    [10010, 10060, 10070, 10080, 10090],
+  );
+  assert.deepEqual(rows.filter((r) => r.state === 1).map((r) => r.questId).sort(), [10100, 10110]);
+  await leave(c);
+});
+
+test("Pirro's shop: buy, sell, buy back and repair", async () => {
+  const bag: (Item | null)[] = Array(60).fill(null);
+  [0, 1, 2, 4].forEach((slot) => (bag[slot] = makeItem(5111002, 5)));
+  bag[3] = { ...makeItem(2180001), durability: 25 };
+  const init = fixture.enter.find((f) => f.id === 31021)!;
+  const equip = decodeInitCharacter(reader({ id: 31021, body: bytes(init) })).equipment;
+  equip[2] = { ...equip[2]!, durability: 20 };
+  await makeLxteste1({ bag, equip, level: 3, exp: 519, statPoints: 10, skillPoints: 3, money: 157, at: [349, 296] });
+  const c = await enter();
+  const pirro = besideNpc(41121);
+  const n = await replay(c, fixture.shopPirro, {
+    npcs: { [PIRRO]: pirro },
+    npcAt: { 34034: [20, 97], 34017: [48] },
+    skip: (f) => f.id === 34065,
+  });
+  assert.equal(n, 15);
+  await leave(c);
+});
+
+test("Ruiz's shop: potions stack and the rest goes to the first free slot", async () => {
+  const bag: (Item | null)[] = Array(60).fill(null);
+  bag[0] = makeItem(5111001, 19);
+  for (let slot = 1; slot < 8; slot++) bag[slot] = makeItem(5112001, 1);
+  await makeLxteste1({ bag, level: 3, exp: 619, statPoints: 10, skillPoints: 1, money: 184, at: [203, 228] });
+  const c = await enter();
+  const ruiz = besideNpc(41142);
+  const n = await replay(c, fixture.shopRuiz, { npcs: { [RUIZ]: ruiz }, npcAt: { 34034: [20, 97] }, skip: (f) => f.id === 34065 });
+  assert.ok(n >= 6, `${n} frames compared`);
+  await leave(c);
+});
+
+test("master Krion: learn Dragon Wing Strike with 3 points", async () => {
+  await makeLxteste1({ level: 3, skillPoints: 3, at: [145, 351] });
+  const c = await enter();
+  besideNpc(41211);
+  assert.equal(await replay(c, fixture.learn), 1);
+  const [row] = await app.ctx.db.select().from(characters).where(eq(characters.id, CHAR));
+  assert.deepEqual(row!.skills, [2000, 2010]);
+  assert.equal(row!.skillPoints, 1);
+  await leave(c);
+});
+
+test("Wheena's storage: open, store and take out an item and gold", async () => {
+  const bag: (Item | null)[] = Array(60).fill(null);
+  bag[0] = makeItem(5111001, 10);
+  bag[3] = { ...makeItem(2123001), durability: 28 };
+  await makeLxteste1({ bag, level: 3, exp: 759, statPoints: 10, skillPoints: 1, money: 262, at: [348, 248] });
+  await app.ctx.db.delete(characterStorage).where(eq(characterStorage.characterId, CHAR));
+  const c = await enter();
+  const wheena = besideNpc(41180);
+  const n = await replay(c, fixture.storage, { npcs: { [WHEENA]: wheena }, npcAt: { 34065: [8] } });
+  assert.equal(n, 9);
+  const [kept] = await app.ctx.db.select().from(characterStorage).where(eq(characterStorage.characterId, CHAR));
+  assert.equal(kept?.money, 0);
+  await leave(c);
+});

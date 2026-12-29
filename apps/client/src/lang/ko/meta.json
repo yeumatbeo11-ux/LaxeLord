@@ -1,0 +1,7 @@
+{
+  "name": "한국어",
+  "locale": "ko",
+  "dir": "ltr",
+  "order": 12,
+  "fonts": "\"Apple SD Gothic Neo\", \"Malgun Gothic\", \"Noto Sans CJK KR\", \"Noto Sans KR\", Dotum"
+}

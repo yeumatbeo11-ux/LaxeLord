@@ -1,0 +1,11 @@
+# game data (maps, models, textures, sounds) ships in the release zip
+gamedata/
+node_modules/
+.DS_Store
+*.log
+
+# build output
+dist/
+
+# local dev settings
+*.local

@@ -1,0 +1,42 @@
+# Laxe Lore server + PostgreSQL. Build the image first, from the repo root:
+#   docker build -t laxelore-server -f apps/server/deploy/Dockerfile .
+# Seed the game data once (the repo's gamedata folder is mounted into the container):
+#   docker compose -f apps/server/deploy/compose.yaml run --rm server node_modules/.bin/tsx src/db/seed.ts
+name: laxelore
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: laxelore
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-laxelore}
+      POSTGRES_DB: laxelore
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U laxelore"]
+      interval: 5s
+      retries: 10
+
+  server:
+    image: laxelore-server
+    pull_policy: never
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      PORT: "7100"
+      NODE_ENV: production
+      DATABASE_URL: postgres://laxelore:${POSTGRES_PASSWORD:-laxelore}@postgres:5432/laxelore
+    volumes:
+      - ../../../gamedata:/repo/gamedata:ro
+    ports:
+      - "7100:7100"
+
+volumes:
+  postgres:

@@ -1,0 +1,125 @@
+import { ClientMessage, OPEN_TEXT } from "@laxelore/protocol/ids.js";
+import type { ServerContext } from "./context.js";
+import type { GameSession } from "./session.js";
+import {
+  classTemplate,
+  deleteCharacter,
+  insertCharacter,
+  listCharacters,
+  loadCharacter,
+  nameTaken,
+} from "./characters.js";
+import { CreateError, MAX_CHARACTERS, checkName, checkStats, startKit, startPosition } from "./creation.js";
+import { characterList, deleteCharacterResult, logout, makeCharacterResult, openText, userLoginPos } from "./wire.js";
+
+export const LogoutReason = { another: 2, placement: 3 } as const;
+
+const CHAT_CHARS = 180;
+
+export function registerSelect(ctx: ServerContext): void {
+  const sendList = async (s: GameSession): Promise<void> => {
+    s.send(characterList(s.accountId, 0, await listCharacters(ctx.db, s.accountId), ctx.enc));
+  };
+
+  const tokenOk = (s: GameSession, token: number): boolean => token !== 0 && token === s.token;
+
+  ctx.on(
+    ClientMessage.GameServerLogin,
+    async (s, r) => {
+      const token = r.u32(4);
+      const owner = ctx.tokens.get(token) ?? (tokenOk(s, token) ? { accountId: s.accountId, account: s.account } : undefined);
+      if (!owner) return s.send(characterList(0, 1, [], ctx.enc));
+      const other = ctx.online.get(owner.accountId);
+      if (other && other !== s) {
+        other.send(logout(LogoutReason.another));
+        other.conn.close(1000, "another login");
+      }
+      ctx.tokens.renew(token);
+      Object.assign(s, { accountId: owner.accountId, account: owner.account, token, phase: "select" as const });
+      ctx.online.set(owner.accountId, s);
+      await sendList(s);
+    },
+    ["auth", "select"],
+  );
+
+  ctx.on(OPEN_TEXT, (s) => s.send(openText(CHAT_CHARS, false)), ["select", "loading", "world"]);
+
+  ctx.on(
+    ClientMessage.MakeCharacter,
+    async (s, r) => {
+      const name = r.text(8, 20);
+      const classId = r.u8(29);
+      const fail = (code: number): void => s.send(makeCharacterResult(s.accountId, code, 0, classId));
+      if (!tokenOk(s, r.u32(4))) return fail(CreateError.failed);
+      const nameError = checkName(name, ctx.enc);
+      if (nameError) return fail(nameError);
+      const stats = [r.u16(30), r.u16(32), r.u16(34), r.u16(36), r.u16(38)];
+      const t = await classTemplate(ctx.db, classId);
+      if (!t || t.tribe !== r.u8(28) || !checkStats(t, stats)) return fail(CreateError.failed);
+      const list = await listCharacters(ctx.db, s.accountId);
+      if (list.length >= MAX_CHARACTERS) return fail(CreateError.full);
+      if (await nameTaken(ctx.db, name)) return fail(CreateError.taken);
+      let slot = 1;
+      while (list.some((c) => c.slot === slot)) slot++;
+      const [strength, condition, agility, intelligence, wisdom] = stats as [number, number, number, number, number];
+      const pos = await startPosition(ctx.db, classId);
+      const kit = await startKit(ctx.db, t);
+      const base = {
+        accountId: s.accountId,
+        slot,
+        name,
+        tribe: t.tribe,
+        classId,
+        level: 1,
+        gender: r.u8(40),
+        face: r.u8(41),
+        hairStyle: r.u8(42),
+        hairColor: r.u8(43),
+        eye: r.u8(44),
+        bodySize: r.u8(45),
+        strength,
+        condition,
+        agility,
+        intelligence,
+        wisdom,
+        mapId: pos.mapId,
+        x: pos.x,
+        y: pos.y,
+        skills: kit.skills,
+        quickBar: kit.quickBar,
+      };
+      const derived = ctx.rules.deriveStats(base);
+      try {
+        const made = await insertCharacter(ctx.db, { ...base, hp: derived.maxHp, mp: derived.maxMp }, kit.items);
+        s.send(makeCharacterResult(s.accountId, 0, made.id, classId));
+      } catch (e) {
+        console.error("[create]", e);
+        fail((await nameTaken(ctx.db, name)) ? CreateError.taken : CreateError.failed);
+      }
+    },
+    ["select"],
+  );
+
+  ctx.on(
+    ClientMessage.DeleteCharacter,
+    async (s, r) => {
+      const charId = r.u32(20);
+      const ok = await deleteCharacter(ctx.db, s.accountId, charId);
+      s.send(deleteCharacterResult(s.accountId, ok ? 0 : 1, charId));
+    },
+    ["select"],
+  );
+
+  ctx.on(
+    ClientMessage.SelectCharacter,
+    async (s, r) => {
+      const charId = r.u32(42);
+      const char = tokenOk(s, r.u32(36)) ? await loadCharacter(ctx.db, s.accountId, charId) : undefined;
+      if (!char) return s.send(logout(LogoutReason.placement));
+      s.char = char;
+      s.phase = "loading";
+      s.send(userLoginPos(char.mapId, char.x, char.y));
+    },
+    ["select"],
+  );
+}

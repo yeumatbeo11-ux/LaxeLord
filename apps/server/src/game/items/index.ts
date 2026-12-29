@@ -1,0 +1,125 @@
+import { ClientMessage } from "@laxelore/protocol/ids.js";
+import { decodeItemUpdate, ItemMessage, type ItemSlot } from "@laxelore/protocol/item-codec.js";
+import type { ServerContext } from "../../core/context.js";
+import type { GameSession } from "../../core/session.js";
+import { errorCode } from "../../core/wire.js";
+import { worldOf } from "../world/service.js";
+import { CELL, GroundObject } from "../world/objects.js";
+import { moneyFrame } from "../world/wire.js";
+import { combatOf } from "../combat/service.js";
+import { isAttackCode } from "../combat/index.js";
+import { loadBonus } from "../combat/stats.js";
+import { charUiFrame, useItemReply } from "../combat/wire.js";
+import { GOLD, ItemType, itemData } from "./data.js";
+import { Box, Inventory, type Place } from "./inventory.js";
+import { EMPTY_SLOT, GROUND, ItemOp, MoneyKind, itemUpdate } from "./wire.js";
+
+export { itemData, ItemData } from "./data.js";
+export { Inventory, weightOf } from "./inventory.js";
+
+const Err = { tooFar: 40, gone: 54, notInBag: 101, cannot: 103, noRoom: 123, notNow: 125 } as const;
+const PICK_REACH = 8 * CELL;
+const OWNER_MS = 30_000;
+
+export function register(ctx: ServerContext): void {
+  const w = worldOf(ctx);
+  const combat = combatOf(ctx);
+  const open = async (s: GameSession): Promise<Inventory> => Inventory.open(ctx.db, s.charId, await itemData(ctx));
+  const slotOf = (s: GameSession, p: Place): ItemSlot => ({ owner: s.charId, container: p.box, slot: p.slot, item: p.item });
+  const cools = (s: GameSession) => s.state("items.cools", () => new Map<number, number>());
+
+  ctx.on(ItemMessage.updateItem, async (s, r) => {
+    const u = decodeItemUpdate(r);
+    const c = s.char;
+    const boxes = new Set<number>([Box.bag, Box.equipment]);
+    if (!c || u.op !== ItemOp.move || !boxes.has(u.from.container) || !boxes.has(u.to.container)) return false;
+    const fail = (error: number): true => {
+      s.send(itemUpdate(c.id, ItemOp.moved, error, u.from, u.to));
+      return true;
+    };
+    if (u.from.owner !== c.id || u.to.owner !== c.id) return fail(Err.cannot);
+    const inv = await open(s);
+    const have = inv.item(u.from.container, u.from.slot);
+    if (!have || (u.from.item && u.from.item.id !== have.id)) return fail(Err.notInBag);
+    if (u.to.container === Box.equipment) {
+      const why = inv.data.unmet(have.id, c);
+      if (why) return fail(why);
+    }
+    const there = inv.item(u.to.container, u.to.slot);
+    if (there && u.from.container === Box.equipment) {
+      const why = inv.data.unmet(there.id, c);
+      if (why) return fail(why);
+    }
+    const moved = await inv.move(u.from.container, u.from.slot, u.to.container, u.to.slot);
+    if (typeof moved === "number") return fail(moved);
+    const [from, to] = moved;
+    s.send(itemUpdate(c.id, ItemOp.moved, 0, slotOf(s, from), slotOf(s, to)));
+    if (from.box === Box.equipment || to.box === Box.equipment) {
+      await loadBonus(ctx, c);
+      const d = ctx.rules.deriveStats(c);
+      s.send(charUiFrame(c, d, inv.weight()));
+      if (c.hp > d.maxHp || c.mp > d.maxMp) combat.setVitals(s, c.hp, c.mp);
+      await w.relook(s);
+    }
+    return true;
+  });
+
+  ctx.on(ClientMessage.UseItem, async (s, r) => {
+    const c = s.char;
+    const code = r.u32(16);
+    if (!c || isAttackCode(code)) return false;
+    const reply = (error: number): true => {
+      s.send(useItemReply(c.id, code, error, c.hp, c.mp));
+      return true;
+    };
+    const fighter = combat.fighter(s);
+    if (!fighter || fighter.dead) return reply(Err.cannot);
+    const inv = await open(s);
+    const slot = Math.round(r.f32(32));
+    const item = inv.valid(Box.bag, slot) ? inv.item(Box.bag, slot) : null;
+    if (!item || item.id !== code) return reply(Err.notInBag);
+    const rule = inv.data.rule(code);
+    const effects = inv.data.effects(code);
+    if (!rule || rule.type !== ItemType.usable || !effects.length) return reply(Err.cannot);
+    const now = w.now();
+    if (now < (cools(s).get(code) ?? 0)) return reply(Err.notNow);
+    if (rule.cooldownMs > 0) cools(s).set(code, now + rule.cooldownMs);
+    const left = await inv.setCount(Box.bag, slot, item.count - 1);
+    reply(0);
+    s.send(itemUpdate(c.id, ItemOp.count, 0, EMPTY_SLOT, slotOf(s, left)));
+    for (const e of effects) combat.addEffect(s, e, now);
+    return true;
+  });
+
+  ctx.on(ItemMessage.moveMoney, async (s, r) => {
+    const c = s.char;
+    if (!c || r.u16(16) !== MoneyKind.pickUp) return false;
+    const fail = (code: number): true => {
+      s.send(errorCode(c.id, ItemMessage.moveMoney, code));
+      return true;
+    };
+    const p = w.playerOf(s);
+    const g = w.object(r.u32(18));
+    if (!p || !(g instanceof GroundObject) || g.mapId !== p.mapId) return fail(Err.gone);
+    const now = w.now();
+    const at = p.at(now);
+    const there = g.at(now);
+    if (Math.hypot(at.x - there.x, at.y - there.y) > PICK_REACH) return fail(Err.tooFar);
+    if (g.ownerId && g.ownerId !== c.id && now - g.droppedAt < OWNER_MS) return fail(Err.cannot);
+    if (g.itemId === GOLD) {
+      c.money += g.count;
+      s.sendAll([
+        moneyFrame(c.id, c.money),
+        itemUpdate(c.id, ItemOp.picked, 0, EMPTY_SLOT, { owner: c.id, container: GROUND, slot: 0, item: null }),
+      ]);
+      w.removeObject(g);
+      return true;
+    }
+    const inv = await open(s);
+    const placed = await inv.add(g.itemId, g.count);
+    if (!placed) return fail(Err.noRoom);
+    s.sendAll(placed.map((pl) => itemUpdate(c.id, ItemOp.picked, 0, EMPTY_SLOT, slotOf(s, pl))));
+    w.removeObject(g);
+    return true;
+  });
+}

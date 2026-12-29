@@ -1,0 +1,225 @@
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { spawn, type ChildProcess } from "node:child_process";
+import { join } from "node:path";
+import { startApp, type App } from "../../src/app.js";
+import { openDatabase, type Database } from "../../src/db/client.js";
+import { seedAccount, seedGameData } from "../../src/db/seed-data.js";
+import { loadConfig, REPO_ROOT } from "../../src/config.js";
+import type { Browser, Page } from "playwright-core";
+import type { Game, State } from "./drive/game.ts";
+
+const ACCOUNT = "test";
+const PASSWORD = process.env.SEED_PASSWORD ?? "laxelore";
+const NAME = "Lxteste2";
+const CLIENT_PORT = Number(process.env.E2E_CLIENT_PORT ?? 5174);
+const CLIENT_DIR = join(REPO_ROOT, "apps", "client");
+const MIODEN = 40006;
+const TWILIGHT = 40003;
+const PIRRO = { name: "Pirro", at: [347, 299] as const };
+const BOOTS = 2123001;
+const POTIONS = [5111001, 5112001];
+
+let database: Database;
+let app: App;
+let vite: ChildProcess | undefined;
+let browser: Browser | undefined;
+let page: Page;
+let g: Game;
+
+const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+
+async function until<T>(what: string, probe: () => Promise<T | undefined | false>, ms = 15_000): Promise<T> {
+  const end = Date.now() + ms;
+  for (;;) {
+    const v = await probe();
+    if (v) return v;
+    if (Date.now() > end) throw new Error(`timed out: ${what}`);
+    await sleep(300);
+  }
+}
+
+async function startVite(upstream: string): Promise<void> {
+  vite = spawn("pnpm", ["exec", "vite", "--port", String(CLIENT_PORT), "--strictPort"], {
+    cwd: CLIENT_DIR,
+    env: { ...process.env, LAXE_SERVER: upstream },
+    stdio: ["ignore", "pipe", "pipe"],
+    detached: true,
+  });
+  let out = "";
+  vite.stdout!.on("data", (c: Buffer) => (out += c.toString()));
+  vite.stderr!.on("data", (c: Buffer) => (out += c.toString()));
+  await until(
+    "vite up",
+    async () => {
+      if (vite!.exitCode !== null) throw new Error(`vite exited: ${out}`);
+      return fetch(`http://localhost:${CLIENT_PORT}/play.html`).then((r) => r.ok, () => false);
+    },
+    60_000,
+  );
+}
+
+function stopVite(): void {
+  if (vite?.pid && vite.exitCode === null) process.kill(-vite.pid, "SIGTERM");
+}
+
+const store = <T>(fn: string, arg?: unknown): Promise<T> =>
+  page.evaluate(
+    ([fn, arg]) => new Function("s", "arg", `return (${fn})(s, arg)`)((globalThis as any).laxe.game.host.items.store, arg),
+    [fn, arg] as const,
+  ) as Promise<T>;
+const bag = (): Promise<{ money: number; bag: [number, number, number][] }> =>
+  store("(s) => ({ money: s.stats.money, bag: s.bag.map((it, i) => (it ? [i, it.id, it.count] : null)).filter(Boolean) })");
+const near = (s: State, x: number, y: number, d: number): boolean => !!s.self && Math.hypot(s.self.x - x, s.self.y - y) <= d;
+
+before(async () => {
+  process.env.LOG_UNHANDLED = "0";
+  database = await openDatabase({ dataDir: "memory" });
+  await database.migrate();
+  await seedGameData(database.db, loadConfig().cacheDir);
+  await seedAccount(database.db, ACCOUNT, PASSWORD);
+  app = await startApp({ database, config: { port: 0, host: "127.0.0.1", databaseUrl: undefined } });
+  await startVite(`ws://127.0.0.1:${app.port}`);
+  process.env.LAXE_CLIENT = `http://localhost:${CLIENT_PORT}`;
+  const { openGame } = await import("./drive/browser.ts");
+  const { Game } = await import("./drive/game.ts");
+  ({ browser, page } = await openGame());
+  const shim = "globalThis.__name = (f) => f;";
+  await page.addInitScript(shim);
+  await page.evaluate(shim);
+  g = new Game(page);
+});
+
+after(async () => {
+  await browser?.close();
+  stopVite();
+  await app?.stop();
+  await database?.close();
+});
+
+test("player script on our own server", { timeout: 900_000 }, async (t) => {
+  await t.test("login and character list", async () => {
+    const chars = await g.login(ACCOUNT, PASSWORD);
+    assert.ok(Array.isArray(chars));
+  });
+
+  await t.test("create a character", async () => {
+    const made = await g.createChar(NAME, 1);
+    assert.equal(made.classId, 1);
+    assert.equal(made.level, 1);
+  });
+
+  await t.test("enter the world and see NPCs and monsters", async () => {
+    const s = await g.enter(NAME);
+    assert.equal(s.mapId, MIODEN);
+    const seen = await g.seen();
+    assert.ok(seen.some((e) => e.kind === "npc"), "no NPCs in sight");
+    assert.ok(seen.some((e) => e.kind === "monster"), "no monsters in sight");
+  });
+
+  await t.test("walk", async () => {
+    const from = (await g.state()).self!;
+    const s = await g.travel(from.x, from.y - 10, 1.5);
+    assert.ok(near(s, from.x, from.y - 10, 2), `stopped at ${s.self?.x},${s.self?.y}`);
+  });
+
+  await t.test("kill a monster and pick up the drop", async () => {
+    const me = (await g.state()).self!;
+    const mob = (await g.seen())
+      .filter((e) => e.kind === "monster" && !e.dead)
+      .sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0]!;
+    assert.ok(mob, "no monster to attack");
+    const hpOf = (): Promise<number | null> =>
+      page.evaluate((id) => {
+        const w = (globalThis as any).laxe.game.world;
+        const e = w.sim.entity(id);
+        if (w.sim.self.targetId !== id) w.sim.intent({ t: "select", id });
+        return e && !e.dead ? e.hp : null;
+      }, mob.id);
+    const hp0 = await hpOf();
+    for (let i = 0; i < 40 && (await hpOf()); i++) {
+      await g.key("Digit1");
+      await sleep(1200);
+    }
+    assert.equal(await hpOf(), null, `monster did not die (hp ${hp0})`);
+    const money0 = (await bag()).money;
+    const drop = await until("drop on the ground", () =>
+      store<number | undefined>("(s) => s.ground().find((x) => x.mine)?.objectId"),
+    );
+    await store("(s, o) => s.pickUp(o)", drop);
+    const money = await until("gold in the bag", async () => {
+      const b = await bag();
+      return b.money > money0 && b.money;
+    });
+    assert.ok(money > money0);
+  });
+
+  await t.test("talk to an NPC", async () => {
+    const s = await g.travel(...PIRRO.at, 2);
+    assert.ok(near(s, ...PIRRO.at, 3));
+    const npc = await until("Pirro in sight", () =>
+      store<number | undefined>("(s, name) => s.npcs().find((n) => n.info.name === name)?.objectId", PIRRO.name),
+    );
+    await page.evaluate((o) => (globalThis as any).laxe.game.host.tap(o), npc);
+    const choices = await until("Pirro's dialogue", () =>
+      page.evaluate(() => {
+        const el = document.querySelector<HTMLElement>(".lw-dialogue");
+        return el && !el.hidden ? [...el.querySelectorAll<HTMLElement>("button.lw-choice")].map((b) => b.dataset.service ?? "") : undefined;
+      }),
+    );
+    assert.ok(choices.includes("shop"), `no Trade: ${choices}`);
+    assert.ok(await store<boolean>("(s, o) => s.openTrade(o)", npc));
+  });
+
+  await t.test("buy and sell in the shop", async () => {
+    const start = await bag();
+    const potions = start.bag.filter(([, id]) => POTIONS.includes(id));
+    assert.equal(potions.length, POTIONS.length, "missing the starting bag potions");
+    for (const [slot] of potions) await store("(s, slot) => s.sell(slot)", slot);
+    const sold = await until("potions sold", async () => {
+      const b = await bag();
+      return !b.bag.some(([, id]) => POTIONS.includes(id)) && b;
+    });
+    assert.ok(sold.money > start.money);
+    const index = await store<number>("(s, id) => s.stock().find((g) => g.info.id === id)?.index ?? -1", BOOTS);
+    assert.ok(index >= 0, "Pirro has no Trainee's Boots");
+    assert.ok(await store<boolean>("(s, i) => s.buy(i, 1)", index), "purchase rejected by the client");
+    const bought = await until("boots bought", async () => {
+      const b = await bag();
+      return b.bag.some(([, id]) => id === BOOTS) && b;
+    });
+    assert.ok(bought.money < sold.money);
+    const slot = bought.bag.find(([, id]) => id === BOOTS)![0];
+    await store("(s, slot) => s.sell(slot)", slot);
+    const after = await until("boots sold", async () => {
+      const b = await bag();
+      return !b.bag.some(([, id]) => id === BOOTS) && b;
+    });
+    assert.ok(after.money > bought.money);
+    await store("(s) => s.closeTrade()");
+    await page.keyboard.press("Escape");
+  });
+
+  await t.test("go to the neighboring map and back", async () => {
+    const gate = await g.travel(498, 310, 2);
+    assert.equal(gate.mapId, MIODEN);
+    await g.walkTo(510, 310, { near: 1, ms: 30_000 });
+    const there = await g.waitFor("Twilight Forest", (s) => s.mapId === TWILIGHT && !!s.self, 30_000);
+    assert.ok(there.self!.y < 70, `arrived at ${there.self!.x},${there.self!.y}`);
+    await sleep(1500);
+    await g.walkTo(there.self!.x, 30, { near: 1, ms: 40_000 });
+    const back = await g.waitFor("back to Mioden", (s) => s.mapId === MIODEN && !!s.self, 30_000);
+    assert.ok(back.self!.x > 470, `came back at ${back.self!.x},${back.self!.y}`);
+  });
+
+  await t.test("back to character select", async () => {
+    await g.logout(true);
+    const chars = await g.chars();
+    assert.equal(chars.find((c) => c.name === NAME)?.mapId, MIODEN);
+  });
+
+  await t.test("quit", async () => {
+    await page.click(".lx-select .lx-bar > button:nth-child(1)");
+    await g.waitFor("login screen", (s) => s.phase === "start", 30_000);
+  });
+});

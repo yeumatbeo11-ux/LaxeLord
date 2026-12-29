@@ -1,0 +1,150 @@
+import type { Reader } from "@laxelore/protocol/reader.js";
+import type { Frame } from "@laxelore/protocol/framing.js";
+import { ClientMessage } from "@laxelore/protocol/ids.js";
+import { ProcessRequest } from "@laxelore/protocol/wire.js";
+import type { ServerContext } from "../../core/context.js";
+import type { GameSession } from "../../core/session.js";
+import { CELL, MonsterObject } from "../world/objects.js";
+import { worldOf } from "../world/service.js";
+import { combatOf, untouched, GAUGE_MAX, GAUGE_STEP, type CombatService, type Fighter } from "./service.js";
+import { installRules, loadBonus } from "./stats.js";
+import { MAX_TARGETS, Outcome, attackReply, gaugeFrame, resurrectFrame, type TargetResult } from "./wire.js";
+
+export { combatOf, CombatService } from "./service.js";
+export { loadBonus } from "./stats.js";
+export { charUiFrame } from "./wire.js";
+
+const Err = { gone: 54, notNow: 125, cannot: 213 } as const;
+const REACH_SLACK = 5;
+const BASIC_PACE = 0.7;
+const COOLDOWN_SLACK_MS = 300;
+const DAMAGE_EFFECTS = new Set([10070, 10071, 10072]);
+
+export const isAttackCode = (code: number): boolean => code === 0 || Math.floor(code / 1_000_000) === 1;
+
+export function register(ctx: ServerContext): void {
+  const combat = combatOf(ctx);
+  const w = worldOf(ctx);
+  installRules(ctx);
+
+  ctx.on(
+    ClientMessage.SelectCharacter,
+    async (s) => {
+      if (s.char) await loadBonus(ctx, s.char);
+    },
+    ["select"],
+  );
+  ctx.onEnterWorld((s) => combat.enter(s));
+  ctx.onLeaveWorld((s) => combat.leave(s));
+  ctx.onTick((_dt, now) => combat.tick(now));
+  w.onReach.push((m, t, now) => combat.monsterReached(m, t, now));
+
+  ctx.on(ClientMessage.SelectTarget, () => true);
+  ctx.on(ClientMessage.ReleaseTarget, () => true);
+
+  ctx.on(ClientMessage.UseItem, (s, r, f) => (isAttackCode(r.u32(16)) ? attack(combat, s, r, f, false) : false));
+  ctx.on(ClientMessage.UseSkill, (s, r, f) => attack(combat, s, r, f, true));
+
+  ctx.on(ClientMessage.ProcessRequest, (s, r) => {
+    const req = r.u32(20);
+    if (req !== ProcessRequest.reviveOnTheSpot && req !== ProcessRequest.reviveAtReturnPoint) return false;
+    return revive(combat, s, req === ProcessRequest.reviveOnTheSpot);
+  });
+}
+
+async function attack(combat: CombatService, s: GameSession, r: Reader, f: Frame, skill: boolean): Promise<boolean> {
+  const c = s.char;
+  const fighter = combat.fighter(s);
+  const p = combat.w.playerOf(s);
+  if (!c || !fighter || !p || f.body.length < 60) return true;
+  const now = combat.w.now();
+  const refuse = (error: number): true => {
+    s.send(attackReply(f, error, c.hp, c.mp, []));
+    return true;
+  };
+  if (fighter.dead) return refuse(Err.cannot);
+  const d = combat.derived(s);
+  const code = r.u32(16);
+  let extra = 0;
+  let rangeCells = d.weaponRange;
+  let magic = false;
+  if (skill) {
+    const info = (await combat.data()).skills.get(code);
+    if (!info || info.passive || !c.skills.includes(code)) return refuse(Err.cannot);
+    if (now < (fighter.ready.get(code) ?? 0) - COOLDOWN_SLACK_MS || c.mp < info.costMp || c.hp <= info.costHp) return refuse(Err.notNow);
+    fighter.ready.set(code, now + info.cooldownMs);
+    combat.setVitals(s, c.hp - info.costHp, c.mp - info.costMp, false);
+    if (info.rangeCells > 0) rangeCells = info.rangeCells;
+    const [lo, hi] = d.meleeAttack;
+    for (const e of info.effects) if (DAMAGE_EFFECTS.has(e.id)) extra += e.p0 === 1 ? e.p1 : Math.round((((lo + hi) / 2) * e.p1) / 100);
+    magic = c.classId % 8 === 7 || c.classId % 8 === 0;
+    if (info.target !== "enemy") return reply(combat, s, f, echoTargets(r), fighter, false);
+  } else {
+    if (now - fighter.lastBasic < d.attackSpeed * BASIC_PACE) return refuse(Err.notNow);
+    fighter.lastBasic = now;
+  }
+  const here = p.at(now);
+  const reach = (Math.max(rangeCells, 1) + REACH_SLACK) * CELL;
+  const results: TargetResult[] = [];
+  const hits: MonsterObject[] = [];
+  for (const id of targetIds(r)) {
+    const o = combat.w.object(id);
+    if (!o || o.mapId !== p.mapId) continue;
+    const at = o.at(now);
+    if (Math.hypot(at.x - here.x, at.y - here.y) > reach) {
+      results.push(untouched(o));
+      continue;
+    }
+    const res = combat.hit(s, o, extra, magic);
+    results.push(res);
+    if (o instanceof MonsterObject && res.outcome !== Outcome.none) hits.push(o);
+  }
+  if (!results.length && targetIds(r).length) return refuse(Err.gone);
+  return reply(combat, s, f, results, fighter, hits.length > 0, hits);
+}
+
+async function reply(
+  combat: CombatService,
+  s: GameSession,
+  f: Frame,
+  results: TargetResult[],
+  fighter: Fighter,
+  landed: boolean,
+  hits: MonsterObject[] = [],
+): Promise<true> {
+  const c = s.char!;
+  const p = combat.w.playerOf(s)!;
+  combat.w.emit(p, attackReply(f, 0, c.hp, c.mp, results), { self: true });
+  for (const m of hits) {
+    if (m.hp <= 0) await combat.killed(s, m);
+    else combat.provoke(m, p);
+  }
+  if (landed && fighter.gauge < GAUGE_MAX) {
+    fighter.gauge = Math.min(GAUGE_MAX, fighter.gauge + GAUGE_STEP);
+    s.send(gaugeFrame(c.id, fighter.gauge));
+  }
+  return true;
+}
+
+const targetIds = (r: Reader): number[] =>
+  Array.from({ length: Math.min(r.u8(64), MAX_TARGETS) }, (_, i) => r.u32(65 + i * 20)).filter((id) => id !== 0);
+
+const echoTargets = (r: Reader): TargetResult[] =>
+  targetIds(r).map((objectId) => ({ objectId, outcome: Outcome.none, value: 0, hp: 0, mp: 0 }));
+
+async function revive(combat: CombatService, s: GameSession, here: boolean): Promise<true> {
+  const c = s.char;
+  const p = combat.w.playerOf(s);
+  if (!c || !p || c.hp > 0) return true;
+  const d = combat.derived(s);
+  c.state = 0;
+  const share = here ? 0.3 : 1;
+  combat.setVitals(s, Math.max(1, d.maxHp * share), d.maxMp * share, false);
+  combat.w.emit(p, resurrectFrame(c.id, here ? 1 : 2, c.hp, c.mp, c.exp, p.mapId), { self: true });
+  const point = c.points[c.defaultPoint];
+  if (!here && point?.unlocked && point.mapId) {
+    await combat.w.teleport(s, point.mapId, { x: (point.tileX + 0.5) * CELL, y: (point.tileY + 0.5) * CELL });
+  }
+  combat.arrival(s);
+  return true;
+}

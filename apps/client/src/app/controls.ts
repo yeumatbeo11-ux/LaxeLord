@@ -1,0 +1,282 @@
+import { quickSkills } from "./hud-state.js";
+import type { Intent, Sim } from "../game/sim/sim.js";
+import type { GameData } from "../data/game-data.js";
+import type { InputEvent } from "../input/input.js";
+import type { UiEvent } from "../ui/context.js";
+import type { AppHost } from "./app.js";
+
+const TURN_SPEED = 2.5;
+const MAX_FRAME_MS = 100;
+
+export type Pick =
+  | { t: "ground"; x: number; y: number }
+  | { t: "thing"; id: number }
+  | { t: "entity"; id: number }
+  | { t: "none" };
+
+export interface ControlsCamera {
+  orbit(dx: number, dy: number): void;
+  zoom(notches: number): void;
+  turn(by: number): void;
+  cameraYaw(): number;
+  pick(x: number, y: number): Pick;
+  sight?(): unknown;
+}
+
+export interface ControlsDeps {
+  readonly sim: Sim;
+  data: GameData;
+  camera: ControlsCamera;
+  host: AppHost | null;
+  turn?: (dx: number, dy: number) => [number, number];
+  edge?: (ms: number) => number;
+  closeUi(): boolean;
+  openChat(): void;
+  openMenu(): void;
+  nothingNear(): void;
+  mark?: { show(x: number, y: number): void; hide(): void };
+  signs?: { tap(x: number, y: number): boolean };
+}
+
+export class Controls {
+  deps: ControlsDeps;
+  stick: { dx: number; dy: number } | null = null;
+  held: { dx: number; dy: number } | null = null;
+  auto = false;
+  both = false;
+  yaw = NaN;
+  side = 0;
+  frameAt = NaN;
+
+  constructor(deps: ControlsDeps) {
+    this.deps = deps;
+  }
+
+  get runs(): boolean {
+    return this.auto;
+  }
+
+  input(e: InputEvent): void {
+    const { camera, sim } = this.deps;
+    switch (e.t) {
+      case "tap":
+        this.tap(e.x, e.y);
+        break;
+      case "stick":
+        this.held = { dx: e.dx, dy: e.dy };
+        if (e.dy !== 0) this.auto = false;
+        this.steer();
+        break;
+      case "stickEnd":
+        this.held = null;
+        this.steer();
+        break;
+      case "autoRun":
+        if (e.on === false || this.auto) {
+          this.stand();
+          break;
+        }
+        this.auto = true;
+        this.steer();
+        break;
+      case "bothButtons":
+        this.both = e.on;
+        if (e.on) this.auto = false;
+        this.steer();
+        break;
+      case "turn":
+        this.side = e.side;
+        break;
+      case "orbit":
+        camera.orbit(...(this.deps.turn?.(e.dx, e.dy) ?? [e.dx, e.dy]));
+        break;
+      case "zoom":
+        camera.zoom(e.notches);
+        break;
+      case "quickSlot":
+        this.quickSlot(e.index);
+        break;
+      case "nextTarget":
+        this.nextTarget(e.back);
+        break;
+      case "cancel":
+        if (this.deps.closeUi()) break;
+        if (sim.self?.targetId == null) this.deps.openMenu();
+        else sim.intent({ t: "select", id: null });
+        break;
+      case "chatOpen":
+        this.deps.openChat();
+        break;
+      case "jump":
+        this.deps.host?.stopWork();
+        sim.intent({ t: "jump" });
+        break;
+      case "interact":
+        this.interact(e.held);
+    }
+  }
+
+  ui(e: UiEvent): void {
+    switch (e.t) {
+      case "quickSlot":
+        this.quickSlot(e.index);
+        break;
+      case "attack":
+        this.attack();
+        break;
+      case "nextTarget":
+        this.nextTarget();
+        break;
+      case "interact":
+        this.interact(e.held);
+        break;
+      default:
+        if (e.t === "jump") this.deps.host?.stopWork();
+        this.deps.sim.intent(e as Intent);
+    }
+  }
+
+  interact(held: boolean): void {
+    this.deps.mark?.hide();
+    this.deps.host?.interact(held, this.stick === null);
+  }
+
+  stand(): void {
+    if (!this.auto) return;
+    this.auto = false;
+    this.steer();
+  }
+
+  steer(): void {
+    const {
+      held,
+      deps: { camera, sim, host, mark },
+    } = this;
+    const dx = held?.dx ?? 0;
+    const dy = Math.max(-1, (held?.dy ?? 0) - (this.auto || this.both ? 1 : 0));
+    const length = Math.hypot(dx, dy);
+    if (length < 0.01) {
+      this.stick = null;
+      sim.intent({ t: "moveDir", dx: 0, dy: 0 });
+      return;
+    }
+    if (!this.stick) {
+      camera.orbit(0, 0);
+      host?.walked();
+    }
+    mark?.hide();
+    this.stick = { dx: dx / length, dy: dy / length };
+    this.yaw = NaN;
+    this.beforeSteps();
+  }
+
+  frame(now: number): void {
+    if (this.deps.sim.steered === false) this.stand();
+    const ms = Math.min(now - this.frameAt, MAX_FRAME_MS);
+    this.frameAt = now;
+    if (!(ms > 0)) return;
+    const { camera, sim } = this.deps;
+    const edge = this.deps.edge?.(ms);
+    if (edge) camera.turn(-(this.deps.turn?.(edge, 0)[0] ?? edge));
+    if (this.side === 0) return;
+    const by = (-this.side * TURN_SPEED * ms) / 1e3;
+    camera.turn(by);
+    if (!this.stick) sim.intent({ t: "turn", by, view: camera.cameraYaw() });
+  }
+
+  beforeSteps(): void {
+    if (!this.stick) return;
+    const yaw = this.deps.camera.cameraYaw();
+    if (yaw === this.yaw) return;
+    this.yaw = yaw;
+    const { dx, dy } = this.stick;
+    const cos = Math.cos(yaw);
+    const sin = Math.sin(yaw);
+    this.deps.sim.intent({ t: "moveDir", dx: -dy * cos + dx * sin, dy: -dy * sin - dx * cos });
+  }
+
+  arrived(): void {
+    this.yaw = NaN;
+  }
+
+  release(): void {
+    this.stick = this.held = null;
+    this.auto = this.both = false;
+    this.side = 0;
+  }
+
+  tap(x: number, y: number): void {
+    if (this.deps.signs?.tap(x, y)) return;
+    const { camera, sim, host } = this.deps;
+    const hit = camera.pick(x, y);
+    if (hit.t === "ground") {
+      host?.walked();
+      sim.intent({ t: "moveTo", x: hit.x, y: hit.y });
+      this.deps.mark?.show(hit.x, hit.y);
+      return;
+    }
+    if (hit.t !== "none") this.deps.mark?.hide();
+    if (hit.t === "thing") host?.tap(hit.id);
+    else if (hit.t === "entity" && !host?.tap(hit.id)) {
+      if (sim.self?.targetId === hit.id && this.hasEnemy()) this.attack();
+      else if (sim.self?.targetId === hit.id) {
+        host?.targetChanged(null);
+        host?.targetChanged(hit.id);
+      } else sim.intent({ t: "select", id: hit.id });
+    }
+  }
+
+  quickSlot(index: number): void {
+    const { sim, data, host } = this.deps;
+    const code = host ? host.useQuick(index) : sim.self && quickSkills(sim.self, data)[index]?.code;
+    if (code == null) return;
+    if (code === "attack") this.attack();
+    else {
+      this.deps.mark?.hide();
+      host?.stopWork();
+      sim.intent({ t: "useSkill", code: code as number });
+    }
+  }
+
+  hasEnemy(): boolean {
+    const target = this.deps.sim.self?.targetId;
+    return target != null && (this.deps.sim.entity(target)?.kind === "monster" || target === this.deps.host?.duelOpponent);
+  }
+
+  attack(): void {
+    if (!this.hasEnemy()) this.nextTarget();
+    if (!this.hasEnemy()) return;
+    this.deps.mark?.hide();
+    this.deps.host?.stopWork();
+    this.deps.sim.intent({ t: "attack" });
+  }
+
+  nextTarget(back?: boolean): void {
+    const { sim, camera, host } = this.deps;
+    const before = sim.self?.targetId;
+    const sight = camera.sight?.();
+    sim.intent({
+      t: "selectNearest",
+      ...(back && { back }),
+      ...(sight ? { sight } : {}),
+      ...(host?.inParty && { ours: (id: number) => host.inParty!(id) }),
+    } as Intent);
+    if (before == null && sim.self?.targetId == null && sim.self && !sim.entity(sim.self.id)?.dead) this.deps.nothingNear();
+  }
+}
+
+const NPC_LOOK_RANGE = 750;
+
+export function nearestNpcAngle(sim: Sim): number | undefined {
+  const me = sim.self && sim.entity(sim.self.id);
+  if (!me) return;
+  let angle: number | undefined;
+  let nearest = NPC_LOOK_RANGE;
+  for (const { kind, pos } of sim.entities()) {
+    const d = Math.hypot(pos.x - me.pos.x, pos.y - me.pos.y);
+    if (kind !== "npc" || d === 0 || d >= nearest) continue;
+    nearest = d;
+    angle = Math.atan2(pos.y - me.pos.y, pos.x - me.pos.x);
+  }
+  return angle;
+}
