@@ -37,6 +37,8 @@ export function registerSelect(ctx: ServerContext): void {
       const token = r.u32(4);
       const owner = ctx.tokens.get(token) ?? (tokenOk(s, token) ? { accountId: s.accountId, account: s.account } : undefined);
       if (!owner) return s.send(characterList(0, 1, [], ctx.enc));
+      // Checked again after the login: the last place may have gone in between.
+      if (ctx.seats.fullFor(owner.accountId, ctx.config.maxUsers)) return s.send(characterList(0, LoginError.failed, [], ctx.enc));
       const other = ctx.online.get(owner.accountId);
       if (other && other !== s) {
         other.send(logout(LogoutReason.another));
@@ -45,6 +47,7 @@ export function registerSelect(ctx: ServerContext): void {
       ctx.tokens.renew(token);
       Object.assign(s, { accountId: owner.accountId, account: owner.account, token, phase: "select" as const });
       ctx.online.set(owner.accountId, s);
+      ctx.seats.release(owner.accountId);
       // The old session's last save has to land before this one can load the character.
       if (other && other !== s) await other.conn.enqueue("kick", () => gameClosed(ctx, other));
       await sendList(s);

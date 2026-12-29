@@ -27,6 +27,12 @@ export interface Config {
   staff: string[];
   /** World units a player may be ahead of what its speed allows before it is put back. */
   moveSlack: number;
+  /** Messages per second one connection may keep up; short bursts may be higher. */
+  frameRate: number;
+  maxBadFrames: number;
+  maxConnectionsPerIp: number;
+  /** A connection that answers no heartbeat for this long is closed. */
+  idleMs: number;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -40,10 +46,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     publicHost: env.PUBLIC_HOST ?? "127.0.0.1",
     worldName: env.WORLD_NAME ?? "LaxeLore",
     channelName: env.CHANNEL_NAME ?? "Channel 1",
-    maxUsers: Number(env.MAX_USERS ?? 1000),
+    maxUsers: Number(env.MAX_USERS) || 1000,
     autosaveMs: 45_000,
     announce: env.ANNOUNCE ?? "Welcome to LaxeLore!",
     staff: (env.STAFF ?? "").split(",").map((n) => n.trim()).filter(Boolean),
     moveSlack: Number(env.MOVE_SLACK) || 300,
+    frameRate: Number(env.FRAMES_PER_SECOND) || 60,
+    maxBadFrames: Number(env.MAX_BAD_FRAMES) || 20,
+    maxConnectionsPerIp: Number(env.MAX_CONNECTIONS_PER_IP) || 100,
+    idleMs: (Number(env.IDLE_TIMEOUT) || 90) * 1000,
   };
 }

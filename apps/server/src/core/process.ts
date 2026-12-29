@@ -15,6 +15,8 @@ export function registerProcess(ctx: ServerContext): void {
         // Only here: a kicked session shares its token with the one that replaced it.
         ctx.tokens.revoke(s.token);
         await leaveWorld(ctx, s, "closed");
+        // Gone before the connection closes, so that no place is held for it.
+        if (ctx.online.get(s.accountId) === s) ctx.online.delete(s.accountId);
         s.conn.close(1000, "quit");
         return true;
       }
@@ -31,5 +33,7 @@ export function registerProcess(ctx: ServerContext): void {
 
 export async function gameClosed(ctx: ServerContext, s: GameSession): Promise<void> {
   await leaveWorld(ctx, s, "closed");
-  if (ctx.online.get(s.accountId) === s) ctx.online.delete(s.accountId);
+  if (ctx.online.get(s.accountId) !== s) return;
+  ctx.online.delete(s.accountId);
+  ctx.seats.hold(s.accountId);
 }

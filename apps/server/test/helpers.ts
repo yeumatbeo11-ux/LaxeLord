@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { WebSocket } from "ws";
+import { WebSocket, type ClientOptions } from "ws";
 import { FrameDecoder, encodeFrame, type Frame } from "@laxelore/protocol/framing.js";
 import { startApp, type App } from "../src/app.js";
 import { openDatabase, type Db } from "../src/db/client.js";
@@ -49,6 +49,7 @@ export class RawClient {
   private readonly queue: Frame[] = [];
   private waiter: (() => void) | undefined;
   closed = false;
+  closeCode = 0;
 
   private constructor(ws: WebSocket) {
     this.ws = ws;
@@ -56,22 +57,27 @@ export class RawClient {
       this.queue.push(...this.decoder.push(new Uint8Array(data)));
       this.waiter?.();
     });
-    ws.on("close", () => {
+    ws.on("close", (code) => {
       this.closed = true;
+      this.closeCode = code;
       this.waiter?.();
     });
   }
 
-  static open(url: string): Promise<RawClient> {
+  static open(url: string, options?: ClientOptions): Promise<RawClient> {
     return new Promise((resolve, reject) => {
-      const ws = new WebSocket(url);
+      const ws = new WebSocket(url, options);
       ws.once("open", () => resolve(new RawClient(ws)));
       ws.once("error", reject);
     });
   }
 
   send(id: number, body: Uint8Array): void {
-    this.ws.send(encodeFrame(id, body));
+    this.sendBytes(encodeFrame(id, body));
+  }
+
+  sendBytes(bytes: Uint8Array): void {
+    this.ws.send(bytes);
   }
 
   async next(timeoutMs = 3000): Promise<Frame> {

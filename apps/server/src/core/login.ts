@@ -49,6 +49,7 @@ export function registerLogin(ctx: ServerContext): void {
     });
     if (error || !acc) return s.send(loginResult(error, 0));
     if (acc.blocked) return s.send(loginResult(LoginError.blocked, 0));
+    if (ctx.seats.fullFor(acc.id, ctx.config.maxUsers)) return s.send(loginResult(LoginError.failed, 0));
     await ctx.db.update(accounts).set({ lastLoginAt: new Date() }).where(eq(accounts.id, acc.id));
     s.accountId = acc.id;
     s.account = acc.name;

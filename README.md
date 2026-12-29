@@ -60,6 +60,11 @@ The server reads `apps/server/.env` (see `apps/server/.env.example`):
 | `CLIENT_DIR` | `apps/client/dist` | Built client |
 | `WORLD_NAME` | `LaxeLore` | Name on the world list |
 | `MOVE_SLACK` | `300` | How far (world units, 25 = one cell) a player may get ahead of its speed before the server puts it back; higher forgives more lag, lower allows shorter teleport hops |
+| `MAX_USERS` | `1000` | Accounts that can be online at once; one that lost its connection keeps its place for two minutes |
+| `FRAMES_PER_SECOND` | `60` | Messages per second one connection may keep up; it is dropped when it runs ten seconds' worth ahead of that |
+| `MAX_BAD_FRAMES` | `20` | Unreadable messages after which a connection is dropped |
+| `MAX_CONNECTIONS_PER_IP` | `100` | Open connections from one address. Behind a reverse proxy, or in Docker when it hides the players' addresses, all players share one address: set it above twice `MAX_USERS` there |
+| `IDLE_TIMEOUT` | `90` | Seconds without any answer after which a connection is closed; the browser answers by itself, so a player who only stands around stays |
 | `ANNOUNCE` | `Welcome to LaxeLore!` | Chat line shown on entering the world |
 | `STAFF` | none | Character names, separated by commas, that get the `[GM]` tag and the GM commands |
 

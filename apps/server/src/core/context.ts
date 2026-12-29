@@ -3,6 +3,7 @@ import type { Config } from "../config.js";
 import type { Db } from "../db/client.js";
 import { Registry, type GameHandler, type LoginHandler } from "./registry.js";
 import { CharacterSaves } from "./saves.js";
+import { Seats } from "./seats.js";
 import type { GameSession, Phase } from "./session.js";
 import { Tokens } from "./tokens.js";
 import { World, type Ticker } from "./world.js";
@@ -35,6 +36,7 @@ export class ServerContext {
   readonly tokens = new Tokens();
   readonly saves: CharacterSaves;
   readonly online = new Map<number, GameSession>();
+  readonly seats = new Seats(this.online);
   rules: { deriveStats: DeriveStats } = { deriveStats };
 
   constructor(config: Config, db: Db) {

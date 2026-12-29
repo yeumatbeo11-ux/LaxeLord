@@ -7,6 +7,9 @@ type Result = boolean | void | Promise<boolean | void>;
 export type GameHandler = (s: GameSession, r: Reader, f: Frame) => Result;
 export type LoginHandler = (s: LoginSession, r: Reader, f: Frame) => Result;
 
+/** The ids come from the client: without an end to it, made-up ones would fill the log and the memory. */
+const MAX_UNKNOWN = 500;
+
 interface GameEntry {
   fn: GameHandler;
   phases: readonly Phase[];
@@ -48,7 +51,7 @@ export class Registry {
 
   private miss(path: string, f: Frame, phase: string): void {
     const key = `${path} ${f.id} ${phase}`;
-    if (this.unknown.has(key)) return;
+    if (this.unknown.has(key) || this.unknown.size >= MAX_UNKNOWN) return;
     this.unknown.add(key);
     if (process.env.LOG_UNHANDLED !== "0") console.log(`[no handler] ${path} id=${f.id} phase=${phase} (${f.body.length}B)`);
   }
