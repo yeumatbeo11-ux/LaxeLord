@@ -10,6 +10,17 @@ export const LoginError = { account: 1, password: 2, connected: 3, blocked: 4, t
 
 const WORLD_ID = 1;
 
+/** Runs a password check under the lock for wrong guesses; `check` resolves to a LoginError, or 0 when the password is right. */
+export async function throttled(remote: string, accountId: number | undefined, check: () => Promise<number>): Promise<number> {
+  const ip = `ip ${remote}`;
+  const account = accountId !== undefined && `account ${accountId}`;
+  if (lockedOut(ip) || (account && lockedOut(account))) return LoginError.tooMany;
+  const forgive = [countFailure(ip, PER_IP), ...(account ? [countFailure(account, PER_ACCOUNT)] : [])];
+  const error = await check();
+  if (!error) for (const undo of forgive) undo();
+  return error;
+}
+
 export function registerLogin(ctx: ServerContext): void {
   const world = (): WorldInfo => ({
     worldId: WORLD_ID,
@@ -29,16 +40,14 @@ export function registerLogin(ctx: ServerContext): void {
       .from(accounts)
       .where(sql`lower(${accounts.name}) = lower(${name})`)
       .limit(1);
-    const ip = `ip ${s.conn.remote}`;
-    const account = acc && `account ${acc.id}`;
-    if (lockedOut(ip) || (account && lockedOut(account))) return s.send(loginResult(LoginError.tooMany, 0));
-    const forgive = [countFailure(ip, PER_IP), ...(account ? [countFailure(account, PER_ACCOUNT)] : [])];
-    if (!acc && process.env.AUTO_REGISTER === "1" && name && password) {
-      [acc] = await ctx.db.insert(accounts).values({ name, passwordHash: await hashPassword(password) }).returning();
-    }
-    if (!acc) return s.send(loginResult(LoginError.account, 0));
-    if (!(await verifyPassword(password, acc.passwordHash))) return s.send(loginResult(LoginError.password, 0));
-    for (const undo of forgive) undo();
+    const error = await throttled(s.conn.remote, acc?.id, async () => {
+      if (!acc && process.env.AUTO_REGISTER === "1" && name && password) {
+        [acc] = await ctx.db.insert(accounts).values({ name, passwordHash: await hashPassword(password) }).returning();
+      }
+      if (!acc) return LoginError.account;
+      return (await verifyPassword(password, acc.passwordHash)) ? 0 : LoginError.password;
+    });
+    if (error || !acc) return s.send(loginResult(error, 0));
     if (acc.blocked) return s.send(loginResult(LoginError.blocked, 0));
     await ctx.db.update(accounts).set({ lastLoginAt: new Date() }).where(eq(accounts.id, acc.id));
     s.accountId = acc.id;

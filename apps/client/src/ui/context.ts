@@ -23,7 +23,7 @@ export type UiEvent =
       eye: number;
       bodySize: number;
     }
-  | { t: "deleteChar"; charId: number }
+  | { t: "deleteChar"; charId: number; password: string }
   | { t: "selectChar"; charId: number }
   | { t: "logout"; toCharSelect: boolean }
   | { t: "chat"; text: string }

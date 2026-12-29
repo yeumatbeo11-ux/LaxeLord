@@ -20,7 +20,12 @@ export const createMessage = (code: number): string => {
   const key = CREATE_ERRORS[code];
   return key ? appText(key) : appText("createFailed", { code: String(code) });
 };
-export const deleteMessage = (code: number): string => appText("deleteFailed", { code: String(code) });
+/** The server answers a refused password with its login codes (apps/server/src/core/login.ts). */
+const DELETE_ERRORS: Record<number, keyof typeof APP_TEXTS> = { 2: "badCredentials", 5: "tooMany" };
+export const deleteMessage = (code: number): string => {
+  const key = DELETE_ERRORS[code];
+  return key ? appText(key) : appText("deleteFailed", { code: String(code) });
+};
 
 const SYSTEM_TEXTS: Record<string, keyof typeof APP_TEXTS> = {
   targetInappropriate: "selectMonster",

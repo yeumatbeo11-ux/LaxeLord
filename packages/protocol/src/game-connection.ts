@@ -153,9 +153,9 @@ export class GameConnection extends Connection {
     return made;
   }
 
-  async deleteCharacter(charId: number): Promise<void> {
+  async deleteCharacter(charId: number, password: string): Promise<void> {
     const got = this.next<{ result: number; charId: number }>("characterDeleted", (d) => d.charId === charId);
-    this.send(ClientMessage.DeleteCharacter, encodeDeleteCharacter(this.uid, charId));
+    this.send(ClientMessage.DeleteCharacter, encodeDeleteCharacter(this.uid, charId, password, this.encoding));
     const { result } = await got;
     if (result !== 0) throw new ServerError(result, "the character was not deleted");
   }

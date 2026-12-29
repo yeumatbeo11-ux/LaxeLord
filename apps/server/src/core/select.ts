@@ -1,4 +1,6 @@
+import { eq } from "drizzle-orm";
 import { ClientMessage, OPEN_TEXT } from "@laxelore/protocol/ids.js";
+import { decodeDeleteCharacter } from "@laxelore/protocol/wire.js";
 import type { ServerContext } from "./context.js";
 import type { GameSession } from "./session.js";
 import { gameClosed } from "./process.js";
@@ -11,6 +13,9 @@ import {
   nameTaken,
 } from "./characters.js";
 import { CreateError, MAX_CHARACTERS, checkName, checkStats, startKit, startPosition } from "./creation.js";
+import { LoginError, throttled } from "./login.js";
+import { verifyPassword } from "./password.js";
+import { accounts } from "./schema.js";
 import { characterList, deleteCharacterResult, logout, makeCharacterResult, openText, userLoginPos } from "./wire.js";
 
 export const LogoutReason = { another: 2, placement: 3 } as const;
@@ -108,7 +113,12 @@ export function registerSelect(ctx: ServerContext): void {
   ctx.on(
     ClientMessage.DeleteCharacter,
     async (s, r) => {
-      const charId = r.u32(20);
+      const { charId, password } = decodeDeleteCharacter(r);
+      const error = await throttled(s.conn.remote, s.accountId, async () => {
+        const [acc] = await ctx.db.select({ hash: accounts.passwordHash }).from(accounts).where(eq(accounts.id, s.accountId));
+        return acc && (await verifyPassword(password, acc.hash)) ? 0 : LoginError.password;
+      });
+      if (error) return s.send(deleteCharacterResult(s.accountId, error, charId));
       const ok = await deleteCharacter(ctx.db, s.accountId, charId);
       s.send(deleteCharacterResult(s.accountId, ok ? 0 : 1, charId));
     },

@@ -137,11 +137,12 @@ export class Game {
     throw new Error("create: timed out");
   }
 
-  async deleteChar(name: string): Promise<void> {
+  async deleteChar(name: string, password: string): Promise<void> {
     if (!name.startsWith("Lxteste") || name === "Lxteste1") throw new Error("only deletes Lxteste* created here");
     await this.choose(name);
     await this.barButton(2);
     await pause();
+    await this.page.fill('.lx-select .lx-shade input[name="password"]', password);
     await this.page.click(".lx-select .lx-shade .is-danger");
     const end = Date.now() + 30_000;
     while (Date.now() < end) {

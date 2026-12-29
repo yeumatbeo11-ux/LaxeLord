@@ -130,9 +130,9 @@ export class Session {
     }
   }
 
-  async deleteCharacter(charId: number): Promise<number> {
+  async deleteCharacter(charId: number, password: string): Promise<number> {
     try {
-      await this.inCharSelect().deleteCharacter(charId);
+      await this.inCharSelect().deleteCharacter(charId, password);
       return 0;
     } catch (e) {
       return errorCode(e);

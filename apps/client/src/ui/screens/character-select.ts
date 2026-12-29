@@ -18,12 +18,17 @@ export function characterSelectScreen({ text, emit, figures }: UiContext): Scree
     if (chosen !== null) emit({ t: "selectChar", charId: chosen });
   });
   const remove = button(text.delete, "", () => {
+    password.value = "";
+    setText(missing, "");
     confirm.hidden = false;
-    cancel.focus();
+    password.focus();
   });
   const create = button(text.newCharacter, "", () => emit({ t: "openCreate" }));
   const ask = el("p");
+  const password = el("input", "lx-input", { type: "password", name: "password", maxLength: 15, autocomplete: "current-password" });
+  const missing = errorLine();
   const cancel = button(text.cancel, "", () => {
+    password.value = "";
     confirm.hidden = true;
     remove.focus();
   });
@@ -32,20 +37,31 @@ export function characterSelectScreen({ text, emit, figures }: UiContext): Scree
     "lx-shade",
     { hidden: true, attrs: { role: "alertdialog", "aria-modal": "true", "aria-label": text.deleteTitle } },
     el(
-      "div",
+      "form",
       "lx-panel lx-dialog",
-      {},
+      {
+        noValidate: true,
+        onsubmit: (e: SubmitEvent) => {
+          e.preventDefault();
+          if (!password.value) {
+            setText(missing, text.passwordMissing);
+            return password.focus();
+          }
+          confirm.hidden = true;
+          if (chosen !== null) emit({ t: "deleteChar", charId: chosen, password: password.value });
+          password.value = "";
+        },
+      },
       plate(text.deleteTitle),
       ask,
+      el("label", "lx-field", {}, el("span", "", {}, text.password), password),
+      missing,
       el(
         "div",
         "lx-row",
         {},
         cancel,
-        button(text.deleteYes, "is-danger", () => {
-          confirm.hidden = true;
-          if (chosen !== null) emit({ t: "deleteChar", charId: chosen });
-        }),
+        el("button", "lx-btn is-danger", { type: "submit" }, text.deleteYes),
       ),
     ),
   );

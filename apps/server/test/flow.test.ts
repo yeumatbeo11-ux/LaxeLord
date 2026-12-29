@@ -3,9 +3,13 @@ import assert from "node:assert/strict";
 import { LoginConnection } from "@laxelore/protocol/login-connection.js";
 import { GameConnection } from "@laxelore/protocol/game-connection.js";
 import { ServerError } from "@laxelore/protocol/errors.js";
-import type { NewCharacter } from "@laxelore/protocol/wire.js";
+import { FrameDecoder, encodeFrame } from "@laxelore/protocol/framing.js";
+import { ClientMessage, ServerMessage } from "@laxelore/protocol/ids.js";
+import { Reader } from "@laxelore/protocol/reader.js";
+import { defaultCodec } from "@laxelore/protocol/text-codec.js";
+import { decodeDeleteCharacter, encodeDeleteCharacter, encodeGameServerLogin, type NewCharacter } from "@laxelore/protocol/wire.js";
 import { eq } from "drizzle-orm";
-import { ACCOUNT, PASSWORD, startTestServer, type TestServer } from "./helpers.js";
+import { ACCOUNT, PASSWORD, RawClient, startTestServer, type TestServer } from "./helpers.js";
 import { characters } from "../src/core/schema.js";
 import { PER_ACCOUNT, PER_IP, countFailure, lockedOut } from "../src/core/login-throttle.js";
 import { seedAccount } from "../src/db/seed-data.js";
@@ -88,7 +92,7 @@ test("login → list → create → enter → back → quit", async () => {
     assert.equal(await codeOf(game.createCharacter(fighter("Sixth"))), 626);
 
     const fifth = game.characters.find((c) => c.name === "Fifth")!;
-    await game.deleteCharacter(fifth.charId);
+    await game.deleteCharacter(fifth.charId, PASSWORD);
     const again = await game.requestCharacters();
     assert.deepEqual(
       again.map((c) => c.name),
@@ -154,6 +158,65 @@ test("wrong passwords lock the account, also for guesses sent at once; good logi
   assert.equal(codes.filter((c) => c === 5).length, 3);
   assert.equal(await codeOf(logIn("LOCKED")), 5, "the right password waits too");
   assert.equal(await codeOf(logIn()), 0, "other accounts do not");
+});
+
+test("the delete message carries the password after its old fields", () => {
+  const roundTrip = (password: string) => {
+    const body = encodeDeleteCharacter(7, 1234, password, defaultCodec);
+    const [f] = new FrameDecoder().push(encodeFrame(ClientMessage.DeleteCharacter, body));
+    assert.equal(f!.id, 34005);
+    const r = new Reader(f!);
+    assert.deepEqual([r.size, r.u32(4), r.u32(8), r.u32(20)], [40, 40, 7, 1234]);
+    return decodeDeleteCharacter(r);
+  };
+  assert.deepEqual(roundTrip(PASSWORD), { charId: 1234, password: PASSWORD });
+  assert.deepEqual(roundTrip("비밀번호1"), { charId: 1234, password: "비밀번호1" });
+  assert.deepEqual([...defaultCodec.encode("비")], [0xba, 0xf1], "EUC-KR");
+});
+
+test("deleting a character needs the account password and counts wrong ones as failed logins", async () => {
+  await seedAccount(server.app.ctx.db, "deleter", PASSWORD);
+  const { token } = await logIn("deleter");
+  const game = new GameConnection({ url: `${server.base}/game`, account: "deleter", token, pingIntervalMs: 0 });
+  const exists = async (id: number) => (await server.app.ctx.db.select().from(characters).where(eq(characters.id, id))).length === 1;
+  let charId = 0;
+  try {
+    await game.connect();
+    const [kept, gone] = [await game.createCharacter(fighter("Kept")), await game.createCharacter(fighter("Gone"))];
+    charId = kept.charId;
+    assert.equal(await codeOf(game.deleteCharacter(gone.charId, "wrong")), 2);
+    assert.equal(await codeOf(game.deleteCharacter(gone.charId, "")), 2);
+    assert.equal(await exists(gone.charId), true);
+    assert.equal(await codeOf(game.deleteCharacter(gone.charId, PASSWORD)), 0);
+    assert.equal(await exists(gone.charId), false);
+    assert.equal(await codeOf(game.deleteCharacter(gone.charId, PASSWORD)), 1, "already gone");
+  } finally {
+    game.close();
+  }
+
+  const old = await RawClient.open(`${server.base}/game`);
+  const answer = async (): Promise<Reader> => {
+    for (;;) {
+      const f = await old.next();
+      if (f.id === ServerMessage.DeleteCharacter) return new Reader(f);
+    }
+  };
+  try {
+    old.send(ClientMessage.GameServerLogin, encodeGameServerLogin(token));
+    old.send(ClientMessage.DeleteCharacter, encodeDeleteCharacter(0, charId, "", defaultCodec).slice(0, 20));
+    const refused = await answer();
+    assert.deepEqual([refused.u32(16), refused.u32(20)], [2, charId], "a message without the password field is refused");
+    for (let i = 3; i < PER_ACCOUNT.failures; i++) {
+      old.send(ClientMessage.DeleteCharacter, encodeDeleteCharacter(0, charId, "wrong", defaultCodec));
+      assert.equal((await answer()).u32(16), 2);
+    }
+    old.send(ClientMessage.DeleteCharacter, encodeDeleteCharacter(0, charId, PASSWORD, defaultCodec));
+    assert.equal((await answer()).u32(16), 5, "the right password waits too");
+  } finally {
+    old.close();
+  }
+  assert.equal(await exists(charId), true);
+  assert.equal(await codeOf(logIn("deleter")), 5, "logins share the lock");
 });
 
 test("login locks double up to their limit, then are forgotten", () => {

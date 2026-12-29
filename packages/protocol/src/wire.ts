@@ -140,8 +140,13 @@ export function encodeMakeCharacter(token: number, c: NewCharacter, encoding: Te
     .u8(45, c.bodySize).body;
 }
 
-export function encodeDeleteCharacter(uid: number, charId: number): Uint8Array {
-  return new Writer(24).header(uid).u32(20, charId).body;
+/** The original message ends after the character id; the password is this project's addition. */
+export function encodeDeleteCharacter(uid: number, charId: number, password: string, encoding: TextCodec): Uint8Array {
+  return new Writer(40, encoding).header(uid).u32(20, charId).text(24, 16, password).body;
+}
+export function decodeDeleteCharacter(r: Reader): { charId: number; password: string } {
+  // A client from before the password sends 24 bytes: that is a missing password, not a broken message.
+  return { charId: r.u32(20), password: r.size < 40 ? "" : r.text(24, 16) };
 }
 
 export function encodeSelectCharacter(

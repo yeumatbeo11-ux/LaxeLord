@@ -320,7 +320,7 @@ export class App {
         void this.create(e);
         break;
       case "deleteChar":
-        void this.delete(e.charId);
+        void this.delete(e.charId, e.password);
         break;
       case "selectChar": {
         const slot = this.chars.find((c) => c.charId === e.charId);
@@ -389,10 +389,10 @@ export class App {
     }
   }
 
-  async delete(charId: number): Promise<void> {
+  async delete(charId: number, password: string): Promise<void> {
     const run = this.run;
     try {
-      const result = await this.parts.session.deleteCharacter(charId);
+      const result = await this.parts.session.deleteCharacter(charId, password);
       if (run !== this.run) return;
       if (result === 0) this.chars = this.chars.filter((c) => c.charId !== charId);
       this.showCharacters(result === 0 ? undefined : deleteMessage(result));
