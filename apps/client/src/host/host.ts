@@ -6,6 +6,7 @@ import { setStaff } from "../ui/staff-list.js";
 import { switchRow } from "../ui/settings-widgets.js";
 import { quickBarLayout } from "../ui/quick-bar-layout.js";
 import { pickupHint } from "../ui/pickup-hint.js";
+import { markedSlots, toggleMark } from "../app/skill-marks.js";
 import { TIP_WINDOWS, tipActionOf } from "../app/tips.js";
 import { settingsText } from "../i18n/texts/settings.js";
 import { viewportSize } from "../ui/size.js";
@@ -1566,7 +1567,17 @@ export class Host {
   quick(): (QuickSlotView | null)[] {
     const bar = this.#bar();
     this.#quickBars.things(bar as never);
-    return quickBarLayout.shown(bar) as (QuickSlotView | null)[];
+    const marked = markedSlots(this.items.store.charId);
+    const shown = marked.length === 0 ? bar : bar.map((entry, at) => (entry && marked.includes(at) && this.#isSkill(entry, at) ? { ...entry, auto: true } : entry));
+    return quickBarLayout.shown(shown) as (QuickSlotView | null)[];
+  }
+  #isSkill(entry: { attack?: boolean }, at: number): boolean {
+    return !entry.attack && this.items.quickBar(BAR_SIZE)[at]?.type !== "item";
+  }
+  markSkill(slot: number): void {
+    const entry = this.quick()[slot];
+    const at = quickBarLayout.first + slot;
+    if (entry && this.#isSkill(entry, at)) toggleMark(this.items.store.charId, at);
   }
   #bar(): ReturnType<typeof buildActionBar> {
     this.#attackSlot.settle();

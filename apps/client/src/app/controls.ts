@@ -1,4 +1,4 @@
-import { LOOK_EVERY_MS, PASS_OVER_MS, autoAttackStep } from "./auto-attack.js";
+import { CAST_AGAIN_MS, LOOK_EVERY_MS, PASS_OVER_MS, autoAttackStep, autoSkillSlot } from "./auto-attack.js";
 import { quickSkills } from "./hud-state.js";
 import type { Intent, Sim } from "../game/sim/sim.js";
 import type { PickOptions } from "../game/sim/targeting.js";
@@ -9,6 +9,7 @@ import type { AppHost } from "./app.js";
 
 const TURN_SPEED = 2.5;
 const MAX_FRAME_MS = 100;
+const CAST_REFUSALS = new Set(["skillRefused", "notEnoughHp", "notEnoughMp", "notEnoughGauge", "formNoSkills"]);
 
 export type Pick =
   | { t: "ground"; x: number; y: number }
@@ -49,6 +50,9 @@ export class Controls {
   lookAtMs = 0;
   tried: number | null = null;
   passedOver = new Map<number, number>();
+  /** The skill auto attack cast last, until the player uses one. */
+  autoCast: number | null = null;
+  refusedCasts = new Map<number, number>();
   both = false;
   yaw = NaN;
   side = 0;
@@ -132,6 +136,9 @@ export class Controls {
     switch (e.t) {
       case "quickSlot":
         this.quickSlot(e.index);
+        break;
+      case "markSkill":
+        this.deps.host?.markSkill(e.index);
         break;
       case "attack":
         this.attack();
@@ -226,11 +233,13 @@ export class Controls {
     this.lookAtMs = 0;
     this.tried = null;
     this.passedOver.clear();
+    this.autoCast = null;
+    this.refusedCasts.clear();
     this.deps.host?.autoAttack(on, quiet);
   }
 
   fight(now: number): void {
-    if (!this.autoAttacks || now < this.lookAtMs) return;
+    if (!this.autoAttacks || now < this.lookAtMs || this.deps.sim.swinging) return;
     this.lookAtMs = now + LOOK_EVERY_MS;
     const { sim, host } = this.deps;
     for (const [id, until] of this.passedOver) if (now >= until) this.passedOver.delete(id);
@@ -248,14 +257,44 @@ export class Controls {
       this.selectNearest({ passOver: (id) => this.passedOver.has(id) });
       next = step();
     }
+    if (this.castMarked(now)) return;
     if (next !== "attack") return;
     this.attack();
     this.tried = sim.self!.targetId;
   }
 
-  /** True when auto attack's own try failed: it takes another monster instead of telling the player. */
+  castMarked(now: number): boolean {
+    const { sim, data, host } = this.deps;
+    const id = sim.self?.targetId ?? null;
+    if (!host || host.busy || !sim.mayCast || id === null || this.passedOver.has(id) || !this.hasEnemy() || !sim.entity(id)?.alive) return false;
+    const bar = host.quick();
+    const slot = autoSkillSlot(
+      bar.map((view) => {
+        if (!view?.auto) return null;
+        const code = view.code as number;
+        return {
+          target: data.skill(code)?.target,
+          cooling: view.cooldownFraction > 0,
+          affordable: view.usable,
+          reaches: sim.reaches(code),
+          refused: now < (this.refusedCasts.get(code) ?? 0),
+        };
+      }),
+    );
+    if (slot < 0) return false;
+    this.quickSlot(slot);
+    this.autoCast = bar[slot]!.code as number;
+    this.tried = id;
+    return true;
+  }
+
+  /** True when auto attack's own try failed: it takes another monster, or waits with the skill, instead of telling the player. */
   autoAttackFailed(key: string): boolean {
-    const { tried } = this;
+    const { tried, autoCast } = this;
+    if (autoCast !== null && CAST_REFUSALS.has(key)) {
+      this.refusedCasts.set(autoCast, performance.now() + CAST_AGAIN_MS);
+      return true;
+    }
     if (tried === null || tried !== this.deps.sim.self?.targetId || (key !== "targetUnreachable" && key !== "targetMissing")) return false;
     this.passedOver.set(tried, performance.now() + PASS_OVER_MS);
     return true;
@@ -291,7 +330,7 @@ export class Controls {
     else {
       this.deps.mark?.hide();
       host?.stopWork();
-      this.tried = null;
+      this.tried = this.autoCast = null;
       sim.intent({ t: "useSkill", code: code as number });
     }
   }

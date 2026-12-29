@@ -28,6 +28,7 @@ export type UiEvent =
   | { t: "logout"; toCharSelect: boolean }
   | { t: "chat"; text: string }
   | { t: "quickSlot"; index: number }
+  | { t: "markSkill"; index: number }
   | { t: "jump" }
   | { t: "interact"; held: boolean }
   | { t: "attack" }

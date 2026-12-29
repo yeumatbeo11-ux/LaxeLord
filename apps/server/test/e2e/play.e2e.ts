@@ -221,6 +221,42 @@ test("player script on our own server", { timeout: 900_000 }, async (t) => {
     assert.equal((await auto()).on, false, "the key did not end auto attack");
   });
 
+  await t.test("auto attack casts a marked skill, and only a marked one", async () => {
+    const skillSlot = await page.evaluate(() => {
+      const { host, data } = (globalThis as any).laxe.game;
+      return host.quick().findIndex((e: any) => e && !e.attack && data.skill(e.code)?.target === "enemy");
+    });
+    assert.ok(skillSlot >= 0, "no skill on the quick bar");
+    const slot = page.locator(".lx-quick > .lx-quick-slot").nth(skillSlot);
+    const isMarked = (): Promise<boolean> => slot.evaluate((b) => b.classList.contains("is-auto"));
+    await page.evaluate(() => {
+      const { sim } = (globalThis as any).laxe.game.world;
+      const w = globalThis as any;
+      w.casts = 0;
+      const { ask } = sim.me.attacks;
+      sim.me.attacks.ask = function (skill: boolean, ...rest: unknown[]) {
+        if (skill) w.casts++;
+        return ask.call(this, skill, ...rest);
+      };
+    });
+    const casts = (): Promise<number> => page.evaluate(() => (globalThis as any).casts);
+    await g.key("KeyZ");
+    await sleep(4000);
+    assert.equal(await casts(), 0, "a skill without a mark was cast");
+    await slot.click({ button: "right" });
+    await until("the mark", isMarked);
+    await until("two casts without a key", async () => (await casts()) >= 2, 90_000);
+    await g.key("KeyZ");
+    await sleep(1000);
+    const before = await casts();
+    await sleep(6500);
+    assert.equal(await casts(), before, "a skill was cast while auto attack was off");
+    const saved = await page.evaluate(() => localStorage.getItem("laxelore.autoskill"));
+    assert.deepEqual(Object.values(JSON.parse(saved!)), [[skillSlot]]);
+    await slot.click({ button: "right" });
+    await until("no mark", async () => !(await isMarked()));
+  });
+
   await t.test("talk to an NPC", async () => {
     const s = await g.travel(...PIRRO.at, 2);
     assert.ok(near(s, ...PIRRO.at, 3));

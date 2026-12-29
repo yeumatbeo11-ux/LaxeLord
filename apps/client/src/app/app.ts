@@ -73,6 +73,7 @@ export interface AppHost {
   walked(): void;
   tap(id: number): boolean;
   useQuick(index: number): number | string | null | undefined;
+  markSkill(index: number): void;
 }
 
 export type AppHostGame = Omit<HostGame, "sound" | "audio" | "speech" | "menu">;

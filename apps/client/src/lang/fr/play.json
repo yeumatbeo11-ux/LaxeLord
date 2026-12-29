@@ -730,6 +730,7 @@
     "allKeys": "Toutes les touches sont dans les réglages, sous Commandes.",
     "allGestures": "Tous les gestes sont dans les réglages, sous Commandes.",
     "move1": "Pour suivre un autre joueur, visez-le et choisissez {follow}. Le moindre pas de votre part y met fin.",
+    "move2M": "Faites un clic droit sur une compétence de la barre de raccourcis pour la marquer, et un autre pour retirer la marque. Tant que l'attaque automatique est activée, les compétences d'attaque marquées sont utilisées toutes seules, de gauche à droite. Les compétences de soin et de soutien marquées ne le sont pas.",
     "fight1": "Visez un monstre et attaquez-le. Le combat continue tout seul.",
     "fight2": "Les compétences coûtent des MP et demandent un peu de temps avant de resservir. La barre de raccourcis montre quand elles sont prêtes.",
     "fight3": "Peu de HP ? Buvez une potion, ou trouvez un endroit sûr et reposez-vous.",

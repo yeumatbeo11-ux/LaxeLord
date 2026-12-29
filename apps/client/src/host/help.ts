@@ -22,6 +22,8 @@ const tHelp = namespace("help", {
   allKeys: "All keys are in the settings, under Controls.",
   allGestures: "All gestures are in the settings, under Controls.",
   move1: "To follow another player, select them and choose {follow}. Any step of your own ends it.",
+  move2M:
+    "Right-click a skill on the quick bar to mark it, and again to unmark it. While auto attack is on, marked attack skills are used by themselves, from left to right. Marked healing and support skills are not.",
   fight1: "Select a monster and attack it. You go on fighting by yourself.",
   fight2: "Skills cost MP and need a moment before you can use them again. The quick bar shows when they are ready.",
   fight3: "Low on HP? Drink a potion, or find a safe place and rest.",
@@ -131,7 +133,7 @@ const TOPICS: Record<string, Topic> = {
   move: {
     part: "basics",
     title: () => tHelp("moving"),
-    lines: ["move1"],
+    lines: ["move1", "move2M"],
     mouse: () => [
       ["@left", hostText("clickDoes")],
       ["@right", hostText("turnCamera")],

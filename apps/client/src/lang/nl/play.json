@@ -730,6 +730,7 @@
     "allKeys": "Alle toetsen staan in de instellingen, onder Besturing.",
     "allGestures": "Alle gebaren staan in de instellingen, onder Besturing.",
     "move1": "Wil je een andere speler volgen? Selecteer hem en kies {follow}. Zodra je zelf een stap zet, houdt het op.",
+    "move2M": "Klik met rechts op een vaardigheid op de snelbalk om hem te markeren, en nog eens om de markering weg te halen. Zolang automatisch aanvallen aanstaat, worden gemarkeerde aanvalsvaardigheden vanzelf gebruikt, van links naar rechts. Gemarkeerde genezende en ondersteunende vaardigheden niet.",
     "fight1": "Selecteer een monster en val aan. Je vecht daarna vanzelf door.",
     "fight2": "Vaardigheden kosten MP en hebben even tijd nodig voor je ze weer kunt gebruiken. Op de snelbalk zie je wanneer ze klaar zijn.",
     "fight3": "Weinig HP? Neem een drankje, of zoek een veilige plek en rust uit.",

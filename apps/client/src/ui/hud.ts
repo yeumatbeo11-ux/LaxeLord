@@ -21,6 +21,8 @@ export interface QuickSlotView {
   count?: number;
   cooldownFraction: number;
   usable: boolean;
+  /** Marked: auto attack casts it. */
+  auto?: boolean;
 }
 
 export interface HudState {
@@ -125,6 +127,10 @@ export class Hud {
         ),
         () => emit({ t: "quickSlot", index }),
       );
+      slot.addEventListener("contextmenu", (e) => {
+        e.preventDefault();
+        if ((e as PointerEvent).pointerType !== "touch") emit({ t: "markSkill", index });
+      });
       const count = el("span", "lx-slot-count");
       slot.append(count);
       const { left, up } = arcOffset(index % BAR_SLOTS);
@@ -349,12 +355,13 @@ export class Hud {
   #slot(index: number, view: QuickSlotView | null): void {
     const slot = this.#slots[index]!;
     const { el: b, icon, letter } = slot;
-    const key = view ? `${view.code} ${view.name} ${view.icon?.url} ${view.icon?.x} ${view.icon?.y}` : "";
+    const key = view ? `${view.code} ${view.name} ${view.icon?.url} ${view.icon?.x} ${view.icon?.y} ${view.auto}` : "";
     if (key !== slot.shown) {
       slot.shown = key;
       slot.cooling = false;
       b.classList.toggle("is-empty", !view);
-      const label = view ? view.name : formatArgs(this.#text.emptyQuickSlot, index + 1);
+      b.classList.toggle("is-auto", view?.auto === true);
+      const label = view ? (view.auto ? `${view.name} (${hostText("autoAttack")})` : view.name) : formatArgs(this.#text.emptyQuickSlot, index + 1);
       b.setAttribute("aria-label", label);
       b.title = view ? label : "";
       icon.removeAttribute("style");

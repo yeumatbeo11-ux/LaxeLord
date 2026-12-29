@@ -15,14 +15,38 @@ first when starting or resuming; it is the source of truth after compaction.
   `.claude/settings.json` (pins main model + effort).
 - No feature work started under this pack yet.
 
+## Done 2026-12-29 — all 6 tasks of TOP6-PROMPT.md
+
+1. Autosave (`core/saves.ts`: dirty snapshot, every 45 s, level-up and map
+   change; per-character save queue).
+2. Economy operations are one DB transaction each; ground-item claim.
+3. Seed is one transaction; no default-password account on real Postgres;
+   backup/restore in README.
+4. NPC distance for quests, gate distance, login throttle, token revoke on
+   quit, password required to delete a character.
+5. Server movement validation; `MOVE_SLACK` env (default 300).
+6. Auto attack (Z) and auto skill (right-click a quickbar skill slot).
+
+Tasks 1–5 and task 6 part 1 committed by the owner; part 2 uncommitted.
+Final run: typecheck OK, build OK (one CSS warning), server tests 56/56,
+e2e 13/13 (needs `LAXE_CHROME=<chrome.exe>` on this PC).
+
+## Decisions
+
+- Protocol: DeleteCharacter (34005) gained `password` (16 B EUC-KR at 24).
+- Skill learning stays usable anywhere (no distance check).
+
+## Open gaps
+
+- Area skills cost MP but hit nothing on the server (also when auto-cast).
+- Bag stack merge is still two separate writes.
+- Movement: walls not checked; backward jumps along the current walk allowed.
+- Seed guard only checks `gamedata.json`, not `data/world/core.json`.
+- Not tried on real Postgres/Docker; translations not reviewed by speakers.
+
 ## Next step
 
-- Run all 6 tasks in `C:\Users\KhanhVy\Downloads\TOP6-PROMPT.md` (start at
-  Task 1, autosave). Owner decided 2026-12-29: run them back to back in one
-  session, no commits; stop only for decisions (protocol change, Task 5
-  movement slack number, failed check). Restarted first so `file-scout` and
-  `opus-coder` load. Server for manual testing: http://localhost:7100/play.html
-  (local dev `test` account).
+- Owner: restart the dev server, test in game, commit task 6 part 2.
 
 ## Decisions
 

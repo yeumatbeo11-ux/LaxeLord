@@ -18,3 +18,23 @@ export function autoAttackStep({ idle, target, enemy, passedOver }: AutoAttackVi
   if (!target || (target.kind === "monster" && (!target.alive || passedOver))) return "next";
   return enemy && target.alive ? "attack" : "wait";
 }
+
+/** After the server refused a skill, auto attack leaves it alone this long. */
+export const CAST_AGAIN_MS = 3_000;
+
+export interface MarkedSkill {
+  /** The skill's kind of target in the game data; only skills against enemies are cast. */
+  target: string | undefined;
+  cooling: boolean;
+  affordable: boolean;
+  /** The selected enemy is in the skill's range and the weapon in hand fits. */
+  reaches: boolean;
+  refused: boolean;
+}
+
+/** The first slot, from the left, whose marked skill goes off now; null stands for a slot without a mark, -1 for none. */
+export function autoSkillSlot(bar: readonly (MarkedSkill | null)[]): number {
+  return bar.findIndex(
+    (s) => s !== null && (s.target === "enemy" || s.target === "area") && !s.cooling && s.affordable && s.reaches && !s.refused,
+  );
+}

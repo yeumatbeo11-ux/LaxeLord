@@ -356,6 +356,29 @@ export class Sim {
     return e.alive && !e.walking && !e.sitting && !inFlight(e) && !attacks.busy && !attacks.standing && e.holds.canAct(this.timeMs);
   }
 
+  /** A blow of the player's own is under way: a skill now would cut it off. */
+  get swinging(): boolean {
+    return this.me?.attacks.swinging === true;
+  }
+
+  /** The player's character is free to begin a skill, also while fighting; one skill at a time. */
+  get mayCast(): boolean {
+    const { me } = this;
+    if (!me || this.away) return false;
+    const { entity: e, attacks } = me;
+    const performs = e.anim === "skill" && this.timeMs < e.actionEndMs;
+    return e.alive && e.form === 0 && !e.sitting && !inFlight(e) && !attacks.casting && !performs && e.holds.canAct(this.timeMs);
+  }
+
+  /** Would this skill go off at the selected enemy from here, with this weapon? Unlike useSkill it tells the player nothing. */
+  reaches(code: number): boolean {
+    const { me } = this;
+    if (!me) return false;
+    const skill = this.known(me, code);
+    const target = this.selected(me);
+    return skill !== undefined && this.wields(me.entity, skill) && this.hostile(target) && me.attacks.inReach(target, me.attacks.rangeOf(skill));
+  }
+
   intent(intent: Intent): void {
     const me = this.me;
     if (!me || this.away || !this.byId.has(me.state.id)) return;
@@ -523,22 +546,29 @@ export class Sim {
       this.emit({ t: "systemText", key: "formNoSkills" });
       return;
     }
-    const base = Math.floor(code / 10);
-    const learned = me.state.skillBook.find((c) => c !== 0 && Math.floor(c / 10) === base);
-    const loose = learned === undefined ? this.data.skill(code) : undefined;
-    const skill = learned === undefined ? (loose?.gauge ? loose : undefined) : this.data.skill(learned);
+    const skill = this.known(me, code);
     if (!skill || skill.passive) {
       this.emit({ t: "systemText", key: "skillUnavailable" });
       return;
     }
-    const { kind } = me.entity.style;
-    const weapons = skill.weapons;
-    if (weapons && !weapons.includes(kind) && !(weapons.includes("shield") && this.hasShield(me.entity))) {
-      this.emit({ t: "systemText", key: "wrongWeapon", args: [skill.name, ...weapons] });
+    if (!this.wields(me.entity, skill)) {
+      this.emit({ t: "systemText", key: "wrongWeapon", args: [skill.name, ...skill.weapons!] });
       return;
     }
     const target = this.targetOf(me, skill);
     if (target && (target.alive || skill.target === "dead")) me.attacks.useSkill(skill, target);
+  }
+
+  known(me: Me, code: number): Skill | undefined {
+    const base = Math.floor(code / 10);
+    const learned = me.state.skillBook.find((c) => c !== 0 && Math.floor(c / 10) === base);
+    if (learned !== undefined) return this.data.skill(learned);
+    const loose = this.data.skill(code);
+    return loose?.gauge ? loose : undefined;
+  }
+
+  wields(e: Entity, { weapons }: Skill): boolean {
+    return !weapons || weapons.includes(e.style.kind) || (weapons.includes("shield") && this.hasShield(e));
   }
 
   hasShield({ look }: Entity): boolean {

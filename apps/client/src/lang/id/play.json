@@ -730,6 +730,7 @@
     "allKeys": "Semua tombol ada di pengaturan, di bawah Kontrol.",
     "allGestures": "Semua gerakan ada di pengaturan, di bawah Kontrol.",
     "move1": "Untuk mengikuti pemain lain, pilih dia lalu {follow}. Begitu kamu melangkah sendiri, itu berakhir.",
+    "move2M": "Klik kanan skill di bilah cepat untuk menandainya, dan sekali lagi untuk menghapus tandanya. Selama serang otomatis aktif, skill serangan yang ditandai dipakai sendiri, dari kiri ke kanan. Skill penyembuh dan pendukung yang ditandai tidak.",
     "fight1": "Pilih monster lalu serang. Setelah itu kamu terus bertarung sendiri.",
     "fight2": "Skill memakai MP dan perlu waktu sebelum bisa dipakai lagi. Bilah cepat menunjukkan kapan skill siap.",
     "fight3": "HP tinggal sedikit? Minum ramuan, atau cari tempat aman dan istirahat.",

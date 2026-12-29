@@ -122,6 +122,10 @@ export class Attacks {
     return this.target !== 0 || this.swinging || this.basicAsked.length > 0 || this.castsAsked.length > 0;
   }
 
+  get casting(): boolean {
+    return this.cast !== null || this.castsAsked.length > 0 || this.standing;
+  }
+
   get standing(): boolean {
     return this.standUntilMs !== 0;
   }

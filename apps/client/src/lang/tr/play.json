@@ -739,6 +739,7 @@
     "allKeys": "Bütün tuşlar ayarlarda, Kontroller altında.",
     "allGestures": "Bütün hareketler ayarlarda, Kontroller altında.",
     "move1": "Başka bir oyuncuyu takip etmek için onu seç ve {follow} düğmesine bas. Kendin bir adım atınca takip biter.",
+    "move2M": "Kısayol çubuğundaki bir yeteneği işaretlemek için ona sağ tıkla, işareti kaldırmak için yeniden sağ tıkla. Otomatik saldırı açıkken işaretli saldırı yetenekleri soldan sağa kendiliğinden kullanılır. İşaretli iyileştirme ve destek yetenekleri kullanılmaz.",
     "fight1": "Bir canavar seç ve saldır. Dövüş kendiliğinden sürer.",
     "fight2": "Yetenekler MP harcar ve yeniden kullanmak için biraz beklemen gerekir. Hazır olduklarını kısayol çubuğu gösterir.",
     "fight3": "HP az mı? Bir iksir iç ya da güvenli bir yer bulup dinlen.",

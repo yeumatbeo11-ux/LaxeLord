@@ -733,6 +733,7 @@
     "allKeys": "Todas as teclas estão nos ajustes, em Controles.",
     "allGestures": "Todos os gestos estão nos ajustes, em Controles.",
     "move1": "Para seguir outro jogador, selecione-o e escolha {follow}. Assim que você der um passo por conta própria, isso termina.",
+    "move2M": "Clique com o botão direito em uma habilidade da barra rápida para marcá-la, e de novo para desmarcá-la. Enquanto o ataque automático está ligado, as habilidades de ataque marcadas são usadas sozinhas, da esquerda para a direita. As de cura e apoio marcadas, não.",
     "fight1": "Selecione um monstro e ataque. A luta continua sozinha.",
     "fight2": "As habilidades custam MP e levam um tempo até poderem ser usadas de novo. A barra rápida mostra quando estão prontas.",
     "fight3": "Pouco HP? Beba uma poção, ou encontre um lugar seguro e descanse.",

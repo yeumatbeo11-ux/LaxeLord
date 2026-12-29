@@ -729,6 +729,7 @@
     "allKeys": "Alle Tasten stehen in den Einstellungen unter Steuerung.",
     "allGestures": "Alle Gesten stehen in den Einstellungen unter Steuerung.",
     "move1": "Willst du jemandem folgen, wähle den Spieler aus und dann {follow}. Sobald du selbst einen Schritt machst, endet es.",
+    "move2M": "Klick eine Fertigkeit auf der Schnellleiste mit rechts an, um sie zu markieren, und noch einmal, um die Markierung aufzuheben. Solange der automatische Angriff an ist, werden markierte Angriffsfertigkeiten von allein eingesetzt, von links nach rechts. Markierte Heil- und Hilfsfertigkeiten nicht.",
     "fight1": "Wähle ein Monster aus und greif es an. Danach kämpfst du von allein weiter.",
     "fight2": "Fertigkeiten kosten MP und brauchen etwas Zeit, bis du sie wieder einsetzen kannst. Die Schnellleiste zeigt, wann sie bereit sind.",
     "fight3": "Wenig HP? Trink einen Trank, oder such dir einen sicheren Ort und ruh dich aus.",
