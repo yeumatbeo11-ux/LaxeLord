@@ -1,7 +1,8 @@
 # Laxe Lore server + PostgreSQL. Build the image first, from the repo root:
 #   docker build -t laxelore-server -f apps/server/deploy/Dockerfile .
 # Seed the game data once (the repo's gamedata folder is mounted into the container):
-#   docker compose -f apps/server/deploy/compose.yaml run --rm server node_modules/.bin/tsx src/db/seed.ts
+#   docker compose -f apps/server/deploy/compose.yaml run --rm -e SEED_PASSWORD=<password> server node_modules/.bin/tsx src/db/seed.ts
+# Without SEED_PASSWORD only the game data is seeded, no "test" account. Stop the server before seeding again.
 name: laxelore
 
 services:

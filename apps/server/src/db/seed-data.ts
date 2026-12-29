@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { eq } from "drizzle-orm";
-import type { Db } from "./client.js";
+import type { Database, Db } from "./client.js";
 import {
   accounts,
   classTemplates,
@@ -260,4 +260,28 @@ export async function seedAccount(db: Db, name: string, password: string, reset 
   }
   const [made] = await db.insert(accounts).values({ name, passwordHash: await hashPassword(password) }).returning();
   return made!.id;
+}
+
+export interface SeedResult {
+  report: SeedReport;
+  account: string;
+  /** Undefined when the default password was refused. */
+  accountId: number | undefined;
+}
+
+/** The whole seed, all or nothing. */
+export async function seedAll(database: Database, cacheDir: string, env: NodeJS.ProcessEnv = process.env): Promise<SeedResult> {
+  const account = env.SEED_ACCOUNT ?? "test";
+  const password = env.SEED_PASSWORD || undefined;
+  return database.db.transaction(async (tx) => {
+    // Without the file every template would be replaced with nothing; only an empty database may go on.
+    if (!existsSync(join(cacheDir, "data", "gamedata.json")) && (await tx.select().from(skillTemplates).limit(1)).length) {
+      throw new Error(`no ${cacheDir}/data/gamedata.json: refusing to wipe the seeded game data (set GAMEDATA_DIR)`);
+    }
+    const report = await seedGameData(tx, cacheDir);
+    // The default password is public, so a real server never gets it unasked.
+    const refused = database.kind === "postgres" && !password;
+    const accountId = refused ? undefined : await seedAccount(tx, account, password ?? "laxelore", !!password);
+    return { report, account, accountId };
+  });
 }

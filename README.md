@@ -22,6 +22,22 @@ pnpm --filter @laxelore/server start
 
 Open http://localhost:7100, create an account on the login screen and play. The seed also creates the account `test` with the password `laxelore`.
 
+## Seed and backup
+
+Run the seed only while the server is stopped: PGlite files must not be open in two processes, and a running server keeps the old game data in memory. The seed replaces the game tables and keeps accounts and characters. It is one transaction: if it fails, the database stays as it was.
+
+With `DATABASE_URL` set, the `test` account is created only when `SEED_PASSWORD` is given; the game data is seeded either way. Setting `SEED_PASSWORD` also resets the password of an existing account.
+
+To back up a PGlite world, stop the server and copy the whole folder `apps/server/.data/` (or your `PGLITE_DIR`) to a new folder. To restore, stop the server, move the current `apps/server/.data/` away and copy the backup back in its place; do not copy it over the existing files.
+
+```sh
+# back up
+cp -r apps/server/.data ../laxelore-backup
+# restore
+mv apps/server/.data ../laxelore-replaced
+cp -r ../laxelore-backup apps/server/.data
+```
+
 ## Work on the client
 
 ```sh
@@ -39,6 +55,7 @@ The server reads `apps/server/.env` (see `apps/server/.env.example`):
 | --- | --- | --- |
 | `PORT` | `7100` | HTTP and WebSocket port |
 | `DATABASE_URL` | none | PostgreSQL connection; PGlite in `apps/server/.data` when empty |
+| `SEED_PASSWORD` | `laxelore` on PGlite, none with `DATABASE_URL` | Password the seed gives the `test` account |
 | `GAMEDATA_DIR` | `gamedata` | Folder with the game files |
 | `CLIENT_DIR` | `apps/client/dist` | Built client |
 | `WORLD_NAME` | `LaxeLore` | Name on the world list |
@@ -49,11 +66,11 @@ The server reads `apps/server/.env` (see `apps/server/.env.example`):
 ```sh
 cp apps/server/deploy/.env.example apps/server/deploy/.env
 docker build -t laxelore-server -f apps/server/deploy/Dockerfile .
-docker compose -f apps/server/deploy/compose.yaml run --rm server node_modules/.bin/tsx src/db/seed.ts
+docker compose -f apps/server/deploy/compose.yaml run --rm -e SEED_PASSWORD=<password> server node_modules/.bin/tsx src/db/seed.ts
 docker compose -f apps/server/deploy/compose.yaml up -d
 ```
 
-The image has the built client; the compose file mounts the `gamedata` folder from the repo root.
+The image has the built client; the compose file mounts the `gamedata` folder from the repo root. It always uses PostgreSQL, so the seed needs `SEED_PASSWORD` to create the `test` account; leave out `-e SEED_PASSWORD=...` to seed only the game data. To seed again later, first run `docker compose -f apps/server/deploy/compose.yaml stop server`.
 
 ## Tests
 
