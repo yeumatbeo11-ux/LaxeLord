@@ -68,7 +68,9 @@ export function registerSelect(ctx: ServerContext): void {
       if (!t || t.tribe !== r.u8(28) || !checkStats(t, stats)) return fail(CreateError.failed);
       const list = await listCharacters(ctx.db, s.accountId);
       if (list.length >= MAX_CHARACTERS) return fail(CreateError.full);
-      if (await nameTaken(ctx.db, name)) return fail(CreateError.taken);
+      // Staff rights go by name: a name in STAFF without a character must not go to whoever makes it first.
+      const reserved = ctx.config.staff.some((n) => n.toLowerCase() === name.toLowerCase());
+      if (reserved || (await nameTaken(ctx.db, name))) return fail(CreateError.taken);
       let slot = 1;
       while (list.some((c) => c.slot === slot)) slot++;
       const [strength, condition, agility, intelligence, wisdom] = stats as [number, number, number, number, number];

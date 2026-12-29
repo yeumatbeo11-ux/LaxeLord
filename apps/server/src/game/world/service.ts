@@ -265,6 +265,16 @@ export class WorldService {
     this.emit(m, dieFrame(m.id, killerId));
   }
 
+  /** One monster near the player that does not come back; undefined for an unknown template or a player on no map. */
+  async spawnOnce(s: GameSession, templateId: number): Promise<MonsterObject | undefined> {
+    const levels = await (this.levels ??= loadMonsterLevels(this.ctx.db));
+    const p = this.playerOf(s);
+    const here = p && this.ready.get(p.mapId);
+    if (!here || !levels.has(templateId)) return undefined;
+    const now = this.now();
+    return here.spawn({ templateId, ...p.at(now), radius: 2 * CELL, fixed: false, once: true }, now);
+  }
+
   dropItem(mapId: number, at: XY, itemId: number, count: number, ownerId: number, now = this.now()): GroundObject | undefined {
     const here = this.ready.get(mapId);
     if (!here) return undefined;

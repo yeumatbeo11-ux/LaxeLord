@@ -116,6 +116,8 @@ export interface SpawnPoint {
   y: number;
   radius: number;
   fixed: boolean;
+  /** Not spawned again after it dies. */
+  once?: boolean;
 }
 
 export class MonsterObject extends MapObject {

@@ -3,6 +3,7 @@ import type { ServerContext } from "../../core/context.js";
 import { CHAT_CHARS } from "../../core/select.js";
 import type { GameSession } from "../../core/session.js";
 import { announce } from "../../core/wire.js";
+import { gmCommand } from "../gm/service.js";
 import { worldOf } from "../world/index.js";
 import { chatFrame } from "./wire.js";
 
@@ -38,7 +39,7 @@ function allowed(s: GameSession, global: boolean, now = performance.now()): bool
   return true;
 }
 
-export function say(ctx: ServerContext, s: GameSession, said: Chat): void {
+export async function say(ctx: ServerContext, s: GameSession, said: Chat): Promise<void> {
   const me = s.char;
   const text = clean(said.text);
   if (!me || !text || [...text].length > CHAT_CHARS) return;
@@ -50,8 +51,8 @@ export function say(ctx: ServerContext, s: GameSession, said: Chat): void {
 
   switch (type) {
     case ChatType.normal: {
-      // Never spoken aloud. The client sends ".word" as typed, but keeps every "/word" it does not know to itself.
-      if (COMMAND.test(text)) return tell(TEXT.noCommand);
+      // Never spoken aloud. The client sends ".word" as typed, and of "/word" only the GM commands.
+      if (COMMAND.test(text)) return tell((await gmCommand(ctx, s, text)) ?? TEXT.noCommand);
       const w = worldOf(ctx);
       const v = w.viewer(s);
       if (v) w.emit(v.player, frame(), { self: true });

@@ -61,6 +61,20 @@ The server reads `apps/server/.env` (see `apps/server/.env.example`):
 | `WORLD_NAME` | `LaxeLore` | Name on the world list |
 | `MOVE_SLACK` | `300` | How far (world units, 25 = one cell) a player may get ahead of its speed before the server puts it back; higher forgives more lag, lower allows shorter teleport hops |
 | `ANNOUNCE` | `Welcome to LaxeLore!` | Chat line shown on entering the world |
+| `STAFF` | none | Character names, separated by commas, that get the `[GM]` tag and the GM commands |
+
+## GM commands
+
+Create the character first, then put its exact name in `STAFF` and restart the server: a name in `STAFF` can no longer be created by anyone. The commands are typed into the chat, act on the GM's own character, and are written to the server log with account and time, refused tries too.
+
+| Command | What it does |
+| --- | --- |
+| `/tp <map> [x y]` | Teleport to a map, at a place in cells; without one, next to the map's first NPC or spawn, if it has any |
+| `/give <itemId> [count]` | Put items in the bag |
+| `/gold <amount>` | Add gold |
+| `/level <n>` | Raise the level by giving the missing experience, with the usual points; it never goes down |
+| `/spawn <monsterId>` | One monster nearby that does not come back when killed |
+| `/heal` | Full HP and MP |
 
 ## Docker
 
@@ -85,4 +99,4 @@ The end-to-end test opens the client in headless Chromium and plays a short sess
 
 ## What is missing
 
-Real damage formulas, drop rates and monster AI; spawns for maps other than Mioden and the Twilight Forest; party, guild, trade and duels; market, crafting, cards, taming, mounts and the crypt; server-side validation and GM tools.
+Real damage formulas, drop rates and monster AI; spawns for maps other than Mioden and the Twilight Forest; party, guild, trade and duels; market, crafting, cards, taming, mounts and the crypt; server-side validation and most GM tools.

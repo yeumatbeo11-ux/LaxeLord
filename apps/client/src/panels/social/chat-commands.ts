@@ -33,6 +33,9 @@ export const NAME_COMMANDS = {
   block: "block",
 } as const;
 
+/** The server answers these and decides who may use them: COMMANDS in its game/gm/service.ts. */
+const GM_COMMANDS = new Set(["tp", "give", "gold", "level", "spawn", "heal"]);
+
 export type NameCommand = (typeof NAME_COMMANDS)[keyof typeof NAME_COMMANDS];
 
 export type ChatProblem = "whisperWho" | "noReply" | "nameNeeded" | "unknownCommand";
@@ -86,6 +89,7 @@ export function parseChatInput(raw: string, tab: string, whisperTo: string, repl
   if (command === "duelinfo") return { t: "duelInfo", name: rest.trim() };
   if (command === "help" || command === "emotes" || command === "emote") return { t: "help", emotesOnly: command !== "help" };
   if (command === "rest" || command === "sit") return { t: "rest" };
+  if (GM_COMMANDS.has(command)) return { t: "say", type: ChatType.normal, target: "", text };
   const emote = emoteByCommand(command);
   if (emote) return { t: "emote", id: emote.id };
   const named = Object.hasOwn(NAME_COMMANDS, command) ? NAME_COMMANDS[command as keyof typeof NAME_COMMANDS] : undefined;

@@ -180,7 +180,7 @@ export class MapInstance {
     m.diedAt = now;
     m.target = undefined;
     m.place(m.at(now), now);
-    this.respawns.push({ home: m.home, at: now + this.timing.respawnMs });
+    if (!m.home.once) this.respawns.push({ home: m.home, at: now + this.timing.respawnMs });
   }
 
   private tickMonster(m: MonsterObject, now: number): void {
