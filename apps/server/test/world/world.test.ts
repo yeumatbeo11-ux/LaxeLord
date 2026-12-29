@@ -507,6 +507,58 @@ test("monster chases the target, reports on arrival and gives up far from spawn"
   assert.deepEqual(mon.to, { x: 100 * CELL, y: 100 * CELL });
 });
 
+test("the leash counts from where the chase began, not from the middle of a wide spawn circle", () => {
+  let serial = 0;
+  let reached = 0;
+  const data = { id: 1, name: "t", rect: null, npcs: [], gates: [], spawns: [], observed: undefined };
+  const map = new MapInstance(data, {
+    levels: new Map(),
+    nextId: (k) => ++serial * 10 + k,
+    timing: { corpseMs: 5000, respawnMs: 10000 },
+    rng: () => 0.5,
+    events: { moved: () => {}, removed: () => {}, reached: () => void reached++ },
+  });
+  const mon = map.spawn({ templateId: 10260, x: 100 * CELL, y: 100 * CELL, radius: 90 * CELL, fixed: false }, 0);
+  const target = new NpcObject(999_993, 1, { x: 155 * CELL, y: 100 * CELL });
+  map.add(target, 0);
+  const hit = () => Object.assign(mon, { target, reach: 1.5 * CELL, held: true });
+  let now = 0;
+  const run = (ms: number) => {
+    for (const end = now + ms; now < end; ) map.tick((now += 100));
+  };
+  // Wandered over 40 cells away from both the middle and the place it spawned at.
+  const began = { x: 150 * CELL, y: 100 * CELL };
+  mon.place(began, now);
+  hit();
+  run(3000);
+  assert.equal(mon.target, target);
+  assert.ok(reached > 0);
+
+  target.place({ x: 400 * CELL, y: 100 * CELL }, now);
+  while (mon.target && now < 60_000) run(100);
+  const far = (mon.at(now).x - began.x) / CELL;
+  assert.ok(far > 40 && far < 43, `gave up ${far} cells away`);
+  assert.deepEqual(mon.to, began);
+
+  // Hit again on its way back: no new leash from there.
+  run(1000);
+  hit();
+  while (mon.target && now < 60_000) run(100);
+  assert.ok((mon.at(now).x - began.x) / CELL < 43);
+  assert.deepEqual(mon.to, began);
+
+  // Back and wandering again, the next chase counts from its new place.
+  run(40_000);
+  const next = { x: 60 * CELL, y: 100 * CELL };
+  mon.place(next, now);
+  target.place({ x: 65 * CELL, y: 100 * CELL }, now);
+  hit();
+  run(3000);
+  assert.equal(mon.target, target);
+  map.giveUp(mon, now);
+  assert.deepEqual(mon.to, next);
+});
+
 test("teleport through the service: 33512 for what it saw, Warp type 4, arrival with type 2 and snapshot", async () => {
   const w = worldOf(server.app.ctx);
   const charId = await makeChar(accountId, 40006, 357, 450);

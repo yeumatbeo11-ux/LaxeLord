@@ -137,6 +137,8 @@ export class MonsterObject extends MapObject {
   next = 0;
   held = false;
   target: MapObject | undefined;
+  /** Where its chase began: the leash counts from here, until it is back and wanders again. */
+  anchor: XY | undefined;
   reach = 0;
   lastChase = 0;
 

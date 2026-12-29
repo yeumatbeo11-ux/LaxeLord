@@ -190,6 +190,7 @@ export class MapInstance {
     }
     if (m.target) return this.tickChase(m, m.target, now);
     if (m.held || m.home.fixed || now < m.next || m.moving(now)) return;
+    m.anchor = undefined;
     const step = this.wanderStep(m, now);
     m.next = now + between(this.rng, WANDER_PAUSE);
     if (!step) return;
@@ -203,8 +204,10 @@ export class MapInstance {
     m.lastChase = now;
     const p = m.at(now);
     const q = t.at(now);
+    // Not from m.home: spawn circles are wider than the leash, and monsters wander all over them.
+    const anchor = (m.anchor ??= p);
     const gone = this.objects.get(t.id) !== t || (t instanceof MonsterObject && t.dead);
-    if (gone || Math.hypot(p.x - m.home.x, p.y - m.home.y) > LEASH) return this.giveUp(m, now);
+    if (gone || Math.hypot(p.x - anchor.x, p.y - anchor.y) > LEASH) return this.giveUp(m, now);
     const d = Math.hypot(q.x - p.x, q.y - p.y);
     if (d <= m.reach) {
       if (m.moving(now)) {
@@ -225,7 +228,7 @@ export class MapInstance {
     m.target = undefined;
     m.held = false;
     if (m.dead) return;
-    m.moveTo({ x: m.home.x, y: m.home.y }, now);
+    m.moveTo(m.anchor ?? m.at(now), now);
     m.next = m.arrives() + between(this.rng, WANDER_PAUSE);
     this.events.moved(m, now);
   }
