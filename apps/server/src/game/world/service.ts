@@ -176,6 +176,7 @@ export class WorldService {
     for (const m of this.ready.values()) m.tick(now);
     for (const v of this.viewers.values()) {
       if (v.travel) continue;
+      this.savePosition(v, now);
       this.ready.get(v.player.mapId)?.resector(v.player, now);
       const frames = this.refresh(v, now);
       if (frames.length) v.session.sendAll(frames);
@@ -312,6 +313,7 @@ export class WorldService {
     v.link = 0;
     v.travel = { mapId, x: at.x, y: at.y };
     Object.assign(c, { mapId, x: at.x, y: at.y });
+    this.ctx.saves.saveSoon(c);
     s.sendAll([...before, ...gone.map(destroyFrame), warpFrame(v.player.id, Math.floor(at.x / CELL), Math.floor(at.y / CELL), kind, mapId)]);
     return true;
   }

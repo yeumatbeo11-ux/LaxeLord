@@ -222,6 +222,7 @@ export class CombatService {
     const d = this.derived(s);
     c.hp = d.maxHp;
     c.mp = d.maxMp;
+    this.ctx.saves.saveSoon(c);
     const p = this.w.playerOf(s);
     if (p) Object.assign(p.look, { level: c.level, hp: c.hp, mp: c.mp, maxHp: d.maxHp, maxMp: d.maxMp });
     const frames: Frame[] = [

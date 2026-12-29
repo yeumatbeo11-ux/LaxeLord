@@ -22,6 +22,7 @@ export interface Config {
   worldName: string;
   channelName: string;
   maxUsers: number;
+  autosaveMs: number;
   announce: string;
   staff: string[];
 }
@@ -38,6 +39,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     worldName: env.WORLD_NAME ?? "LaxeLore",
     channelName: env.CHANNEL_NAME ?? "Channel 1",
     maxUsers: Number(env.MAX_USERS ?? 1000),
+    autosaveMs: 45_000,
     announce: env.ANNOUNCE ?? "Welcome to LaxeLore!",
     staff: (env.STAFF ?? "").split(",").map((n) => n.trim()).filter(Boolean),
   };

@@ -90,6 +90,7 @@ export function register(ctx: ServerContext): void {
     w.detach(v.player);
     await w.attach(v, target, applyShift(shift, at.x, at.y), now);
     v.link = from;
+    if (s.char) ctx.saves.saveSoon(s.char);
     s.sendAll([gateFrame(WorldMessage.cross, v.player.id, target, 0), ...w.snapshot(v, now)]);
   });
 

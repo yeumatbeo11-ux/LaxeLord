@@ -2,7 +2,6 @@ import type { Frame } from "@laxelore/protocol/framing.js";
 import type { ItemSlot } from "@laxelore/protocol/item-codec.js";
 import type { ServerContext } from "../../core/context.js";
 import type { GameSession } from "../../core/session.js";
-import { saveCharacter } from "../../core/characters.js";
 import { NpcObject, worldOf, type WorldService } from "../world/index.js";
 import { Box, Container, type Change } from "./bag.js";
 import { NpcData, type NpcInfo } from "./data.js";
@@ -114,7 +113,7 @@ export class NpcService {
   }
 
   async save(s: GameSession): Promise<void> {
-    if (s.char) await saveCharacter(this.ctx.db, s.char);
+    if (s.char) await this.ctx.saves.save(s.char);
   }
 
   remember(s: GameSession, npcObject: number, sold: Sold): void {

@@ -41,16 +41,21 @@ export class Connection {
       }
       for (const f of frames) {
         const copy: Frame = { id: f.id, body: f.body.slice() };
-        this.chain = this.chain.then(() => onFrame(copy)).catch((e: unknown) => {
-          console.error(`[conn ${this.id}] frame ${copy.id}:`, e);
-        });
+        void this.enqueue(`frame ${copy.id}`, () => onFrame(copy));
       }
     });
     this.ws.on("close", (code, reason) => {
       this.closed = true;
-      this.chain = this.chain.then(() => onClose(code, reason.toString()));
+      void this.enqueue("close", () => onClose(code, reason.toString()));
     });
     this.ws.on("error", () => {});
+  }
+
+  /** Runs after every frame already received; failures are logged, never thrown. */
+  enqueue(what: string, fn: () => Promise<void> | void): Promise<void> {
+    return (this.chain = this.chain.then(fn).catch((e: unknown) => {
+      console.error(`[conn ${this.id}] ${what}:`, e);
+    }));
   }
 
   idle(): Promise<void> {

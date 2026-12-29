@@ -355,6 +355,8 @@ test("level up on the final blow: 34028, 34026, 34022, 34023 and 34015 before th
     assert.deepEqual([level.u16(20), level.u16(30)], [4, 15]);
     const ui = decodeStats(reader(34022, tail.find((f) => f.id === 34022)!.body));
     assert.deepEqual([ui.level, ui.maxHp, ui.hp, ui.maxMp], [4, 236, 236, 61]);
+    const [row] = await server.app.ctx.db.select().from(characters).where(eq(characters.id, charId));
+    assert.deepEqual([row!.level, row!.hp], [4, 236], "saved on level-up, still in the world");
   } finally {
     combat.rng = rng;
     game.close();

@@ -209,6 +209,7 @@ test("crossing Mioden → Twilight Forest: 48271, snapshot of the new map and th
   }
   const { hit } = await until(game, (f) => f.id === 48271);
   const after = await drain(game, 150);
+  await saved(charId, (c) => c.mapId === 40003);
   game.close();
   await dropChars(accountId);
 
@@ -260,12 +261,12 @@ test("Captain Leo's portal: gold, everything vanishes, Warp type 4 and Elf Islan
   game.send(34003, patch(loaded!));
   const warp2 = await until(game, (f) => f.id === 34003);
   const after = await drain(game, 150);
+  const row = await saved(charId, (c) => c.mapId === 40001);
+  assert.equal(row.money, money! - 30);
   game.close();
   const official2 = theirs.filter((f) => f.id === 34003)[1]!;
   assert.equal(mask(warp2.hit.body, [8, 12], [16, 20]), mask(official2.body, [8, 12], [16, 20]));
   assert.equal(after[0]?.id, 34023);
-  const row = await saved(charId, (c) => c.mapId === 40001);
-  assert.equal(row.money, money! - 30);
   await dropChars(accountId);
   const npc = (list: Frame[], still: boolean) =>
     new Set(

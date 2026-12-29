@@ -1,6 +1,7 @@
 import { ClientMessage, OPEN_TEXT } from "@laxelore/protocol/ids.js";
 import type { ServerContext } from "./context.js";
 import type { GameSession } from "./session.js";
+import { gameClosed } from "./process.js";
 import {
   classTemplate,
   deleteCharacter,
@@ -26,6 +27,8 @@ export function registerSelect(ctx: ServerContext): void {
   ctx.on(
     ClientMessage.GameServerLogin,
     async (s, r) => {
+      // Kicked while this was queued: taking the account back would make both logins wait on each other.
+      if (!s.conn.isOpen) return;
       const token = r.u32(4);
       const owner = ctx.tokens.get(token) ?? (tokenOk(s, token) ? { accountId: s.accountId, account: s.account } : undefined);
       if (!owner) return s.send(characterList(0, 1, [], ctx.enc));
@@ -37,6 +40,8 @@ export function registerSelect(ctx: ServerContext): void {
       ctx.tokens.renew(token);
       Object.assign(s, { accountId: owner.accountId, account: owner.account, token, phase: "select" as const });
       ctx.online.set(owner.accountId, s);
+      // The old session's last save has to land before this one can load the character.
+      if (other && other !== s) await other.conn.enqueue("kick", () => gameClosed(ctx, other));
       await sendList(s);
     },
     ["auth", "select"],

@@ -15,6 +15,15 @@ first when starting or resuming; it is the source of truth after compaction.
   `.claude/settings.json` (pins main model + effort).
 - No feature work started under this pack yet.
 
+## Next step
+
+- Run all 6 tasks in `C:\Users\KhanhVy\Downloads\TOP6-PROMPT.md` (start at
+  Task 1, autosave). Owner decided 2026-12-29: run them back to back in one
+  session, no commits; stop only for decisions (protocol change, Task 5
+  movement slack number, failed check). Restarted first so `file-scout` and
+  `opus-coder` load. Server for manual testing: http://localhost:7100/play.html
+  (local dev `test` account).
+
 ## Decisions
 
 - Main session orchestrates only; all search → file-scout, all edits →

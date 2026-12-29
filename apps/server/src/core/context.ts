@@ -2,6 +2,7 @@ import { TextCodec } from "@laxelore/protocol/text-codec.js";
 import type { Config } from "../config.js";
 import type { Db } from "../db/client.js";
 import { Registry, type GameHandler, type LoginHandler } from "./registry.js";
+import { CharacterSaves } from "./saves.js";
 import type { GameSession, Phase } from "./session.js";
 import { Tokens } from "./tokens.js";
 import { World, type Ticker } from "./world.js";
@@ -32,12 +33,14 @@ export class ServerContext {
   readonly hooks = new Hooks();
   readonly world = new World();
   readonly tokens = new Tokens();
+  readonly saves: CharacterSaves;
   readonly online = new Map<number, GameSession>();
   rules: { deriveStats: DeriveStats } = { deriveStats };
 
   constructor(config: Config, db: Db) {
     this.config = config;
     this.db = db;
+    this.saves = new CharacterSaves(db);
   }
 
   on(id: number, fn: GameHandler, phases?: readonly Phase[]): void {

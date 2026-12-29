@@ -3,7 +3,7 @@ import { ClientMessage } from "@laxelore/protocol/ids.js";
 import { WarpType } from "@laxelore/protocol/wire.js";
 import type { ServerContext } from "./context.js";
 import type { GameSession, Phase } from "./session.js";
-import { Container, bySlot, loadItems, loadQuests, saveCharacter } from "./characters.js";
+import { Container, bySlot, loadItems, loadQuests } from "./characters.js";
 import { CELL, KNOWN_WEIGHT } from "./creation.js";
 import {
   BAG_SLOTS,
@@ -88,7 +88,7 @@ export async function leaveWorld(ctx: ServerContext, s: GameSession, next: Phase
     await ctx.hooks.run(ctx.hooks.leaveWorld, s);
     ctx.world.leave(s);
   }
-  if (s.char && (was === "world" || was === "loading")) await saveCharacter(ctx.db, s.char);
+  if (s.char && (was === "world" || was === "loading")) await ctx.saves.save(s.char);
 }
 
 export function registerEnter(ctx: ServerContext): void {
