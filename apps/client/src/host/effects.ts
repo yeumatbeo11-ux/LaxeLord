@@ -1,6 +1,7 @@
 import { namespace } from "../i18n/i18n.js";
 import { el, setText } from "../ui/dom.js";
 import {
+  AUTO_ATTACK_EFFECT,
   EffectBook,
   MEAL_EFFECT,
   PACE_EFFECT,
@@ -30,6 +31,7 @@ const ICONS: Record<number, number> = {
   [PACE_EFFECT]: EFFECT_ICONS[10170]!,
   [TOGETHER_EFFECT]: EFFECT_ICONS[10320]!,
   [MEAL_EFFECT]: 79,
+  [AUTO_ATTACK_EFFECT]: EFFECT_ICONS[10000]!,
 };
 
 export interface EffectsOwner {

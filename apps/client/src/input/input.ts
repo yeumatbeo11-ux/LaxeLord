@@ -15,6 +15,7 @@ export type InputEvent =
   | { t: "chatOpen" }
   | { t: "jump" }
   | { t: "autoRun"; on?: boolean }
+  | { t: "autoAttack" }
   | { t: "interact"; held: boolean }
   | { t: "quickSlot"; index: number };
 

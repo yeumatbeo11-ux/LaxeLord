@@ -96,6 +96,7 @@ export type Intent =
   | { t: "select"; id: number | null }
   | ({ t: "selectNearest" } & PickOptions)
   | { t: "attack" }
+  | { t: "endAttack" }
   | { t: "useSkill"; code: number }
   | { t: "emote"; id: number }
   | { t: "pace"; walk: boolean }
@@ -347,6 +348,14 @@ export class Sim {
     return me !== null && me.entity.alive && me.movement.mode === "stick" && !me.movement.held;
   }
 
+  /** Nothing the player asked for is under way, so auto attack may act. */
+  get idle(): boolean {
+    const { me } = this;
+    if (!me || this.away) return false;
+    const { entity: e, attacks } = me;
+    return e.alive && !e.walking && !e.sitting && !inFlight(e) && !attacks.busy && !attacks.standing && e.holds.canAct(this.timeMs);
+  }
+
   intent(intent: Intent): void {
     const me = this.me;
     if (!me || this.away || !this.byId.has(me.state.id)) return;
@@ -414,6 +423,9 @@ export class Sim {
             if (target?.alive) me.attacks.attack(target);
             break;
           }
+          case "endAttack":
+            me.attacks.endLoop();
+            break;
           case "useSkill":
             this.useSkill(me, intent.code);
             break;
@@ -579,7 +591,11 @@ export class Sim {
       this.timeMs,
       me.state.targetId,
       this.all.filter(
-        (e) => e.kind === "monster" && e.alive && (this.terrain?.shows?.(me.entity.pos, e.land, e.pos, me.entity.pos) ?? true),
+        (e) =>
+          e.kind === "monster" &&
+          e.alive &&
+          !options.passOver?.(e.id) &&
+          (this.terrain?.shows?.(me.entity.pos, e.land, e.pos, me.entity.pos) ?? true),
       ),
       me.entity,
       options,

@@ -80,6 +80,7 @@ export class Attacks {
   loopTarget = 0;
   loop = 0;
   swinging = false;
+  lastSwing = false;
   swingAtMs = 0;
   strikeAtMs = 0;
   landsMs = 0;
@@ -127,6 +128,7 @@ export class Attacks {
 
   attack(target: Entity): void {
     this.cast = null;
+    this.lastSwing = false;
     if (this.loopTarget === target.id) return;
     this.cancel();
     if (this.movement.mode === "stick" || this.movement.wantsOn) this.movement.release();
@@ -148,7 +150,15 @@ export class Attacks {
     }
   }
 
+  /** The swing under way still lands; a skill on its way is kept. */
+  endLoop(): void {
+    if (this.swinging) this.lastSwing = true;
+    else if (this.cast) this.loopTarget = 0;
+    else if (this.loopTarget !== 0) this.cancel();
+  }
+
   cancel(): void {
+    this.lastSwing = false;
     this.loopTarget = 0;
     this.loop++;
     this.cast = null;
@@ -359,7 +369,7 @@ export class Attacks {
     const reach = this.reach(this.rangeCells());
     if (this.swinging) {
       if (now < this.strikeAtMs) return;
-      this.swinging = false;
+      this.swingOver();
       this.busyUntilMs = Math.max(now + AFTER_SWING_MS, this.me.anim === "attack" && this.landsMs > now ? this.me.actionEndMs : 0);
       if (this.me.distanceTo(target.pos.x, target.pos.y) > reach + SWING_SLACK) return;
       this.lastSwingMs = this.swingAtMs;
@@ -394,9 +404,15 @@ export class Attacks {
     this.landsMs = shot ? now + arrivalMs(shot, this.me, target) : this.strikeAtMs;
   }
 
+  swingOver(): void {
+    this.swinging = false;
+    if (this.lastSwing) this.loopTarget = 0;
+    this.lastSwing = false;
+  }
+
   dropSwing(): void {
     if (!this.swinging) return;
-    this.swinging = false;
+    this.swingOver();
     if (this.me.anim === "attack") this.me.actionEndMs = this.world.timeMs;
   }
 

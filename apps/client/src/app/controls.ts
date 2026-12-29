@@ -1,5 +1,7 @@
+import { LOOK_EVERY_MS, PASS_OVER_MS, autoAttackStep } from "./auto-attack.js";
 import { quickSkills } from "./hud-state.js";
 import type { Intent, Sim } from "../game/sim/sim.js";
+import type { PickOptions } from "../game/sim/targeting.js";
 import type { GameData } from "../data/game-data.js";
 import type { InputEvent } from "../input/input.js";
 import type { UiEvent } from "../ui/context.js";
@@ -43,6 +45,10 @@ export class Controls {
   stick: { dx: number; dy: number } | null = null;
   held: { dx: number; dy: number } | null = null;
   auto = false;
+  autoAttacks = false;
+  lookAtMs = 0;
+  tried: number | null = null;
+  passedOver = new Map<number, number>();
   both = false;
   yaw = NaN;
   side = 0;
@@ -79,6 +85,11 @@ export class Controls {
         this.auto = true;
         this.steer();
         break;
+      case "autoAttack":
+        this.autoAttack(!this.autoAttacks && sim.self !== null && sim.entity(sim.self.id)?.alive === true);
+        // Pressing the key while resting means "fight"; auto attack itself never ends a rest.
+        sim.intent(this.autoAttacks ? { t: "rest", on: false } : { t: "endAttack" });
+        break;
       case "bothButtons":
         this.both = e.on;
         if (e.on) this.auto = false;
@@ -86,6 +97,7 @@ export class Controls {
         break;
       case "turn":
         this.side = e.side;
+        if (e.side !== 0) this.autoAttack(false);
         break;
       case "orbit":
         camera.orbit(...(this.deps.turn?.(e.dx, e.dy) ?? [e.dx, e.dy]));
@@ -160,6 +172,7 @@ export class Controls {
       sim.intent({ t: "moveDir", dx: 0, dy: 0 });
       return;
     }
+    this.autoAttack(false);
     if (!this.stick) {
       camera.orbit(0, 0);
       host?.walked();
@@ -172,6 +185,7 @@ export class Controls {
 
   frame(now: number): void {
     if (this.deps.sim.steered === false) this.stand();
+    this.fight(now);
     const ms = Math.min(now - this.frameAt, MAX_FRAME_MS);
     this.frameAt = now;
     if (!(ms > 0)) return;
@@ -203,6 +217,48 @@ export class Controls {
     this.stick = this.held = null;
     this.auto = this.both = false;
     this.side = 0;
+    this.autoAttack(false, true);
+  }
+
+  autoAttack(on: boolean, quiet = false): void {
+    if (on === this.autoAttacks) return;
+    this.autoAttacks = on;
+    this.lookAtMs = 0;
+    this.tried = null;
+    this.passedOver.clear();
+    this.deps.host?.autoAttack(on, quiet);
+  }
+
+  fight(now: number): void {
+    if (!this.autoAttacks || now < this.lookAtMs) return;
+    this.lookAtMs = now + LOOK_EVERY_MS;
+    const { sim, host } = this.deps;
+    for (const [id, until] of this.passedOver) if (now >= until) this.passedOver.delete(id);
+    const step = (): ReturnType<typeof autoAttackStep> => {
+      const id = sim.self?.targetId ?? null;
+      return autoAttackStep({
+        idle: sim.idle && host?.busy !== true,
+        target: id === null ? undefined : sim.entity(id),
+        enemy: this.hasEnemy(),
+        passedOver: id !== null && this.passedOver.has(id),
+      });
+    };
+    let next = step();
+    if (next === "next") {
+      this.selectNearest({ passOver: (id) => this.passedOver.has(id) });
+      next = step();
+    }
+    if (next !== "attack") return;
+    this.attack();
+    this.tried = sim.self!.targetId;
+  }
+
+  /** True when auto attack's own try failed: it takes another monster instead of telling the player. */
+  autoAttackFailed(key: string): boolean {
+    const { tried } = this;
+    if (tried === null || tried !== this.deps.sim.self?.targetId || (key !== "targetUnreachable" && key !== "targetMissing")) return false;
+    this.passedOver.set(tried, performance.now() + PASS_OVER_MS);
+    return true;
   }
 
   tap(x: number, y: number): void {
@@ -210,6 +266,7 @@ export class Controls {
     const { camera, sim, host } = this.deps;
     const hit = camera.pick(x, y);
     if (hit.t === "ground") {
+      this.autoAttack(false);
       host?.walked();
       sim.intent({ t: "moveTo", x: hit.x, y: hit.y });
       this.deps.mark?.show(hit.x, hit.y);
@@ -234,6 +291,7 @@ export class Controls {
     else {
       this.deps.mark?.hide();
       host?.stopWork();
+      this.tried = null;
       sim.intent({ t: "useSkill", code: code as number });
     }
   }
@@ -244,6 +302,7 @@ export class Controls {
   }
 
   attack(): void {
+    this.tried = null;
     if (!this.hasEnemy()) this.nextTarget();
     if (!this.hasEnemy()) return;
     this.deps.mark?.hide();
@@ -252,16 +311,21 @@ export class Controls {
   }
 
   nextTarget(back?: boolean): void {
-    const { sim, camera, host } = this.deps;
+    const { sim } = this.deps;
     const before = sim.self?.targetId;
+    this.selectNearest({ ...(back && { back }) });
+    if (before == null && sim.self?.targetId == null && sim.self && !sim.entity(sim.self.id)?.dead) this.deps.nothingNear();
+  }
+
+  selectNearest(options: PickOptions): void {
+    const { sim, camera, host } = this.deps;
     const sight = camera.sight?.();
     sim.intent({
       t: "selectNearest",
-      ...(back && { back }),
+      ...options,
       ...(sight ? { sight } : {}),
       ...(host?.inParty && { ours: (id: number) => host.inParty!(id) }),
     } as Intent);
-    if (before == null && sim.self?.targetId == null && sim.self && !sim.entity(sim.self.id)?.dead) this.deps.nothingNear();
   }
 }
 

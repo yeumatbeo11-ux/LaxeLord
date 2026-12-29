@@ -10,6 +10,7 @@ const DEFAULTS: Record<string, string> = {
   nextTarget: "Tab",
   chat: "Enter",
   autoRun: "NumLock",
+  autoAttack: "KeyZ",
   quick1: "Digit1",
   quick2: "Digit2",
   quick3: "Digit3",

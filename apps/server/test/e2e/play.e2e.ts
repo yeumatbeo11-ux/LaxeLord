@@ -182,6 +182,45 @@ test("player script on our own server", { timeout: 900_000 }, async (t) => {
     assert.ok(money > money0);
   });
 
+  await t.test("auto attack kills on its own until the player walks", async () => {
+    const auto = (): Promise<{ on: boolean; target: number | null; shown: boolean }> =>
+      page.evaluate(() => {
+        const { controls, world } = (globalThis as any).laxe.game;
+        const icon = [...document.querySelectorAll(".ef-row.is-own .ef-icon")].some((i) => i.getAttribute("aria-label")?.startsWith("Auto attack is on"));
+        return { on: controls.autoAttacks, target: world.sim.self.targetId, shown: icon };
+      });
+    await g.startTracker();
+    await g.drainTracker();
+    await page.evaluate(() => (globalThis as any).laxe.game.world.sim.intent({ t: "select", id: null }));
+    await g.key("KeyZ");
+    await until("auto attack shown", async () => (await auto()).shown);
+    const dead = new Set<number>();
+    await until(
+      "two monsters killed without a key",
+      async () => {
+        for (const e of await g.drainTracker()) if (e.e === "die" && e.it.kind === "monster") dead.add(e.it.id);
+        return dead.size >= 2;
+      },
+      120_000,
+    );
+    assert.ok((await auto()).on);
+    const npc = (await g.seen()).find((e) => e.kind === "npc")!;
+    assert.ok(npc, "no NPC in sight");
+    const select = (id: number | null): Promise<void> =>
+      page.evaluate((id) => (globalThis as any).laxe.game.world.sim.intent({ t: "select", id }), id);
+    await select(npc.id);
+    await sleep(1500);
+    assert.equal((await auto()).target, npc.id, "auto attack replaced the NPC the player selected");
+    await select(null);
+    await until("a monster again", async () => ((await auto()).target ?? npc.id) !== npc.id, 60_000);
+    await g.key("KeyW", 300);
+    await until("auto attack hidden", async () => !(await auto()).shown);
+    assert.equal((await auto()).on, false, "walking did not end auto attack");
+    await g.key("KeyZ");
+    await g.key("KeyZ");
+    assert.equal((await auto()).on, false, "the key did not end auto attack");
+  });
+
   await t.test("talk to an NPC", async () => {
     const s = await g.travel(...PIRRO.at, 2);
     assert.ok(near(s, ...PIRRO.at, 3));

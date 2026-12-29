@@ -64,6 +64,8 @@ export interface AppHost {
   readonly near: NearKind | null | undefined;
   readonly asks?: boolean;
   readonly duelOpponent: number | null;
+  readonly busy: boolean;
+  autoAttack(on: boolean, quiet: boolean): void;
   inParty?(id: number): boolean;
   targetChanged(id: number | null): void;
   stopWork(): void;
@@ -184,6 +186,7 @@ export class App {
             changed: (mapId, map) => {
               this.map = map as MapHandle;
               this.parts.music?.(mapId);
+              this.controls?.autoAttack(false);
             },
           });
           const host = await this.getHost(world);
@@ -778,9 +781,11 @@ export class App {
         this.say("system", "", appText("levelUp", { level: e.level }));
         break;
       case "selfDied":
+        this.controls?.autoAttack(false);
         this.say("system", "", e.killerName ? appText("slain", { name: e.killerName }) : appText("fallen"));
         break;
       case "systemText": {
+        if (this.controls?.autoAttackFailed(e.key)) break;
         const message = systemMessage(e.key, e.args);
         if (message) ui.toast(message);
         else console.info("server:", e.key, ...(e.args ?? []));
@@ -788,6 +793,7 @@ export class App {
       }
       case "targetChanged":
         this.host?.targetChanged(e.id);
+        if (e.id === null && this.controls) this.controls.lookAtMs = 0;
         this.hudAtMs = 0;
         break;
       case "riseOffered":

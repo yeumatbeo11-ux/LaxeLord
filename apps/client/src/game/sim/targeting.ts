@@ -15,6 +15,7 @@ export interface PickOptions {
   sight?: Sight;
   ours?: (id: number) => boolean;
   back?: boolean;
+  passOver?: (id: number) => boolean;
 }
 
 interface Candidate {

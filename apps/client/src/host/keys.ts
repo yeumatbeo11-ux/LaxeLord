@@ -135,7 +135,7 @@ export function actionName(action: string): string {
       : hostText(action as never);
 }
 
-const movingActions = ["forward", "back", "turnLeft", "turnRight", "stepLeft", "stepRight", "jump", "autoRun", "pace"];
+const movingActions = ["forward", "back", "turnLeft", "turnRight", "stepLeft", "stepRight", "jump", "autoRun", "autoAttack", "pace"];
 const chatActions = ["chat", "emotes"];
 const fightingActions = [
   "nextTarget",

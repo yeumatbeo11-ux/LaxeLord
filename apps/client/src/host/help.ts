@@ -140,6 +140,7 @@ const TOPICS: Record<string, Topic> = {
       [keysOf("forward", "turnLeft", "back", "turnRight"), tHelp("moving")],
       [actionKeyLabel("jump"), hostText("jump")],
       [actionKeyLabel("autoRun"), hostText("autoRun")],
+      [actionKeyLabel("autoAttack"), hostText("autoAttack")],
       [keyLabel("pace"), hostText("pace")],
     ],
     touch: () => [

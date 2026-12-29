@@ -34,6 +34,7 @@ const ACTIONS: Record<string, InputEvent> = {
   chat: { t: "chatOpen" },
   jump: { t: "jump" },
   autoRun: { t: "autoRun" },
+  autoAttack: { t: "autoAttack" },
   use: { t: "interact", held: true },
 };
 

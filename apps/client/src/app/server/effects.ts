@@ -2,6 +2,7 @@ export const SITTING_EFFECT = 19991;
 export const MEAL_EFFECT = 19992;
 export const PACE_EFFECT = 19993;
 export const TOGETHER_EFFECT = 19994;
+export const AUTO_ATTACK_EFFECT = 19995;
 export const PROTECTED_EFFECT = 19990;
 export const SAFE_TEXT_EFFECT = 11090;
 

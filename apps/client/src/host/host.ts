@@ -1,5 +1,5 @@
 import { namespace } from "../i18n/i18n.js";
-import { SAFE_TEXT_EFFECT } from "../app/server/effects.js";
+import { AUTO_ATTACK_EFFECT, SAFE_TEXT_EFFECT, virtualEffect } from "../app/server/effects.js";
 import type { ShownEffect } from "../app/server/effects.js";
 import { onInvites, resetInvites, togetherEffect } from "../app/server/invites.js";
 import { setStaff } from "../ui/staff-list.js";
@@ -507,6 +507,7 @@ export class Host {
         [
           this.#rest.effect,
           this.#pace.effect,
+          this.#autoAttacks ? virtualEffect(AUTO_ATTACK_EFFECT, this.#autoAttackText()) : null,
           togetherEffect(this.#social?.model.party?.members.length ?? 0),
         ].filter((e): e is ShownEffect => e !== null),
     });
@@ -1267,6 +1268,25 @@ export class Host {
     const by = Math.atan2(Math.sin(view - me.facing), Math.cos(view - me.facing));
     if (Math.abs(by) > 0.05) this.game.intent({ t: "turn", by, view });
   }
+  /** The player walks to, talks with, trades with or follows somebody, or gathers: auto attack waits. */
+  get busy(): boolean {
+    return (
+      this.#walk !== null ||
+      this.#follow.target !== null ||
+      this.#world?.talkingTo != null ||
+      this.items.store.trade !== null ||
+      !!this.#social?.model.trade ||
+      this.craft.store.gathering
+    );
+  }
+  autoAttack(on: boolean, quiet: boolean): void {
+    this.#autoAttacks = on;
+    if (!quiet) this.game.ui.toast(on ? this.#autoAttackText() : hostText("autoAttackOff"));
+  }
+  #autoAttackText(): string {
+    const key = this.items.ui.touch ? "" : keyLabel("autoAttack");
+    return key ? hostText("autoAttackOnKey", { key }) : hostText("autoAttackOn");
+  }
   stopWork(): void {
     this.#follow.stop();
     this.#speech.fought();
@@ -1431,6 +1451,7 @@ export class Host {
     }
   }
   #pickWalks = false;
+  #autoAttacks = false;
   #stopPicking(): void {
     this.#picking = this.#holdPick = null;
     this.#keepPicking = false;
