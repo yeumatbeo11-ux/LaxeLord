@@ -33,6 +33,7 @@ interface XYZ extends XY {
   z: number;
 }
 
+const WARP_SAME_MAP = 2;
 const FRONT_DEPTH = 24;
 const SIDE_SLACK = 2;
 const NEAR_SEEN = 20;
@@ -548,7 +549,11 @@ export class Onward {
 
   receive(msg: ServerMsg): void {
     const { sim } = this.o.world;
-    if (isStill(this.told.out) || msg.t === "warp" || msg.t === "initMChar" || !sim.applyFrom) sim.apply(msg);
+    if (isStill(this.told.out) || msg.t === "initMChar" || !sim.applyFrom) sim.apply(msg);
+    else if (msg.t === "warp") {
+      const at = applyShift(this.told.out, { x: msg.tileX * 25, y: msg.tileY * 25 });
+      sim.apply(msg.type === WARP_SAME_MAP && msg.mapId === this.told.id ? { ...msg, tileX: at.x / 25, tileY: at.y / 25 } : msg);
+    }
     else sim.applyFrom(msg, this.told.id, shiftMapper(this.told.out));
   }
 

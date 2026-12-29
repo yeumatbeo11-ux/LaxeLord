@@ -1,7 +1,9 @@
 import { chromium, type Browser, type Page } from "playwright-core";
 import { homedir } from "node:os";
 
-const CHROME = process.env.LAXE_CHROME ?? `${homedir()}/.cache/ms-playwright/chromium-1254/chrome-linux64/chrome`;
+const CHROME =
+  process.env.LAXE_CHROME ??
+  (process.platform === "linux" ? `${homedir()}/.cache/ms-playwright/chromium-1254/chrome-linux64/chrome` : chromium.executablePath());
 const ARGS = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"];
 export const CLIENT = process.env.LAXE_CLIENT ?? "http://localhost:5173";
 

@@ -59,6 +59,7 @@ The server reads `apps/server/.env` (see `apps/server/.env.example`):
 | `GAMEDATA_DIR` | `gamedata` | Folder with the game files |
 | `CLIENT_DIR` | `apps/client/dist` | Built client |
 | `WORLD_NAME` | `LaxeLore` | Name on the world list |
+| `MOVE_SLACK` | `300` | How far (world units, 25 = one cell) a player may get ahead of its speed before the server puts it back; higher forgives more lag, lower allows shorter teleport hops |
 | `ANNOUNCE` | `Welcome to LaxeLore!` | Chat line shown on entering the world |
 
 ## Docker
@@ -80,7 +81,7 @@ pnpm --filter @laxelore/server test
 pnpm --filter @laxelore/server test:e2e
 ```
 
-The end-to-end test opens the client in headless Chromium and plays a short session: create a character, walk, fight, shop and change maps.
+The end-to-end test opens the client in headless Chromium and plays a short session: create a character, walk, fight, shop and change maps. Without Playwright's own Chromium, set `LAXE_CHROME` to the path of an installed Chrome.
 
 ## What is missing
 

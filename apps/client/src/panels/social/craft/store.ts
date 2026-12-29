@@ -51,6 +51,7 @@ import { craftText, type CraftTextKey } from "./texts.js";
 import type { CraftItems, CraftOdds, CraftSkillInfo, EnhanceStone, GatherNode, Material, Recipe } from "./types.js";
 
 export const WORN_OFFSET = 1000;
+const WARP_SAME_MAP = 2;
 const GATHER_WALK = 15;
 const NPC_REACH = 250;
 const WAIT_MS = 8000;
@@ -152,7 +153,7 @@ export class CraftStore {
         [this.series, this.#waiting] = [null, null];
         break;
       case CraftMessage.warp:
-        if (r.u32(8) !== charId) return;
+        if (r.u32(8) !== charId || r.u16(26) === WARP_SAME_MAP) return;
         this.#clear();
         break;
       case CraftMessage.nodeAppears:

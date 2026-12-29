@@ -25,6 +25,8 @@ export interface Config {
   autosaveMs: number;
   announce: string;
   staff: string[];
+  /** World units a player may be ahead of what its speed allows before it is put back. */
+  moveSlack: number;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -42,5 +44,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     autosaveMs: 45_000,
     announce: env.ANNOUNCE ?? "Welcome to LaxeLore!",
     staff: (env.STAFF ?? "").split(",").map((n) => n.trim()).filter(Boolean),
+    moveSlack: Number(env.MOVE_SLACK) || 300,
   };
 }

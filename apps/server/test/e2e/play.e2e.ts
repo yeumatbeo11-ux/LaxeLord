@@ -6,6 +6,7 @@ import { startApp, type App } from "../../src/app.js";
 import { openDatabase, type Database } from "../../src/db/client.js";
 import { seedAccount, seedGameData } from "../../src/db/seed-data.js";
 import { loadConfig, REPO_ROOT } from "../../src/config.js";
+import { worldOf } from "../../src/game/world/index.js";
 import type { Browser, Page } from "playwright-core";
 import type { Game, State } from "./drive/game.ts";
 
@@ -26,6 +27,7 @@ let vite: ChildProcess | undefined;
 let browser: Browser | undefined;
 let page: Page;
 let g: Game;
+let putBacks = 0;
 
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
@@ -40,11 +42,10 @@ async function until<T>(what: string, probe: () => Promise<T | undefined | false
 }
 
 async function startVite(upstream: string): Promise<void> {
-  vite = spawn("pnpm", ["exec", "vite", "--port", String(CLIENT_PORT), "--strictPort"], {
+  vite = spawn(process.execPath, [join(CLIENT_DIR, "node_modules", "vite", "bin", "vite.js"), "--port", String(CLIENT_PORT), "--strictPort"], {
     cwd: CLIENT_DIR,
     env: { ...process.env, LAXE_SERVER: upstream },
     stdio: ["ignore", "pipe", "pipe"],
-    detached: true,
   });
   let out = "";
   vite.stdout!.on("data", (c: Buffer) => (out += c.toString()));
@@ -60,7 +61,7 @@ async function startVite(upstream: string): Promise<void> {
 }
 
 function stopVite(): void {
-  if (vite?.pid && vite.exitCode === null) process.kill(-vite.pid, "SIGTERM");
+  vite?.kill();
 }
 
 const store = <T>(fn: string, arg?: unknown): Promise<T> =>
@@ -72,7 +73,34 @@ const bag = (): Promise<{ money: number; bag: [number, number, number][] }> =>
   store("(s) => ({ money: s.stats.money, bag: s.bag.map((it, i) => (it ? [i, it.id, it.count] : null)).filter(Boolean) })");
 const near = (s: State, x: number, y: number, d: number): boolean => !!s.self && Math.hypot(s.self.x - x, s.self.y - y) <= d;
 
+/** The client's character jumps 60 cells without the server's leave, as with a cheat: the server must win, once, and play goes on. */
+async function cheat(): Promise<void> {
+  const w = worldOf(app.ctx);
+  const player = [...w.viewers.values()][0]!.player;
+  const was = putBacks;
+  const { x, y } = player.at(w.now());
+  await page.evaluate(() => {
+    const { movement } = (globalThis as any).laxe.game.world.sim.me;
+    movement.me.pos.x += 1500;
+    movement.untold = true;
+    movement.tell(true);
+  });
+  await until("put back", async () => putBacks > was);
+  await sleep(500);
+  const s = await g.state();
+  assert.ok(near(s, x / 25, y / 25, 2), `put back to ${s.self?.x},${s.self?.y} instead of ${x / 25},${y / 25}`);
+  await g.walkTo(s.self!.x, s.self!.y + 4, { near: 1, ms: 30_000 });
+  const at = player.at(w.now());
+  assert.ok(near(await g.state(), at.x / 25, at.y / 25, 2), "client and server disagree after walking on");
+  assert.equal(putBacks, was + 1);
+}
+
 before(async () => {
+  const { warn } = console;
+  console.warn = (...args) => {
+    if (String(args[0]).includes(" put back at ")) putBacks++;
+    warn(...args);
+  };
   process.env.LOG_UNHANDLED = "0";
   database = await openDatabase({ dataDir: "memory" });
   await database.migrate();
@@ -207,9 +235,15 @@ test("player script on our own server", { timeout: 900_000 }, async (t) => {
     const there = await g.waitFor("Twilight Forest", (s) => s.mapId === TWILIGHT && !!s.self, 30_000);
     assert.ok(there.self!.y < 70, `arrived at ${there.self!.x},${there.self!.y}`);
     await sleep(1500);
+    assert.equal(putBacks, 0, "honest play was put back");
+    assert.ok(await page.evaluate(() => (globalThis as any).laxe.game.world.onward.away), "crossed without a loading screen");
+    await cheat();
     await g.walkTo(there.self!.x, 30, { near: 1, ms: 40_000 });
     const back = await g.waitFor("back to Mioden", (s) => s.mapId === MIODEN && !!s.self, 30_000);
     assert.ok(back.self!.x > 470, `came back at ${back.self!.x},${back.self!.y}`);
+    await sleep(1500);
+    await cheat();
+    assert.equal(putBacks, 2, "honest play was put back");
   });
 
   await t.test("back to character select", async () => {

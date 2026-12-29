@@ -28,6 +28,8 @@ export class Viewer {
 }
 
 const FIRST_SERIAL = 100_000;
+/** What the client sent before it learned it was put back is dropped quietly for this long. */
+const PUT_BACK_AGAIN_MS = 1000;
 
 export class WorldService {
   readonly ctx: ServerContext;
@@ -215,7 +217,7 @@ export class WorldService {
     const here = await this.map(c.mapId);
     if (!here) return;
     const now = this.now();
-    const p = new PlayerObject(s, { x: c.x, y: c.y }, await this.look(s));
+    const p = new PlayerObject(s, { x: c.x, y: c.y }, await this.look(s), this.ctx.config.moveSlack);
     const v = new Viewer(s, p);
     this.viewers.set(s, v);
     here.add(p, now);
@@ -318,10 +320,25 @@ export class WorldService {
     return true;
   }
 
+  /** Puts a player whose client told a place out of reach back to where the server has it, with the warp frame that loads no map. */
+  putBack(v: Viewer, told: XY, now: number): void {
+    const p = v.player;
+    if (p.putBackAt !== undefined && now - p.putBackAt < PUT_BACK_AGAIN_MS) return;
+    const at = p.at(now);
+    const [tileX, tileY] = [Math.floor(at.x / CELL), Math.floor(at.y / CELL)];
+    const off = Math.round(Math.hypot(told.x - at.x, told.y - at.y));
+    console.warn(`[world] ${p.look.name} put back at ${tileX},${tileY} on map ${p.mapId}: its client was ${off} units away`);
+    p.putBack({ x: tileX * CELL, y: tileY * CELL }, now);
+    this.emitMove(p, now);
+    v.session.send(warpFrame(p.id, tileX, tileY, WarpKind.loaded, p.mapId));
+  }
+
   async relook(s: GameSession, now = this.now()): Promise<void> {
     const v = this.viewers.get(s);
     if (!v) return;
-    v.player.look = await this.look(s);
+    const look = await this.look(s);
+    v.player.moveTo(v.player.to, now);
+    v.player.look = look;
     v.player.speed = unitsPerMs(v.player.look.moveSpeed);
     this.emit(v.player, [destroyFrame(v.player.id), v.player.create(true, now, this.ctx.enc)]);
   }

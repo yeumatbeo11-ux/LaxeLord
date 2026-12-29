@@ -9,7 +9,20 @@ export const Kind = { player: 1, monster: 2, npc: 3, ground: 4, node: 7 } as con
 export type Kind = (typeof Kind)[keyof typeof Kind];
 
 export const CELL = 25;
+/** Share of its speed a player may average; the rest is clock drift between client and server. */
+const PACE = 1.25;
+/** A client that was put back tells its next place from exactly there. */
+const BACK_AT = 1;
 export const unitsPerMs = (moveSpeed: number): number => (moveSpeed / 10) * CELL / 1000;
+
+const dist = (a: XY, b: XY): number => Math.hypot(a.x - b.x, a.y - b.y);
+
+/** From `p` to the nearest point of the line a-b. */
+function offPath(p: XY, a: XY, b: XY): number {
+  const [dx, dy] = [b.x - a.x, b.y - a.y];
+  const k = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+  return dist(p, { x: a.x + dx * k, y: a.y + dy * k });
+}
 
 export abstract class MapObject {
   abstract readonly kind: Kind;
@@ -226,12 +239,65 @@ export class PlayerObject extends MapObject {
   readonly kind = Kind.player;
   readonly session: GameSession;
   look: PlayerLook;
+  /** When it was last put back, until its client tells a place from there. */
+  putBackAt: number | undefined;
+  private readonly maxSlack: number;
+  private slack: number;
+  private leap = { reach: 0, until: 0 };
 
-  constructor(session: GameSession, at: XY, look: PlayerLook) {
+  constructor(session: GameSession, at: XY, look: PlayerLook, maxSlack: number) {
     super(session.objectId, at);
     this.session = session;
     this.look = look;
     this.speed = unitsPerMs(look.moveSpeed);
+    this.maxSlack = this.slack = maxSlack;
+  }
+
+  /** How far from `from` it may be by now. Time spent standing only refills the slack. */
+  private allowance(now: number): number {
+    const pace = this.speed * PACE;
+    const walked = Math.min(now, this.arrives()) - this.start;
+    return pace * walked + Math.min(this.maxSlack, this.slack + pace * (now - this.start - walked));
+  }
+
+  private settle(left: number): void {
+    this.slack = Math.max(0, Math.min(this.maxSlack, left));
+  }
+
+  /**
+   * Takes the place and goal the client tells, or returns false and changes nothing.
+   * The place may be anywhere on the path walked so far: a client that lags or stutters is behind the server.
+   */
+  claim(to: XY, now: number, at: XY): boolean {
+    const left = this.allowance(now) - dist(this.from, at);
+    const off = offPath(at, this.from, this.at(now));
+    if (left < 0 || off > (this.putBackAt === undefined ? this.maxSlack : BACK_AT)) {
+      const { reach, until } = this.leap;
+      if (now >= until || left + reach < 0 || off > this.maxSlack + reach) return false;
+      this.leap.until = 0;
+    }
+    super.moveTo(to, now, at);
+    this.settle(left);
+    this.putBackAt = undefined;
+    return true;
+  }
+
+  /** The server moving it: only the way it had walked by itself counts. */
+  override moveTo(to: XY, now: number, from = this.at(now)): void {
+    this.settle(this.allowance(now) - dist(this.from, this.at(now)));
+    this.putBackAt = undefined;
+    super.moveTo(to, now, from);
+  }
+
+  putBack(at: XY, now: number): void {
+    this.place(at, now);
+    this.slack = this.leap.until = 0;
+    this.putBackAt = now;
+  }
+
+  /** One skill that carries it to its target, up to `reach` farther than it could walk. */
+  allowLeap(reach: number, until: number): void {
+    this.leap = { reach, until };
   }
 
   create(present: boolean, now: number, enc: TextCodec): Frame {

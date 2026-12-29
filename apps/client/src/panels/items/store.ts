@@ -68,6 +68,7 @@ import { parseSortReply, sortHello, sortRequest, SORT_FRAME_ID } from "./sort.js
 import { Teachers } from "./teachers.js";
 
 const SORT_WAIT_MS = 3e3;
+const WARP_SAME_MAP = 2;
 
 export const CONTAINER_OF_PLACE = {
   bag: Container.bag,
@@ -323,7 +324,7 @@ export class ItemStore {
         return;
       }
       case ItemMessage.warp:
-        if (r.u32(8) === this.charId) this.#left();
+        if (r.u32(8) === this.charId && r.u16(26) !== WARP_SAME_MAP) this.#left();
         return;
       default:
         return;

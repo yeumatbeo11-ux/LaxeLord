@@ -7,6 +7,7 @@ const FIRE_NEW = 33516;
 const FIRE_SEEN = 33517;
 const FIRE_GONE = 33512;
 const WARP = 34003;
+const WARP_SAME_MAP = 2;
 const ID_AT = 16;
 const KIND_AT = 20;
 const X_AT = 28;
@@ -39,7 +40,9 @@ function decode(frame: Frame): CampfireMessage | null {
     return id === FIRE_GONE
       ? { t: 'gone', id: reader.u32(ID_AT) }
       : id === WARP
-        ? { t: 'warp', id: reader.u32(8) }
+        ? reader.u16(26) === WARP_SAME_MAP
+          ? null
+          : { t: 'warp', id: reader.u32(8) }
         : reader.u32(KIND_AT) === CAMPFIRE_KIND
           ? {
               t: 'fire',

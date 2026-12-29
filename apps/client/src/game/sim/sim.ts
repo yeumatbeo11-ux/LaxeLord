@@ -768,6 +768,7 @@ export class Sim {
   arrive(me: Me, tileX: number, tileY: number): void {
     const e = me.entity;
     this.arrivedMs = this.timeMs;
+    e.flight = this.later = null;
     e.place(tileX * 25, tileY * 25, this.terrain);
     me.attacks.forget();
     me.movement.placed();

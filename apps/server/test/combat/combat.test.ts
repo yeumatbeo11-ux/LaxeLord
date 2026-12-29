@@ -12,8 +12,10 @@ import {
   decodeMonster,
   decodeMyCharacter,
   decodeStats,
+  encodeAttack,
   encodeGameServerLogin,
   encodeLogin,
+  encodeMove,
   encodeSelectCharacter,
   encodeWarp,
 } from "@laxelore/protocol/wire.js";
@@ -299,6 +301,39 @@ test("fight, gold, skill, potion and items: same ids, order and layouts as the c
     if (row && row.exp >= 815) break;
     if (Date.now() > end) assert.fail("character was not saved");
     await new Promise((r) => setTimeout(r, 20));
+  }
+});
+
+test("Savage Charge lets its caster jump to the target, once and only when accepted", async () => {
+  const charId = await makeChar("Lxcombat4");
+  await server.app.ctx.db.update(characters).set({ skills: [2050] }).where(eq(characters.id, charId));
+  const { game, snapshot } = await enter(charId);
+  const combat = combatOf(server.app.ctx);
+  const session = [...combat.fighters.keys()].find((s) => s.charId === charId)!;
+  const player = combat.w.playerOf(session)!;
+  const jumpTo = async (x: number): Promise<number> => {
+    const spot = { x, y: SPOT.y, z: 0 };
+    game.send(33600, encodeMove({ objectId: charId, destination: spot, current: spot, directionX: 1, directionY: 0 }));
+    const warped = (await drain(game, 100)).some((f) => f.id === 34003);
+    assert.equal(warped, player.at(combat.w.now()).x !== x);
+    return player.at(combat.w.now()).x;
+  };
+  try {
+    const target = snapshot.filter((f) => f.id === 33508).map((f) => decodeMonster(reader(f.id, f.body), false))
+      .find((m) => !m.dead && Math.hypot(m.position.x - SPOT.x, m.position.y - SPOT.y) < 250)!;
+    const charge = encodeAttack({
+      casterId: charId, code: 2050, hp: 0, mp: 0, position: target.position, targets: [{ objectId: target.objectId, hp: 0, mp: 0 }],
+    });
+    const cast = async (): Promise<number> => {
+      game.send(34036, charge);
+      return decodeAttack(reader(34036, (await until(game, (f) => f.id === 34036)).hit.body), "skill").error;
+    };
+    assert.equal(await cast(), 0);
+    assert.equal(await jumpTo(SPOT.x + 500), SPOT.x + 500);
+    assert.notEqual(await cast(), 0, "still cooling down");
+    assert.notEqual(await jumpTo(SPOT.x), SPOT.x);
+  } finally {
+    game.close();
   }
 });
 

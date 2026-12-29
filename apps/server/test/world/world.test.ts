@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 import { ServerMessage } from "@laxelore/protocol/ids.js";
 import { Reader } from "@laxelore/protocol/reader.js";
 import type { Frame } from "@laxelore/protocol/framing.js";
-import { decodeMonster, decodeNpc, decodePlayer, decodeMove, encodeGameServerLogin, encodeLogin, encodeSelectCharacter, encodeWarp } from "@laxelore/protocol/wire.js";
+import { decodeMonster, decodeNpc, decodePlayer, decodeMove, encodeGameServerLogin, encodeLogin, encodeMove, encodeSelectCharacter, encodeWarp } from "@laxelore/protocol/wire.js";
 import { ACCOUNT, PASSWORD, RawClient, startTestServer, whileFailing, type TestServer } from "../helpers.js";
 import { insertCharacter, loadItems } from "../../src/core/characters.js";
 import { accounts, characters } from "../../src/core/schema.js";
@@ -14,7 +14,8 @@ import { observed } from "../../src/game/world/data.js";
 import { applyShift, gateBetween, gateShift } from "../../src/game/world/gates.js";
 import { MonsterObject, worldOf } from "../../src/game/world/index.js";
 import { MapInstance } from "../../src/game/world/maps.js";
-import { NpcObject } from "../../src/game/world/objects.js";
+import { NpcObject, PlayerObject, type PlayerLook } from "../../src/game/world/objects.js";
+import type { GameSession } from "../../src/core/session.js";
 
 interface FixtureFrame {
   t: number;
@@ -327,19 +328,13 @@ test("two players: presence, movement, jump and leave", async () => {
   const jump = await until(A.game, (f) => f.id === 33603);
   assert.equal(reader(jump.hit).u32(8), b);
 
-  v.setFloat32(12, 100 * CELL, true);
-  v.setFloat32(28, 100 * CELL, true);
-  v.setFloat32(16, 100 * CELL, true);
-  v.setFloat32(32, 100 * CELL, true);
-  A.game.send(33600, move);
+  const w = worldOf(server.app.ctx);
+  const player = w.playerOf(server.app.ctx.online.get(accountId)!)!;
+  player.place({ x: 100 * CELL, y: 100 * CELL }, w.now());
   await until(B.game, (f) => f.id === 33512 && reader(f).u32(16) === a);
   await until(A.game, (f) => f.id === 33512 && reader(f).u32(16) === b);
 
-  v.setFloat32(12, 300 * CELL, true);
-  v.setFloat32(28, 300 * CELL, true);
-  v.setFloat32(16, 300 * CELL, true);
-  v.setFloat32(32, 300 * CELL, true);
-  A.game.send(33600, move);
+  player.place({ x: 300 * CELL, y: 300 * CELL }, w.now());
   await until(B.game, (f) => f.id === 33501 && reader(f).u32(60) === a);
   A.game.close();
   await until(B.game, (f) => f.id === 33512 && reader(f).u32(16) === a);
@@ -348,6 +343,81 @@ test("two players: presence, movement, jump and leave", async () => {
   assert.deepEqual([row.x / CELL, row.y / CELL], [300, 300]);
   await dropChars(accountId);
   await dropChars(otherId);
+});
+
+const moveTo = (charId: number, at: [number, number], to = at): Uint8Array =>
+  encodeMove({ objectId: charId, destination: { x: to[0], y: to[1], z: 0 }, current: { x: at[0], y: at[1], z: 0 }, directionX: 1, directionY: 0 });
+
+test("a teleporting client is put back with Warp type 2 and nobody sees the jump", async () => {
+  const [x, y] = [300 * CELL, 300 * CELL];
+  const a = await makeChar(accountId, 40006, 300, 300);
+  const b = await makeChar(otherId, 40006, 305, 300);
+  const A = await enter(ACCOUNT, a);
+  const B = await enter(OTHER, b);
+  const w = worldOf(server.app.ctx);
+  const player = w.playerOf(server.app.ctx.online.get(accountId)!)!;
+  const seen = async (): Promise<number[][]> =>
+    (await drain(B.game, 150)).filter((f) => f.id === 33600 && reader(f).u32(8) === a).map((f) => [reader(f).f32(32), reader(f).f32(36)]);
+  const warps = async (): Promise<Frame[]> => (await drain(A.game, 50)).filter((f) => f.id === 34003);
+  await drain(A.game, 50);
+
+  A.game.send(33600, moveTo(a, [x + 1000, y]));
+  A.game.send(33600, moveTo(a, [x + 1016, y]));
+  assert.deepEqual(await seen(), [[x, y]]);
+  const back = await warps();
+  assert.equal(back.length, 1, "moves already on their way must not warp again");
+  const r = reader(back[0]!);
+  assert.deepEqual([r.u16(22), r.u16(24), r.u16(26), r.u16(28)], [300, 300, 2, 40006]);
+  assert.deepEqual(player.at(w.now()), { x, y });
+
+  A.game.send(33600, moveTo(a, [x, y], [x + 250, y]));
+  assert.deepEqual(await seen(), [[x, y]]);
+  A.game.send(33600, moveTo(a, [x + 20, y], [x + 20, y + 100]));
+  assert.deepEqual(await seen(), [[x + 20, y]]);
+  assert.deepEqual(await warps(), []);
+
+  A.game.close();
+  B.game.close();
+  await new Promise((done) => setTimeout(done, 200));
+  await dropChars(accountId);
+  await dropChars(otherId);
+});
+
+test("what a player may claim: its speed, the slack, one leap", () => {
+  const look = { moveSpeed: 65 } as PlayerLook;
+  const born = (): PlayerObject => new PlayerObject({ objectId: 1 } as GameSession, { x: 0, y: 0 }, look, 300);
+  const at = (x: number, y = 0) => ({ x, y });
+  const PER_S = 162.5;
+
+  const long = born();
+  assert.ok(long.claim(at(5000), 0, at(0)));
+  assert.ok(long.claim(at(5000, 500), 20_000, at(20 * PER_S)), "a long straight walk without a word");
+  assert.ok(long.claim(at(0), 25_000, at(20 * PER_S)), "a client that stood still in a hidden tab is behind, not cheating");
+
+  const idle = born();
+  assert.ok(!idle.claim(at(301), 3_600_000, at(301)), "standing does not save up a teleport");
+  assert.ok(idle.claim(at(299), 3_600_000, at(299)));
+  assert.ok(!idle.claim(at(350), 3_600_010, at(350)), "the slack is spent");
+
+  const fast = born();
+  let t = 0;
+  while (t < 60_000 && fast.claim(at(fast.from.x + PER_S * 0.2), t, at(fast.from.x + PER_S * 0.2))) t += 100;
+  assert.ok(t < 5000, `twice the speed lasted ${t} ms`);
+
+  const circling = born();
+  for (let ms = 0; ms < 60_000; ms += 200) {
+    const turn = (ms * PER_S) / 200_000;
+    const p = at(200 * Math.sin(turn), 200 - 200 * Math.cos(turn));
+    const stalled = ms % 10_000 < 1500 ? ms - (ms % 10_000) + 1500 : ms;
+    assert.ok(circling.claim(at(p.x + 300 * Math.cos(turn), p.y + 300 * Math.sin(turn)), stalled, p), `stick held in a circle, 1.5 s of lag every 10 s: ${ms} ms`);
+  }
+
+  const leaper = born();
+  leaper.allowLeap(400, 2000);
+  assert.ok(leaper.claim(at(650), 100, at(650)));
+  assert.ok(!leaper.claim(at(1300), 200, at(1300)), "one leap per skill");
+  leaper.allowLeap(400, 2000);
+  assert.ok(!leaper.claim(at(1300), 2001, at(1300)), "too late");
 });
 
 test("scarecrow dies, corpse vanishes and another spawns at the same spot; item on the ground", async () => {

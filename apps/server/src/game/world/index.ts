@@ -5,7 +5,7 @@ import type { ServerContext } from "../../core/context.js";
 import type { GameSession } from "../../core/session.js";
 import { changeMotion, errorCode, hpMp } from "../../core/wire.js";
 import { gateBetween, gatePlace, gateShift, applyShift } from "./gates.js";
-import { CELL, NpcObject, unitsPerMs } from "./objects.js";
+import { CELL, NpcObject } from "./objects.js";
 import { worldOf, type Viewer, type WorldService } from "./service.js";
 import { WarpKind, WorldMessage, gateFrame, moneyFrame, warpFrame, type XY } from "./wire.js";
 
@@ -40,8 +40,7 @@ export function register(ctx: ServerContext): void {
     if (![to.x, to.y, at.x, at.y].every(Number.isFinite) || !here.inside(at) || !here.inside(to)) return;
     const now = w.now();
     const p = v.player;
-    p.speed = unitsPerMs(p.look.moveSpeed);
-    p.moveTo(to, now, at);
+    if (!p.claim(to, now, at)) return w.putBack(v, at, now);
     here.resector(p, now);
     if (s.char) Object.assign(s.char, { x: at.x, y: at.y });
     const body = f.body.slice();

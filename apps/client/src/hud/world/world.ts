@@ -122,7 +122,8 @@ export type WorldCore = WorldCoreJson;
 const TALK_DISTANCE = 5;
 const GUIDE_EVERY_MS = 50;
 const MOVE_OPCODE = 33600;
-const WALK_SPEED = 250;
+/** World units a second; the server refuses a walk faster than the base speed (65 in its combat/stats.ts). */
+const WALK_SPEED = 160;
 const TRAVEL_ERROR_MS = 4e3;
 
 async function fetchJson<T>(url: string): Promise<T> {

@@ -16,6 +16,9 @@ export interface SkillInfo {
   effects: Effect[];
 }
 
+/** Savage Charge and Deadly Ambush: the client flies to the target by itself (FLIGHTS in its sim/movement.ts). */
+export const LEAP_SKILLS = new Set([205, 401]);
+
 export class CombatData {
   readonly skills = new Map<number, SkillInfo>();
   readonly drops = new Map<number, number[]>();

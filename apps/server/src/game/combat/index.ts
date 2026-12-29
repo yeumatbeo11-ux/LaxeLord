@@ -7,6 +7,7 @@ import type { GameSession } from "../../core/session.js";
 import { CELL, MonsterObject } from "../world/objects.js";
 import { worldOf } from "../world/service.js";
 import { combatOf, untouched, GAUGE_MAX, GAUGE_STEP, type CombatService, type Fighter } from "./service.js";
+import { LEAP_SKILLS } from "./data.js";
 import { installRules, loadBonus } from "./stats.js";
 import { MAX_TARGETS, Outcome, attackReply, gaugeFrame, resurrectFrame, type TargetResult } from "./wire.js";
 
@@ -18,6 +19,7 @@ const Err = { gone: 54, notNow: 125, cannot: 213 } as const;
 const REACH_SLACK = 5;
 const BASIC_PACE = 0.7;
 const COOLDOWN_SLACK_MS = 300;
+const LEAP_MS = 2000;
 const DAMAGE_EFFECTS = new Set([10070, 10071, 10072]);
 
 export const isAttackCode = (code: number): boolean => code === 0 || Math.floor(code / 1_000_000) === 1;
@@ -100,6 +102,7 @@ async function attack(combat: CombatService, s: GameSession, r: Reader, f: Frame
     if (o instanceof MonsterObject && res.outcome !== Outcome.none) hits.push(o);
   }
   if (!results.length && targetIds(r).length) return refuse(Err.gone);
+  if (skill && results.length && LEAP_SKILLS.has(Math.floor(code / 10))) p.allowLeap(rangeCells * CELL, now + LEAP_MS);
   return reply(combat, s, f, results, fighter, hits.length > 0, hits);
 }
 
