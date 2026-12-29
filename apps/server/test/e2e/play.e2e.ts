@@ -151,6 +151,24 @@ test("player script on our own server", { timeout: 900_000 }, async (t) => {
     assert.ok(near(s, from.x, from.y - 10, 2), `stopped at ${s.self?.x},${s.self?.y}`);
   });
 
+  await t.test("chat: what the server sends back shows in its channel", async () => {
+    const lines = (kind: string): Promise<string[]> =>
+      page.evaluate((k) => [...document.querySelectorAll(`.sx-chat .is-${k}`)].map((e) => e.textContent ?? ""), kind);
+    const cases = [
+      ["hello nearby", "normal", "hello nearby"],
+      ["/s xin chào", "shout", "xin chào"],
+      ["/t selling", "trade", "selling"],
+      ["/w Nobody hi", "notice", "Nobody is not online."],
+    ] as const;
+    for (const [typed, kind, shown] of cases) {
+      await g.key("Enter");
+      await page.keyboard.type(typed);
+      await page.keyboard.press("Enter");
+      const line = await until(`"${typed}" in the chat`, async () => (await lines(kind)).find((l) => l.includes(shown)));
+      if (kind !== "notice") assert.ok(line.includes(NAME), line);
+    }
+  });
+
   await t.test("kill a monster and pick up the drop", async () => {
     const me = (await g.state()).self!;
     const mob = (await g.seen())

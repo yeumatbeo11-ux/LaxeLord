@@ -20,7 +20,7 @@ import { characterList, deleteCharacterResult, logout, makeCharacterResult, open
 
 export const LogoutReason = { another: 2, placement: 3 } as const;
 
-const CHAT_CHARS = 180;
+export const CHAT_CHARS = 180;
 
 export function registerSelect(ctx: ServerContext): void {
   const sendList = async (s: GameSession): Promise<void> => {

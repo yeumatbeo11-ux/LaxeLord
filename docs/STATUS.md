@@ -44,9 +44,22 @@ e2e 13/13 (needs `LAXE_CHROME=<chrome.exe>` on this PC).
 - Seed guard only checks `gamedata.json`, not `data/world/core.json`.
 - Not tried on real Postgres/Docker; translations not reviewed by speakers.
 
+## Roadmap run (branch `roadmap`, started 2026-12-29)
+
+Owner asked: do all of `prompt/ROADMAP-PROMPTS.md`, commit after each task,
+then went to sleep. Rule for the run: build what needs no owner decision
+(balance numbers, protocol ids/layout, DB schema); everything else becomes a
+proposal in `docs/proposals/`. No push.
+
+- 2.1 chat — done (normal, whisper, shout, trade). `/world` needs new server
+  message 48140 (not added). Rate limits chosen by Claude in
+  `game/chat/service.ts`.
+- Order next: 2.2 stat points (message 34027 already exists), proposals,
+  phase 6 GM commands, phase 5 rate limits, phase 5 security tests.
+
 ## Next step
 
-- Owner: restart the dev server, test in game, commit task 6 part 2.
+- Continue the roadmap run above. Owner: merge `roadmap` after review.
 
 ## Decisions
 

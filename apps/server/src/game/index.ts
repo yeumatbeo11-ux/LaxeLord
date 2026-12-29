@@ -3,9 +3,10 @@ import * as world from "./world/index.js";
 import * as npc from "./npc/index.js";
 import * as combat from "./combat/index.js";
 import * as items from "./items/index.js";
+import * as chat from "./chat/index.js";
 import * as systems from "./systems/index.js";
 
-export const domains = [world, npc, combat, items, systems] as const;
+export const domains = [world, npc, combat, items, chat, systems] as const;
 
 export function registerGame(ctx: ServerContext): void {
   for (const d of domains) d.register(ctx);
