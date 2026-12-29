@@ -54,12 +54,32 @@ proposal in `docs/proposals/`. No push.
 - 2.1 chat — done (normal, whisper, shout, trade). `/world` needs new server
   message 48140 (not added). Rate limits chosen by Claude in
   `game/chat/service.ts`.
-- Order next: 2.2 stat points (message 34027 already exists), proposals,
-  phase 6 GM commands, phase 5 rate limits, phase 5 security tests.
+- 2.2 stat points — done (handler for existing message 34027).
+- Phase 6 — GM commands `/tp /give /gold /level /spawn /heal` for names in
+  `STAFF` (create the character first, then list it).
+- Phase 5 — connection/frame/user limits and idle heartbeat (`.env`), plus
+  negative security tests in `apps/server/test/security/`.
+- Monster leash now counts from where the chase began (distance unchanged).
+- Everything else — proposals only, see `docs/proposals/README.md`
+  (2.3, 2.4, 2.5, 3.1–3.5, phase 4). Nothing there is implemented.
+
+Final run: typecheck OK, build OK, server tests 99 pass / 0 fail / 4 todo,
+e2e pass.
+
+## Open security holes (the 4 `todo` tests; fix not applied, owner to approve)
+
+1. `game/combat/index.ts` `targetIds`: repeated target ids hit repeatedly
+   (32x damage). Fix: dedupe.
+2. `core/select.ts`: wrong login tokens are not counted; 32-bit tokens can be
+   guessed. Fix: count per IP with the login throttle.
+3. Dead players can still move and pick up. Fix: refuse when `hp <= 0`.
+4. A player mid-travel (never sends "loaded") can still pick up / trade at the
+   old place. Fix: treat travelling players as absent.
 
 ## Next step
 
-- Continue the roadmap run above. Owner: merge `roadmap` after review.
+- Owner: approve the 4 hole fixes, answer `docs/proposals/`, restart the dev
+  server, test in game, merge `roadmap` into `main`.
 
 ## Decisions
 
