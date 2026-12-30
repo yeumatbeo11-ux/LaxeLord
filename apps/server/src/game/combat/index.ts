@@ -134,10 +134,9 @@ async function reply(
   const c = s.char!;
   const p = combat.w.playerOf(s)!;
   combat.w.emit(p, attackReply(f, 0, c.hp, c.mp, results), { self: true });
-  for (const m of hits) {
-    if (m.hp <= 0) await combat.killed(s, m);
-    else combat.provoke(m, p);
-  }
+  for (const m of hits) if (m.hp > 0) combat.provoke(m, p);
+  // All at once: one that waited for the others' exp and drops could be killed, and paid for, again.
+  await Promise.all(hits.filter((m) => m.hp <= 0).map((m) => combat.killed(s, m)));
   if (landed && fighter.gauge < GAUGE_MAX) {
     fighter.gauge = Math.min(GAUGE_MAX, fighter.gauge + GAUGE_STEP);
     s.send(gaugeFrame(c.id, fighter.gauge));

@@ -2,10 +2,12 @@ import { test, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { ClientMessage, ServerMessage } from "@laxelore/protocol/ids.js";
 import type { Frame } from "@laxelore/protocol/framing.js";
+import { GOLD_ITEM_ID, ItemMessage, MoneyMove, decodeMapItem, encodeMoveMoney } from "@laxelore/protocol/item-codec.js";
 import {
   HandshakeResult,
   HandshakeStage,
   HandshakeType,
+  LootRule,
   PartyMessage,
   PartyRequest,
   decodeHandshake,
@@ -18,15 +20,25 @@ import {
   type PartyMember,
 } from "@laxelore/protocol/party.js";
 import { Reader } from "@laxelore/protocol/reader.js";
-import { ChatType, encodeChat, encodeSelectCharacter } from "@laxelore/protocol/wire.js";
+import {
+  ChatType,
+  ProcessRequest,
+  encodeAttack,
+  encodeChat,
+  encodeDeleteCharacter,
+  encodeProcessRequest,
+  encodeSelectCharacter,
+} from "@laxelore/protocol/wire.js";
+import { limitsUsed } from "../../src/core/rate.js";
 import { loadCharacter } from "../../src/core/characters.js";
 import { combatOf } from "../../src/game/combat/index.js";
 import { expShare, killExp } from "../../src/game/combat/service.js";
+import { customMonsters } from "../../src/game/monsters/index.js";
 import { INVITE_MS, NEWS_MS, OFFLINE_KEEP_MS, SHARE_CELLS } from "../../src/game/party/data.js";
 import { partyOf } from "../../src/game/party/index.js";
-import { worldOf, type MonsterObject } from "../../src/game/world/index.js";
-import { startTestServer, type TestServer } from "../helpers.js";
-import { CELL, MIODEN, ask, create, loaded, place, select, type Player } from "../security/player.js";
+import { GroundObject, worldOf, type MonsterObject } from "../../src/game/world/index.js";
+import { PASSWORD, startTestServer, type TestServer } from "../helpers.js";
+import { CELL, MIODEN, POTION, TWILIGHT, ask, create, loaded, place, select, type Player } from "../security/player.js";
 
 // Not literals: their types lead to the browser's, which the server's type check does not have.
 const storeFile: string = "../../../client/src/panels/social/social-store.js";
@@ -36,7 +48,7 @@ const { decodeSocialMessage } = await import(decodeFile);
 
 /** The part of the client's own SocialStore used here. */
 interface Store {
-  party: { leaderKey: number; loot: number; members: PartyMember[]; marks: Map<number, number> } | null;
+  party: { id: number; leaderKey: number; loot: number; members: PartyMember[]; marks: Map<number, number> } | null;
   prompt: { from: string } | null;
   asking: unknown;
   lines: { text: string }[];
@@ -98,7 +110,7 @@ async function settle(): Promise<void> {
 const raw = async (m: Member, id: number, body: Uint8Array): Promise<Frame[]> => ask(m.c, { id, body });
 
 async function invite(from: Member, to: Member, yes = true): Promise<void> {
-  from.s.dropState("party.invite");
+  limitsUsed.clear();
   assert.equal(from.store.problem("invite", to.name), null);
   from.store.act("invite", to.name);
   await settle();
@@ -156,7 +168,7 @@ test("invite and accept make a party led by who asked, up to six", async () => {
 
   const late = await enter(`lxp${round}late`, await create(server, `lxp${round}late`));
   assert.match(a!.store.problem("invite", late.name)!, /full/i);
-  a!.s.dropState("party.invite");
+  limitsUsed.clear();
   const out = await raw(a!, PartyMessage.handshake, encodeHandshake(0, { type: HandshakeType.party, stage: HandshakeStage.ask, targetName: late.name }));
   assert.equal(decodeHandshake(new Reader(out.find((f) => f.id === PartyMessage.handshake)!)).result, HandshakeResult.declined);
   await settle();
@@ -175,7 +187,7 @@ test("an invite is declined, withdrawn, refused for who is offline or taken, and
   assert.equal(b!.store.prompt, null);
 
   await invite(b!, c!);
-  a!.s.dropState("party.invite");
+  limitsUsed.clear();
   for (const [name, why] of [["Nobody", /not online/i], [c!.name, /party/i]] as const) {
     a!.store.act("invite", name);
     await settle();
@@ -184,7 +196,7 @@ test("an invite is declined, withdrawn, refused for who is offline or taken, and
   }
 
   // Asked by two at once: the second one hears that it is busy.
-  a!.s.dropState("party.invite");
+  limitsUsed.clear();
   a!.store.act("invite", d!.name);
   await settle();
   b!.store.act("invite", d!.name);
@@ -194,7 +206,7 @@ test("an invite is declined, withdrawn, refused for who is offline or taken, and
 
   const asks = encodeHandshake(0, { type: HandshakeType.party, stage: HandshakeStage.ask, targetName: "Nobody" });
   const results: number[] = [];
-  a!.s.dropState("party.invite");
+  limitsUsed.clear();
   for (let i = 0; i < 4; i++) for (const f of await raw(a!, PartyMessage.handshake, asks)) if (f.id === PartyMessage.handshake) results.push(decodeHandshake(new Reader(f)).result);
   assert.deepEqual(results, [54, 54, 54, 911]);
 });
@@ -418,4 +430,282 @@ test("a kill is shared by who is near, alive and on the map, each by its own lev
   c!.c.close();
   for (let i = 0; i < 100 && ctx.online.get(c!.s.accountId) === c!.s; i++) await new Promise((r) => setTimeout(r, 20));
   assert.deepEqual((await gains(m)).slice(0, 2), [each(2), each(2)], "offline");
+});
+
+const SPOT = { x: 357 * CELL, y: 450 * CELL };
+const FAR = { x: SPOT.x + 200 * CELL, y: SPOT.y };
+const put = (at: { x: number; y: number }, ...who: Member[]): void => who.forEach((m) => place(server, m, at.x, at.y));
+
+async function monsterBy(m: Member): Promise<MonsterObject> {
+  const w = worldOf(server.app.ctx);
+  const monster = (await w.spawnOnce(m.s, POPORI))!;
+  monster.place(SPOT, w.now());
+  return monster;
+}
+
+const onGround = (): GroundObject[] =>
+  [...worldOf(server.app.ctx).loaded(MIODEN)!.objects.values()].filter((o): o is GroundObject => o instanceof GroundObject);
+
+const offline = async (m: Member): Promise<void> => {
+  m.c.close();
+  for (let i = 0; i < 100 && server.app.ctx.online.get(m.s.accountId) === m.s; i++) await new Promise((r) => setTimeout(r, 20));
+  assert.notEqual(server.app.ctx.online.get(m.s.accountId), m.s);
+};
+
+/** Whatever is queued for the character waits until the returned function is called. */
+function holdSaves(m: Member): () => Promise<void> {
+  const { saves } = server.app.ctx;
+  let go = (): void => {};
+  const gate = new Promise<void>((r) => (go = r));
+  void saves.run(m.id, () => gate);
+  return () => {
+    go();
+    return saves.run(m.id, () => {});
+  };
+}
+
+test("logging in again gives no new invites", async () => {
+  const [a] = await people(1);
+  const asks = encodeHandshake(0, { type: HandshakeType.party, stage: HandshakeStage.ask, targetName: "Nobody" });
+  const result = async (m: Member): Promise<number> =>
+    decodeHandshake(new Reader((await raw(m, PartyMessage.handshake, asks)).find((f) => f.id === PartyMessage.handshake)!)).result;
+  assert.deepEqual([await result(a!), await result(a!), await result(a!)], [54, 54, 54]);
+  await offline(a!);
+  assert.equal(await result(await enter(a!.name, a!.id)), HandshakeResult.busy);
+});
+
+test("a lost connection, a second login and the character list all bring a member back once", async () => {
+  const [a, b, c] = await partyOfSize(3);
+  const parties = partyOf(server.app.ctx);
+  const w = worldOf(server.app.ctx);
+  const once = async (who: Member, what: string): Promise<void> => {
+    await settle();
+    const now = [who, b!, c!];
+    const { members, leaderId } = parties.of(who.s)!;
+    assert.deepEqual(members.map((m) => [m.id, m.session]), now.map((m) => [m.id, m.s]), what);
+    assert.equal(leaderId, a!.id);
+    for (const m of now) {
+      assert.deepEqual(roster(m)!.slice().sort(), now.filter((o) => o !== m).map((o) => o.name).sort(), what);
+      assert.equal(m.store.party!.leaderKey, a!.id, what);
+    }
+    assert.equal(listed(b!, who).state, "alive", what);
+    put(SPOT, ...now);
+    assert.equal(parties.sharers(b!.s, MIODEN, SPOT, w.now()).length, 3, what);
+  };
+
+  await offline(a!);
+  const second = await enter(a!.name, a!.id);
+  await once(second, "after a lost connection");
+
+  // The first one is still on when the next logs in.
+  all = all.filter((m) => m !== second);
+  const third = await enter(a!.name, a!.id);
+  assert.equal(second.s.phase, "closed");
+  await once(third, "after a second login");
+
+  await ask(third.c, { id: ClientMessage.ProcessRequest, body: encodeProcessRequest(third.id, ProcessRequest.returnToCharacterSelect) });
+  await settle();
+  assert.equal(listed(b!, third).state, "offline");
+  const again = { id: ClientMessage.SelectCharacter, body: encodeSelectCharacter(a!.name, third.s.token, 1, a!.id, server.app.ctx.enc) };
+  for (const f of await ask(third.c, again, loaded())) third.store.receive(f);
+  await once(third, "after the character list");
+});
+
+test("a deleted character leaves the party at once, also as its leader", async () => {
+  const [a, b, c] = await partyOfSize(3);
+  await offline(a!);
+  const { c: conn } = await select(server, a!.name);
+  await ask(conn, { id: ClientMessage.DeleteCharacter, body: encodeDeleteCharacter(0, a!.id, PASSWORD, server.app.ctx.enc) });
+  conn.close();
+  await settle();
+  assert.deepEqual([roster(b!), roster(c!)], [[c!.name], [b!.name]]);
+  assert.deepEqual([b!, c!].map((m) => m.store.party!.leaderKey), [b!.id, b!.id]);
+});
+
+test("between two maps a member stays in the party, hears it, and has no share", async () => {
+  const [a, b] = await partyOfSize(2);
+  const { ctx } = server.app;
+  const parties = partyOf(ctx);
+  const w = worldOf(ctx);
+  put(SPOT, a!, b!);
+  assert.ok(await w.teleport(b!.s, TWILIGHT, SPOT));
+  // Other tests ticked with a later clock.
+  (parties as unknown as { nextNews: number }).nextNews = 0;
+  parties.tick(w.now());
+  await settle();
+  await raw(a!, ClientMessage.Chat, encodeChat(0, ChatType.party, "", "", "still there?", undefined, true, 180));
+  await settle();
+  assert.ok(said(b!).includes("still there?"));
+  assert.deepEqual([listed(a!, b!).mapId, listed(a!, b!).state], [TWILIGHT, "alive"]);
+  assert.equal(parties.sharers(a!.s, TWILIGHT, SPOT, w.now()).length, 1);
+
+  for (const f of await ask(b!.c, loaded())) b!.store.receive(f);
+  assert.deepEqual(roster(b!), [a!.name]);
+  assert.ok(await w.teleport(b!.s, MIODEN, SPOT));
+  a!.store.kick(listed(a!, b!));
+  await settle();
+  assert.deepEqual([a!.store.party, b!.store.party], [null, null]);
+});
+
+test("drops go by the loot rule to who shares the kill, and nobody else takes them for 30 seconds", async (t) => {
+  const { ctx } = server.app;
+  const w = worldOf(ctx);
+  const parties = partyOf(ctx);
+  customMonsters.set(POPORI, {
+    ...{ templateId: POPORI, name: "Popori", level: 1, modelId: 1, hp: 10, atk: 0, def: 0, exp: 1 },
+    ...{ gold: [50, 50], drops: [{ itemId: POTION, rate: 1 }], spawns: [] },
+  });
+  t.after(() => void (customMonsters.delete(POPORI), (parties.rng = Math.random)));
+  const [a, b, c] = await partyOfSize(3);
+  const other = await enter(`lxp${round}other`, await create(server, `lxp${round}other`));
+  const partyId = parties.of(a!.s)!.id;
+
+  /** Its gold and its potion. */
+  const kill = async (): Promise<[GroundObject, GroundObject]> => {
+    const before = new Set(onGround());
+    await combatOf(ctx).killed(a!.s, await monsterBy(a!));
+    const [gold, item, ...more] = onGround().filter((g) => !before.has(g));
+    assert.deepEqual([gold!.itemId, gold!.count, item!.itemId, more.length], [GOLD_ITEM_ID, 50, POTION, 0]);
+    return [gold!, item!];
+  };
+  const whose = (drops: GroundObject[]): number[][] => drops.map((g) => [g.ownerId, g.partyId]);
+  const takes = async (m: Member, g: GroundObject): Promise<boolean> => {
+    put(SPOT, m);
+    const f = encodeMoveMoney(m.id, MoneyMove.pickUp, g.id);
+    await ask(m.c, f);
+    return w.object(g.id) === undefined;
+  };
+  const rule = async (loot: number): Promise<void> => {
+    a!.store.setLoot(loot);
+    await settle();
+  };
+
+  put(SPOT, a!, b!, other);
+  put(FAR, c!);
+  let drops = await kill();
+  assert.deepEqual(whose(drops), [[a!.id, partyId], [a!.id, partyId]], "free");
+  const seen = (await ask(b!.c)).filter((f) => f.id === ItemMessage.mapItemDrops).map((f) => decodeMapItem(new Reader(f)));
+  assert.deepEqual(seen.map((g) => [g.ownerId, g.partyId]), [[a!.id, b!.store.party!.id], [a!.id, b!.store.party!.id]], "as the client's rule needs it");
+  const money = b!.s.char!.money;
+  assert.deepEqual([await takes(other, drops[0]), await takes(b!, drops[0]), b!.s.char!.money - money], [false, true, 50]);
+  assert.deepEqual([await takes(other, drops[1]), await takes(c!, drops[1])], [false, true]);
+
+  put(FAR, b!, c!);
+  assert.deepEqual(whose(await kill()), [[a!.id, 0], [a!.id, 0]], "nobody near to share with");
+
+  await rule(LootRule.random);
+  put(SPOT, b!);
+  const rolls = [0.99, 0];
+  parties.rng = () => rolls.shift()!;
+  drops = await kill();
+  assert.deepEqual(whose(drops), [[b!.id, 0], [a!.id, 0]], "random, c is too far");
+  assert.deepEqual([await takes(a!, drops[0]), await takes(other, drops[0]), await takes(b!, drops[0])], [false, false, true]);
+  assert.equal(await takes(b!, drops[1]), false);
+  (drops[1] as { droppedAt: number }).droppedAt -= 30_000;
+  assert.equal(await takes(other, drops[1]), true, "after 30 seconds anybody");
+
+  await rule(LootRule.inTurn);
+  const turns = async (n: number): Promise<string[]> => {
+    const out: string[] = [];
+    for (let i = 0; i < n; i++) {
+      const [gold, item] = whose(await kill());
+      assert.deepEqual(gold, item);
+      out.push(all.find((m) => m.id === gold![0])!.name.slice(-1));
+    }
+    return out;
+  };
+  assert.deepEqual(await turns(3), ["0", "1", "0"]);
+  put(SPOT, c!);
+  assert.deepEqual(await turns(5), ["2", "1", "0", "2", "1"], "who waited longest is next");
+  b!.store.leaveParty();
+  await settle();
+  assert.deepEqual(await turns(3), ["0", "2", "0"]);
+
+  // The one whose turn it would be leaves between the kill and the drops.
+  const release = holdSaves(a!);
+  const killing = kill();
+  await new Promise((r) => setTimeout(r, 50));
+  c!.store.leaveParty();
+  await settle();
+  void release();
+  assert.deepEqual(whose(await killing), [[a!.id, 0], [a!.id, 0]]);
+});
+
+test("exp of a kill still counts for who dies, levels up or leaves before it is written", async (t) => {
+  const { ctx } = server.app;
+  const combat = combatOf(ctx);
+  const w = worldOf(ctx);
+  const [a, b] = await partyOfSize(2);
+  put(SPOT, a!, b!);
+  const data = await combat.data();
+  const almost = (m: Member, level: number): number => {
+    Object.assign(m.s.char!, { level, exp: data.expFor(level + 1) - 1, hp: 100, statPoints: 0 });
+    return m.s.char!.exp;
+  };
+
+  for (const m of [a!, b!]) {
+    almost(m, 1);
+    const release = holdSaves(m);
+    const monster = await monsterBy(a!);
+    const killing = combat.killed(a!.s, monster);
+    combat.setVitals(m.s, 0, 0);
+    combat.die(m.s, monster.id);
+    await Promise.all([release(), killing]);
+    const c = m.s.char!;
+    assert.deepEqual([c.level, c.statPoints, c.hp], [2, 5, 0], "levels up and stays dead");
+    await ask(m.c, { id: ClientMessage.ProcessRequest, body: encodeProcessRequest(m.id, ProcessRequest.reviveOnTheSpot) });
+    assert.ok(c.hp > 0 && c.state === 0, "and can revive");
+  }
+
+  // Two kills before the first is written: both at the level it had, and one level up.
+  const monster = await monsterBy(a!);
+  const level = monster.level + 5;
+  const had = almost(b!, level);
+  const release = holdSaves(b!);
+  await combat.killed(a!.s, monster);
+  await combat.killed(a!.s, await monsterBy(a!));
+  await release();
+  assert.deepEqual([b!.s.char!.exp - had, b!.s.char!.level, b!.s.char!.statPoints], [2 * expShare(killExp(level, monster), 2), level + 1, 5]);
+
+  // Leaves while the tables are still being read.
+  Object.assign(b!.s.char!, { level: 1, exp: 0 });
+  const { data: real } = combat;
+  t.after(() => void (combat.data = real));
+  combat.data = async () => {
+    await new Promise((r) => setTimeout(r, 200));
+    return real.call(combat);
+  };
+  const last = await monsterBy(a!);
+  const killing = combat.killed(a!.s, last);
+  await offline(b!);
+  await killing;
+  assert.equal((await loadCharacter(ctx.db, b!.s.accountId, b!.id))!.exp, expShare(killExp(1, last), 2));
+  assert.equal(w.object(last.id), last);
+});
+
+test("of two monsters killed by one swing each is paid for once, whoever hits them meanwhile", async (t) => {
+  const { ctx } = server.app;
+  const combat = combatOf(ctx);
+  const [a, b] = await people(2);
+  put(SPOT, a!, b!);
+  const { rng } = combat;
+  t.after(() => void (combat.rng = rng));
+  combat.rng = () => 0.5;
+  const targets = [await monsterBy(a!), await monsterBy(a!)];
+  for (const m of targets) m.hp = 1;
+  const before = onGround().length;
+  const swing = (m: Member): Frame => {
+    combat.fighter(m.s)!.lastBasic = -Infinity;
+    const position = { ...SPOT, z: 0 };
+    return { id: ClientMessage.UseItem, body: encodeAttack({ casterId: m.id, code: 0, hp: 0, mp: 0, position, targets: targets.map((x) => ({ objectId: x.id, hp: 0, mp: 0 })) }) };
+  };
+  const release = holdSaves(a!);
+  const first = ask(a!.c, swing(a!));
+  for (let i = 0; i < 100 && !targets[0]!.dead; i++) await new Promise((r) => setTimeout(r, 10));
+  await ask(b!.c, swing(b!));
+  await release();
+  await first;
+  assert.deepEqual(targets.map((m) => m.killerId), [a!.id, a!.id]);
+  assert.equal(onGround().length - before, 2, "one heap of gold each");
+  assert.deepEqual([a!.s.char!.exp, b!.s.char!.exp], [2 * killExp(1, targets[0]!), 0]);
 });

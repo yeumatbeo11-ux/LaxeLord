@@ -24,14 +24,15 @@ import {
 } from "@laxelore/protocol/guild.js";
 import { ClientMessage, ServerMessage } from "@laxelore/protocol/ids.js";
 import { Reader } from "@laxelore/protocol/reader.js";
-import { ChatType, encodeChat, encodeDeleteCharacter, encodeSelectCharacter } from "@laxelore/protocol/wire.js";
+import { ChatType, ProcessRequest, encodeChat, encodeDeleteCharacter, encodeProcessRequest, encodeSelectCharacter } from "@laxelore/protocol/wire.js";
+import { limitsUsed } from "../../src/core/rate.js";
 import { characters } from "../../src/core/schema.js";
 import { FIRST_RIGHTS, INVITE_MS, NEWS_MS } from "../../src/game/guild/data.js";
 import { guildOf } from "../../src/game/guild/index.js";
 import { guildMembers, guilds } from "../../src/game/guild/schema.js";
 import { worldOf } from "../../src/game/world/index.js";
 import { PASSWORD, startTestServer, whileFailing, type TestServer } from "../helpers.js";
-import { MIODEN, ask, create, loaded, select, type Player } from "../security/player.js";
+import { CELL, MIODEN, TWILIGHT, ask, create, loaded, select, type Player } from "../security/player.js";
 
 // Not literals: their types lead to the browser's, which the server's type check does not have.
 const storeFile: string = "../../../client/src/panels/social/social-store.js";
@@ -100,7 +101,7 @@ const people = async (n: number): Promise<Member[]> => {
 };
 
 const fresh = (): void => {
-  for (const m of all) for (const key of ["guild.invite", "guild.found", "guild.change", "chat.local"]) m.s.dropState(key);
+  limitsUsed.clear();
 };
 
 async function found(m: Member, name: string): Promise<string> {
@@ -249,7 +250,7 @@ test("founding costs what the server is set to, and is limited", async () => {
   } finally {
     config.guildCost = 0;
   }
-  a!.s.dropState("guild.found");
+  limitsUsed.clear();
   const tries: string[] = [];
   for (let i = 0; i < 6; i++) {
     a!.store.guildAsk({ op: "found", text: "Again" });
@@ -301,7 +302,6 @@ test("an invitation is accepted, declined, too late, or refused with the reason"
   fresh();
   const answers: string[] = [];
   for (let i = 0; i < 4; i++) {
-    a!.s.dropState("chat.local");
     a!.store.submit(".ginvite Nobody");
     await settle();
     answers.push(said(a!).at(-1)!);
@@ -533,4 +533,57 @@ test("a guild survives a restart and a new seed of the game data", async () => {
     all = [];
     rmSync(dataDir, { recursive: true, force: true });
   }
+});
+
+test("logging in again gives no new tries to found or invite", async () => {
+  const [a] = await people(1);
+  await found(a!, `Guild ${round}`);
+  fresh();
+  const last = async (m: Member, act: () => void): Promise<string> => {
+    act();
+    await settle();
+    return said(m).at(-1)!;
+  };
+  const invites = (m: Member) => last(m, () => void m.store.submit(".ginvite Nobody"));
+  const founds = (m: Member) => last(m, () => m.store.guildAsk({ op: "found", text: "Again" }));
+  for (let i = 0; i < 3; i++) assert.equal(await invites(a!), "Nobody is not online.");
+  for (let i = 0; i < 5; i++) assert.equal(await founds(a!), "You are in a guild already.");
+  await offline(a!);
+  const back = await enter(a!.name, a!.id);
+  assert.equal(await invites(back), "You are inviting too fast. Please wait a moment.");
+  assert.equal(await founds(back), "You cannot do that now.");
+});
+
+test("a second login, the character list and a change of map keep one place in the guild", async () => {
+  const [a, b] = await guildOfSize(2);
+  const { ctx } = server.app;
+  const once = async (who: Member, what: string, mapId = MIODEN): Promise<void> => {
+    guildOf(ctx).tick(Infinity);
+    (guildOf(ctx) as unknown as { nextNews: number }).nextNews = 0;
+    await settle();
+    assert.deepEqual(guildOf(ctx).of(b!.id)!.members.map((m) => m.session), [a!.s, who.s], what);
+    for (const m of [a!, who]) {
+      assert.deepEqual(m.store.guild!.members.map((x) => [x.key, x.online, x.mapId]), [[a!.id, true, MIODEN], [b!.id, true, mapId]], what);
+      assert.equal(m.store.ranks!.members.length, 2, what);
+    }
+    const line = `hello ${what}`;
+    await says(a!, `/g ${line}`);
+    assert.equal(said(who).filter((l) => l === line).length, 1, what);
+  };
+
+  // The first one is still on when the next logs in.
+  all = all.filter((m) => m !== b);
+  const second = await enter(b!.name, b!.id);
+  assert.equal(b!.s.phase, "closed");
+  await once(second, "second login");
+
+  await ask(second.c, { id: ClientMessage.ProcessRequest, body: encodeProcessRequest(second.id, ProcessRequest.returnToCharacterSelect) });
+  const again = { id: ClientMessage.SelectCharacter, body: encodeSelectCharacter(b!.name, second.s.token, 1, b!.id, ctx.enc) };
+  for (const f of await ask(second.c, again, loaded())) second.store.receive(f);
+  await once(second, "character list");
+
+  assert.ok(await worldOf(ctx).teleport(second.s, TWILIGHT, { x: 300 * CELL, y: 300 * CELL }));
+  await once(second, "between two maps", TWILIGHT);
+  for (const f of await ask(second.c, loaded())) second.store.receive(f);
+  await once(second, "on the new map", TWILIGHT);
 });

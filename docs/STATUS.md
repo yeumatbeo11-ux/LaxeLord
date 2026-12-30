@@ -130,8 +130,8 @@ the legs of `guide.ts`, `host/run-bar.ts` shows the destination.
 
 ## Next step
 
-- Owner: try the party and the guild in game with two accounts, then Task 3
-  (polish and abuse limits) of `prompt/GUILD-PARTY-EXP-TASK.md`.
+- Owner: follow "Guild + party: in-game test checklist and open items" at the
+  end of this file; all three tasks of `prompt/GUILD-PARTY-EXP-TASK.md` are done.
 - Owner: test Cho'Gath in game; then decide on the reach of big monsters and
   the batch pipeline.
 - Owner: measure GPU % with sleeping windows and the Light preset, then commit.
@@ -189,14 +189,13 @@ order changed; the frames are the ones the client already had.
 - `packages/protocol/src/party.ts`: ids, encoders and decoders, moved out of the
   client's `panels/social/` and used by both sides.
 - `apps/server/src/game/party/`: invite, accept, decline, withdraw, kick, leave,
-  disband, hand over the lead, loot rule (kept and shown only; what it does to
-  drops is Task 3), bars, selected targets and signs, party chat.
+  disband, hand over the lead, loot rule (see Task 3 below), bars, selected targets and signs, party chat.
 - A member joins only through an invite it accepted on the server; names and
   keys that a client writes are not trusted.
 - Exp: `EACH_PERCENT` and `SHARE_CELLS` (60) in `party/data.ts`. Sharing are the
   killer and members online, alive, on the same map and in range; each from its
-  own solo exp (own level reduction), floored, at least 1. Quest kills, gold and
-  drops stay the killer's.
+  own solo exp (own level reduction), floored, at least 1. Quest kills
+  stay the killer's; gold and drops go by the loot rule since Task 3.
 - Decided without the owner: 60 cells; parties live in memory, a server restart
   ends them; a party of one is disbanded; offline members stay 5 minutes (also
   the leader), then count as having left; a leaving leader is followed by the
@@ -244,3 +243,62 @@ the frames are the ones the client already had.
   exist; the guild page does both.
 - Checked with two real clients in headless Chrome: found, invite, accept, chat,
   promote, give a right, remove.
+
+## Party and guild hardening — done 2026-12-30
+
+Task 3 of `prompt/GUILD-PARTY-EXP-TASK.md`. No protocol, DB or drop rate change.
+
+- Limits (invites, founding, guild changes, also chat) count per account in
+  `core/rate.ts`: a relog or another character no longer resets them. A restart
+  of the server does.
+- Loot rule, for items and gold, among those who share the exp of the kill:
+  Free = anybody of the party (the pick-up follows the client's rule, so also a
+  member who was too far for the exp); Random = each drop to a random one; In
+  turn = who waited longest, items and gold counted apart. With nobody near it
+  is the killer's, as alone. After 30 s the server lets anybody take it, as before.
+- Fixed in kills: two monsters killed by one swing could be paid for twice when
+  another player hit the second one meanwhile; a player who died before the exp
+  was written came back to life half (HP, but still dead) on a level-up; exp was
+  lost when a member left while the tables were still being read.
+- A deleted character leaves its party at once.
+- Tested without finding a fault: lost connection, second login, character list,
+  change of map; nobody is listed twice, chat and kick arrive between two maps.
+
+## Guild + party: in-game test checklist and open items
+
+Restart the server first (it creates the guild tables by itself), reload both
+clients. Two accounts A and B side by side, a third one C if possible.
+
+Party (key P)
+
+1. A invites B, B accepts: both see each other's bars. Party chat reaches both.
+2. Kill the same monster type alone, then together: together each gets 75% of
+   the exp alone (12 instead of 16 on a level 1 monster). More than 60 cells
+   apart: all to the killer.
+3. A sets Loot to Free: B can take what A's monster dropped. Random: only the
+   one it fell to can, for 30 s. In turn: gold goes A, B, A, B.
+4. Close B's window, log in again: B is back in the party, once. Do the same by
+   going back to the character list.
+5. A leaves or makes B leader; A removes B.
+6. Four quick invites: the fourth is refused, also right after a relog (one more
+   every 5 s).
+
+Guild (key G)
+
+1. A founds a guild (1 to 10 letters or digits), invites B, B accepts.
+2. Guild chat; promote B; give B's rank the invite right, B invites C.
+3. Notice, title, rank name. Relog B, then restart the server: all still there.
+4. Remove B; hand the guild over; leave as master (this disbands it).
+
+Open items
+
+- Owner to confirm: 60 cells for sharing, 5 minutes for offline members, guild of
+  at most 10, founding free, no wait after leaving a guild.
+- Loot of others stays locked in the client after the 30 s, because the client is
+  not told that it is free. Nothing on the ground disappears by itself either.
+- "Leader decides" for boss loot (message 48450, crypt chests) has no server part.
+- There is no friends or block list, no trade and no duel on the server, so
+  invites cannot respect a block list yet.
+- An invite left open by a change of map keeps the asked player "busy" up to 40 s.
+- Read in the code, not tried: a dead player who turns in a quest and levels up
+  gets HP but stays marked as dead (`game/npc/service.ts`, gainExp).

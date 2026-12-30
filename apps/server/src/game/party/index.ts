@@ -18,6 +18,7 @@ export function register(ctx: ServerContext): void {
   const parties = partyOf(ctx);
   ctx.onEnterWorld((s) => parties.enter(s));
   ctx.onLeaveWorld((s) => parties.leave(s));
+  ctx.onDeleteCharacter(async (charId) => parties.forget(charId));
   ctx.onTick((_dt, now) => parties.tick(now));
 
   ctx.on(PartyMessage.handshake, (s, r) => {

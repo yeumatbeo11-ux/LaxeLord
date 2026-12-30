@@ -16,6 +16,7 @@ import {
 import { parseChatInput } from "../../../client/src/panels/social/chat-commands.js";
 import { insertCharacter } from "../../src/core/characters.js";
 import { CreateError } from "../../src/core/creation.js";
+import { limitsUsed } from "../../src/core/rate.js";
 import { characters, classTemplates } from "../../src/core/schema.js";
 import type { GameSession } from "../../src/core/session.js";
 import { seedAccount } from "../../src/db/seed-data.js";
@@ -44,7 +45,7 @@ before(async () => {
 after(() => server.stop());
 beforeEach(() => {
   log.mock.resetCalls();
-  for (const s of server.app.ctx.online.values()) s.dropState("chat.local");
+  limitsUsed.clear();
 });
 
 async function select(account: string): Promise<{ game: RawClient; token: number; accountId: number }> {
@@ -99,7 +100,7 @@ async function notice(c: RawClient): Promise<string> {
 
 /** Types the line into the real client's chat parser, sends what it makes of it and returns the server's answer. */
 function type(c: RawClient, line: string): Promise<string> {
-  for (const s of server.app.ctx.online.values()) s.dropState("chat.local");
+  limitsUsed.clear();
   const said = parseChatInput(line, "all", "", "");
   assert.equal(said.t, "say", line);
   assert.ok(said.t === "say" && said.type === ChatType.normal);

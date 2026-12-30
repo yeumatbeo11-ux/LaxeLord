@@ -190,16 +190,18 @@ export class GroundObject extends MapObject {
   readonly itemId: number;
   readonly count: number;
   ownerId: number;
-  partyId = 0;
+  /** Everybody of this party may take it as well as the owner; 0 for the owner alone. */
+  readonly partyId: number;
   readonly droppedAt: number;
   /** Set while someone's pick-up is being written, so nobody else gets the same item. */
   claimed = false;
 
-  constructor(id: number, itemId: number, count: number, at: XY, ownerId: number, now: number) {
+  constructor(id: number, itemId: number, count: number, at: XY, ownerId: number, now: number, partyId = 0) {
     super(id, at);
     this.itemId = itemId;
     this.count = count;
     this.ownerId = ownerId;
+    this.partyId = partyId;
     this.droppedAt = now;
   }
 

@@ -275,10 +275,10 @@ export class WorldService {
     return here.spawn({ templateId, ...p.at(now), radius: 2 * CELL, fixed: false, once: true }, now);
   }
 
-  dropItem(mapId: number, at: XY, itemId: number, count: number, ownerId: number, now = this.now()): GroundObject | undefined {
+  dropItem(mapId: number, at: XY, itemId: number, count: number, ownerId: number, now = this.now(), partyId = 0): GroundObject | undefined {
     const here = this.ready.get(mapId);
     if (!here) return undefined;
-    const g = new GroundObject(this.nextId(Kind.ground), itemId, count, at, ownerId, now);
+    const g = new GroundObject(this.nextId(Kind.ground), itemId, count, at, ownerId, now, partyId);
     here.add(g, now);
     for (const v of this.viewers.values()) {
       const w = this.wanted(v, now).get(g.id);

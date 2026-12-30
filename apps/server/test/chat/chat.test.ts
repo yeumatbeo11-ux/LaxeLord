@@ -15,6 +15,7 @@ import {
   type Chat,
 } from "@laxelore/protocol/wire.js";
 import { insertCharacter } from "../../src/core/characters.js";
+import { limitsUsed } from "../../src/core/rate.js";
 import { seedAccount } from "../../src/db/seed-data.js";
 import { GLOBAL, LOCAL } from "../../src/game/chat/service.js";
 import { worldOf } from "../../src/game/world/index.js";
@@ -48,7 +49,7 @@ before(async () => {
 after(() => server.stop());
 
 beforeEach(() => {
-  for (const s of server.app.ctx.online.values()) for (const key of ["chat.local", "chat.global"]) s.dropState(key);
+  limitsUsed.clear();
 });
 
 async function enter(account: string, name: string, x: number): Promise<RawClient> {

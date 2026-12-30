@@ -198,7 +198,8 @@ export class CombatService {
     const c = s.char;
     if (!c) return;
     const at = m.at(now);
-    const sharers = partyOf(this.ctx).sharers(s, m.mapId, at, now);
+    const parties = partyOf(this.ctx);
+    const sharers = parties.sharers(s, m.mapId, at, now);
     this.w.killMonster(m, c.id, now);
     this.monsterNext.delete(m.id);
     const custom = customMonsters.get(m.templateId);
@@ -206,21 +207,26 @@ export class CombatService {
     // Not waited for: another member's slow or failed save must not hold up the killer's drops.
     for (const o of sharers) if (o !== s) share(o).catch((e: unknown) => console.error("[combat] party exp:", e));
     await share(s);
+    const drop = (itemId: number, count: number): void => {
+      const { ownerId, partyId } = parties.lootFor(s, sharers, itemId === GOLD);
+      this.w.dropItem(m.mapId, at, itemId, count, ownerId, now, partyId);
+    };
     const [least, most] = custom?.gold ?? [m.level * 5, m.level * 10];
     const gold = Math.round(least + this.rng() * (most - least));
-    if (gold > 0) this.w.dropItem(m.mapId, at, GOLD, gold, c.id, now);
+    if (gold > 0) drop(GOLD, gold);
     const drops = custom?.drops ?? ((await this.data()).drops.get(m.templateId) ?? []).map((itemId) => ({ itemId, rate: 0.1 }));
     for (const { itemId, rate } of drops) {
-      if (this.rng() < rate) this.w.dropItem(m.mapId, at, itemId, 1, c.id, now);
+      if (this.rng() < rate) drop(itemId, 1);
     }
   }
 
   async gainExp(s: GameSession, amount: number, fromKill: boolean): Promise<void> {
     const c = s.char;
     if (!c || amount <= 0) return;
-    const data = await this.data();
     // In the save queue: a quest reward being committed would otherwise overwrite this exp.
-    const leveled = await this.ctx.saves.run(c.id, () => {
+    // Nothing is awaited before it, so the save of a player who leaves now comes later and has the exp.
+    const leveled = await this.ctx.saves.run(c.id, async () => {
+      const data = await this.data();
       c.exp += amount;
       s.send(expFrame(c.id, c.exp, fromKill));
       const was = c.level;
@@ -229,12 +235,15 @@ export class CombatService {
         c.statPoints += 5;
         c.skillPoints += 1;
       }
+      // Who died meanwhile stays dead: with HP it could not revive.
+      if (c.level !== was && c.hp > 0) {
+        const { maxHp, maxMp } = this.ctx.rules.deriveStats(c);
+        Object.assign(c, { hp: maxHp, mp: maxMp });
+      }
       return c.level !== was;
     });
     if (!leveled) return;
     const d = this.ctx.rules.deriveStats(c);
-    c.hp = d.maxHp;
-    c.mp = d.maxMp;
     this.ctx.saves.saveSoon(c);
     const p = this.w.playerOf(s);
     if (p) Object.assign(p.look, { level: c.level, hp: c.hp, mp: c.mp, maxHp: d.maxHp, maxMp: d.maxMp });

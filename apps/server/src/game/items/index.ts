@@ -9,6 +9,7 @@ import { moneyFrame } from "../world/wire.js";
 import { combatOf } from "../combat/service.js";
 import { isAttackCode } from "../combat/index.js";
 import { loadBonus } from "../combat/stats.js";
+import { partyOf } from "../party/index.js";
 import { charUiFrame, useItemReply } from "../combat/wire.js";
 import { GOLD, ItemType, itemData } from "./data.js";
 import { Box, Inventory, type Place } from "./inventory.js";
@@ -38,7 +39,9 @@ export function register(ctx: ServerContext): void {
     const at = p.at(now);
     const there = g.at(now);
     if (Math.hypot(at.x - there.x, at.y - there.y) > PICK_REACH) return Err.tooFar;
-    if (g.ownerId && g.ownerId !== c.id && now - g.droppedAt < OWNER_MS) return Err.cannot;
+    // As the client's mayPickUp (panels/items/store.ts).
+    const mine = !g.ownerId || g.ownerId === c.id || (g.partyId !== 0 && g.partyId === partyOf(ctx).of(s)?.id);
+    if (!mine && now - g.droppedAt < OWNER_MS) return Err.cannot;
     if (g.itemId === GOLD) {
       c.money += g.count;
       s.sendAll([

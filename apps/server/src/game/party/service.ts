@@ -30,6 +30,9 @@ interface Member {
   /** What the others were last told. */
   told: PartyMember;
   offlineAt: number;
+  /** Numbers of the last drops it got in turn. */
+  lastItem: number;
+  lastGold: number;
 }
 
 export interface Party {
@@ -56,6 +59,8 @@ export class PartyService {
   /** By who asks. */
   private readonly invites = new Map<number, Invite>();
   private lastId = 0;
+  private drops = 0;
+  rng: () => number = Math.random;
   private nextNews = 0;
 
   constructor(ctx: ServerContext) {
@@ -81,6 +86,20 @@ export class PartyService {
       return Math.hypot(here.x - at.x, here.y - at.y) <= SHARE_CELLS * CELL;
     });
     return [killer, ...others];
+  }
+
+  /** Whose a drop is by the party's loot rule, among the `sharers` of the kill who are still in the party and online. */
+  lootFor(killer: GameSession, sharers: GameSession[], gold: boolean): { ownerId: number; partyId: number } {
+    const party = this.of(killer);
+    const members = party?.members.filter((m) => m.session && sharers.includes(m.session)) ?? [];
+    if (!party || members.length < 2) return { ownerId: killer.charId, partyId: 0 };
+    if (party.loot === LootRule.free) return { ownerId: killer.charId, partyId: party.id };
+    if (party.loot === LootRule.random) return { ownerId: members[Math.floor(this.rng() * members.length)]!.id, partyId: 0 };
+    // Gold counts apart: with one count, two who always get gold and an item would never swap.
+    const last = gold ? "lastGold" : "lastItem";
+    const next = members.reduce((a, b) => (b[last] < a[last] ? b : a));
+    next[last] = ++this.drops;
+    return { ownerId: next.id, partyId: 0 };
   }
 
   handshake(s: GameSession, h: Required<Handshake>): void {
@@ -183,7 +202,7 @@ export class PartyService {
   }
 
   private add(party: Party, s: GameSession): void {
-    party.members.push({ id: s.charId, session: s, told: this.view(s), offlineAt: 0 });
+    party.members.push({ id: s.charId, session: s, told: this.view(s), offlineAt: 0, lastItem: 0, lastGold: 0 });
     this.parties.set(s.charId, party);
   }
 
@@ -234,6 +253,13 @@ export class PartyService {
     me.session = undefined;
     me.offlineAt = this.w.now();
     this.news(party, me, { ...me.told, state: "offline" });
+  }
+
+  /** Before a character is deleted. */
+  forget(charId: number): void {
+    const party = this.parties.get(charId);
+    const gone = party?.members.find((m) => m.id === charId);
+    if (party && gone) this.remove(party, gone, PartyRequest.partyLeave);
   }
 
   tick(now: number): void {
