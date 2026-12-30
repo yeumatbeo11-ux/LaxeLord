@@ -651,6 +651,7 @@
   "graphics": {
     "graphics": "Gráficos",
     "preset": "Qualidade",
+    "light": "Leve (várias contas)",
     "low": "Baixo",
     "medium": "Médio",
     "high": "Alto",
@@ -677,6 +678,9 @@
     "roles": "Funções dos NPCs",
     "fps": "Limite de FPS",
     "noLimit": "Sem limite",
+    "unfocused": "Quando a janela não está ativa",
+    "sleep": "Suspender",
+    "eco": "Econômico, 10 FPS",
     "showFps": "Mostrar FPS",
     "slow": "pode ficar lento aqui",
     "restart": "Reiniciar jogo",

@@ -648,6 +648,7 @@
   "graphics": {
     "graphics": "Graphismes",
     "preset": "Préréglage",
+    "light": "Léger (plusieurs comptes)",
     "low": "Bas",
     "medium": "Moyen",
     "high": "Élevé",
@@ -675,6 +676,9 @@
     "roles": "Rôles des PNJ",
     "fps": "Limite d'images",
     "noLimit": "Sans limite",
+    "unfocused": "Quand la fenêtre n'est pas active",
+    "sleep": "Veille",
+    "eco": "Éco, 10 FPS",
     "showFps": "Afficher FPS",
     "slow": "peut être lent ici",
     "restart": "Redémarrer le jeu",

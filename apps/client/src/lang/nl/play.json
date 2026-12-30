@@ -648,6 +648,7 @@
   "graphics": {
     "graphics": "Beeld",
     "preset": "Profiel",
+    "light": "Licht (meerdere accounts)",
     "low": "Laag",
     "medium": "Middel",
     "high": "Hoog",
@@ -675,6 +676,9 @@
     "roles": "NPC-functies",
     "fps": "Beeldlimiet",
     "noLimit": "Geen limiet",
+    "unfocused": "Als het venster niet actief is",
+    "sleep": "Slaapstand",
+    "eco": "Zuinig, 10 FPS",
     "showFps": "FPS tonen",
     "slow": "misschien traag hier",
     "restart": "Spel herstarten",

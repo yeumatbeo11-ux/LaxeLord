@@ -1,4 +1,5 @@
-import type { GraphicsLook, GraphicsSettings } from "./graphics-settings.js";
+import { QUALITY_PROFILES } from "../app/quality.js";
+import type { Device, GraphicsLook, GraphicsSettings } from "./graphics-settings.js";
 
 const VIEW_BUDGETS: [number, number, number, number, number][] = [
   [72, 60, 72000, 24, 120],
@@ -18,6 +19,7 @@ const tallTier = (look: GraphicsLook): 0 | 1 | 2 => (look.effects === `high` ? (
 const TALL_SCALE = [1, 1.4, 2];
 const waterTier = (look: GraphicsLook): 0 | 1 | 2 => (look.effects === `low` ? (look.resolution < 100 ? 0 : 1) : 2);
 const RENDER_FAR = 7000;
+const LIGHT_FAR = 1800;
 
 export interface GraphicsTargets {
   assets: { tune(o: Record<string, unknown>): Promise<unknown> };
@@ -29,12 +31,13 @@ export interface GraphicsTargets {
   light?: (tier: number, smooth: boolean) => void;
 }
 
-function applyLook(look: GraphicsLook, to: GraphicsTargets): void {
+function applyLook(look: GraphicsLook, device: Device, to: GraphicsTargets): void {
   const [, maxDraws, maxTriangles, rough, drawCalls] = VIEW_BUDGETS.find(([upTo]) => look.view <= upTo)!;
   const effects = EFFECT_LEVELS[look.effects];
   const tuneRenderer = () =>
     to.renderer.tune({
-      far: RENDER_FAR,
+      far: look.light ? LIGHT_FAR : RENDER_FAR,
+      maxDpr: look.light ? 1 : QUALITY_PROFILES[device].maxDpr,
       actorRange: look.people,
       labelRange: look.names,
       animated: look.crowd,
@@ -66,7 +69,7 @@ export function followGraphics(settings: GraphicsSettings, to: GraphicsTargets):
   const apply = () => {
     const { look } = settings;
     const text = JSON.stringify(look);
-    if (text !== last) applyLook(look, to);
+    if (text !== last) applyLook(look, settings.device, to);
     last = text;
   };
   apply();

@@ -1,0 +1,12 @@
+/* An endless animation makes the browser put the whole page together again at every refresh. */
+.is-asleep *,
+.is-asleep *::before,
+.is-asleep *::after {
+  animation-play-state: paused !important;
+}
+.gx-presets {
+  flex-wrap: wrap;
+}
+.lx-ui .gx-presets .gx-preset.is-light {
+  flex-basis: 100%;
+}

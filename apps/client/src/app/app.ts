@@ -25,13 +25,15 @@ import type { Veil } from "./veil.js";
 import type { HostGame } from "../host/host.js";
 
 const HUD_EVERY_MS = 100;
-const HIDDEN_STEP_MS = 60;
+const UNDRAWN_STEPS = 60;
 const ARRIVE_MIN_MS = 600;
 const ARRIVE_MIN_FRAMES = 4;
 const SETTLE_MAX_MS = 4e3;
 const OTHER_LOGIN = 2;
 const CHAT_WHISPER = 1;
 const COMMAND_ECHO_MS = 1500;
+/** Only seen or heard for a moment: kept from a sleeping window, or it would all come at once on waking. */
+const MOMENTARY = new Set(["damage", "resisted", "levelUp", "othersLevelUp", "itemUsed", "selfRevived"]);
 
 export type GameWorld = Omit<World, "onward"> & { onward?: Onward };
 
@@ -512,6 +514,7 @@ export class App {
   ): Promise<void> {
     const { ui, session, nextFrame, music } = this.parts;
     const { renderer, sim } = world;
+    this.pause();
     const yawBefore: number = renderer.cameraYaw();
     const startedAt = performance.now();
     const label = loadingLabel(this.data!.mapName(mapId));
@@ -724,7 +727,7 @@ export class App {
       world.day.set(e.gameSecondOfDay);
     }
     if (e.t === "attack" && e.skill && e.error === 0) {
-      world.effects?.castStarted(e.casterId, e.code, e.targets[0]?.targetId ?? null, e.targets.map((t) => t.targetId));
+      if (!this.resting) world.effects?.castStarted(e.casterId, e.code, e.targets[0]?.targetId ?? null, e.targets.map((t) => t.targetId));
     } else if (e.t === "attack" && e.error === 0 && e.targets[0]) world.effects?.attackStarted(e.casterId, e.targets[0].targetId);
     if (e.t === "warp") this.route();
   }
@@ -750,9 +753,11 @@ export class App {
   route(): void {
     const { renderer, effects, sim } = this.world!;
     for (const e of sim.drainEvents() as SimEvent[]) {
-      renderer.event(e);
-      effects?.event(e);
-      this.world!.moments?.event(e);
+      if (!this.resting || !MOMENTARY.has(e.t)) {
+        renderer.event(e);
+        effects?.event(e);
+        this.world!.moments?.event(e);
+      }
       this.host?.happened?.(e);
       this.tell(e);
     }
@@ -825,13 +830,30 @@ export class App {
   }
 
   rest(on: boolean): void {
-    if (this.resting === on) return;
     this.resting = on;
-    this.world?.renderer.setPaused(on);
+    this.pause();
   }
 
-  frame(now: number, hidden = false): void {
+  /** While a map loads, a sleeping window in view still draws, or it would stay empty until it is used. */
+  pause(): void {
+    const { renderer } = this.world ?? {};
+    const paused = this.resting && (document.hidden || this.phase !== "loading");
+    if (renderer && renderer.paused !== paused) renderer.setPaused(paused);
+  }
+
+  /** A resized canvas is empty: a sleeping window in view draws its picture once more. */
+  redraw(): void {
+    if (!this.resting || document.hidden || this.phase !== "play" || !this.map) return;
+    const { renderer, sim } = this.world!;
+    renderer.setPaused(false);
+    renderer.frame(sim, this.clock.alpha, performance.now());
+    renderer.setPaused(true);
+  }
+
+  /** `undrawn`: everything but the picture. */
+  frame(now: number, undrawn = false): void {
     if (!this.world || (this.phase !== "play" && this.phase !== "lost")) return;
+    this.pause();
     if (this.phase === "play") {
       const { self } = this.world.sim;
       const me = self && this.world.sim.entity(self.id);
@@ -842,11 +864,11 @@ export class App {
       this.world.onward?.frame(now);
       this.controls!.frame(now);
       this.world.sim.duelOpponent = this.host?.duelOpponent ?? null;
-      this.step(this.clock.advance(now, hidden ? HIDDEN_STEP_MS : undefined));
+      this.step(this.clock.advance(now, undrawn ? UNDRAWN_STEPS : undefined));
       if (this.phase !== "play") return;
       this.updateHud(now);
     }
-    if (!this.resting && !hidden && this.map) this.world.renderer.frame(this.world.sim, this.phase === "play" ? this.clock.alpha : 1, now);
+    if ((this.resting || !undrawn) && this.map) this.world.renderer.frame(this.world.sim, this.phase === "play" ? this.clock.alpha : 1, now);
     if (this.phase === "play") this.host?.frame(now);
   }
 

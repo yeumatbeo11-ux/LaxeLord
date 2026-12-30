@@ -1,6 +1,7 @@
 import { AmbientLight, AnimationMixer, DirectionalLight, PerspectiveCamera, Scene, WebGLRenderer, type AnimationAction } from "three";
 import type { Quality } from "../assets/asset-store.js";
 import { fightAnims } from "../data/combat.js";
+import { viewGap } from "../engine/power.js";
 import { pixelRatio } from "../ui/size.js";
 import { createPlayers, type PlayerActor, type PlayerLook } from "./players.js";
 
@@ -98,7 +99,7 @@ export function createFigure(quality: Quality): {
       void put(character);
     },
     frame(nowMs) {
-      if (!shown || nowMs - last < FRAME_MS || !canvas.isConnected) return;
+      if (!shown || nowMs - last < viewGap(FRAME_MS) || !canvas.isConnected) return;
       const { clientWidth: width, clientHeight: tall } = canvas;
       const clip = shown.asset.clips.get(idle);
       if (width === 0 || tall === 0) return;

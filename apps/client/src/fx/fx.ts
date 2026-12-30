@@ -156,6 +156,7 @@ interface Flash {
 const JOB_FX = 1;
 const JOB_SOUND = 2;
 const JOB_SHOT = 3;
+const JOB_EXPIRY_S = 0.8;
 const MAX_HIT_DELAY = 3;
 const ELAPSED_FULL_S = 10;
 const FAR = 1300;
@@ -692,7 +693,7 @@ export function createFx(options: { scene: FxScene; world: FxWorld; base?: strin
         placeView();
         for (const job of jobs) {
           if (job.job !== 0 && job.at <= clock) {
-            run(job);
+            if (clock - job.at < JOB_EXPIRY_S) run(job);
             job.job = 0;
           }
         }

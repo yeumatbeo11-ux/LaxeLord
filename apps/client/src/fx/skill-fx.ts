@@ -492,6 +492,7 @@ export function createSkillFx(options: {
 
   function run(job: Job): boolean {
     const late = clock - job.at;
+    if (late > JOB_EXPIRY_S) return true;
     if (job.job === JOB_SOUND) {
       playSound(
         job.pack,
@@ -508,7 +509,7 @@ export function createSkillFx(options: {
       }
       return true;
     }
-    return late > JOB_EXPIRY_S;
+    return false;
   }
 
   const hitSound = (id: number, target: number): number => table!.hits[id]?.[materialOf(target) - 1] ?? id;

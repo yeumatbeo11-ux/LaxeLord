@@ -3,6 +3,7 @@ import "../../styles/play/first-look-screen.css";
 import { namespace } from "../../i18n/i18n.js";
 import { FIRSTLOOK_TEXTS } from "../../i18n/texts/firstlook.js";
 import { GRAPHICS_TEXTS } from "../../i18n/texts/graphics.js";
+import { power, whenAwake } from "../../engine/power.js";
 import { el } from "../dom.js";
 import type { Quality } from "../../assets/asset-store.js";
 
@@ -147,7 +148,13 @@ export function openFirstLook({
   }
 
   const tick = (time: number): void => {
-    frame = requestAnimationFrame(tick);
+    const asleep = power() === "sleep";
+    if (asleep) video?.pause();
+    whenAwake(() => {
+      if (signal.aborted) return;
+      frame = requestAnimationFrame(tick);
+      if (asleep) play();
+    });
     start ||= time;
     if (!held) at = sweep(time - start);
     place();

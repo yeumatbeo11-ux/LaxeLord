@@ -132,6 +132,7 @@ the legs of `guide.ts`, `host/run-bar.ts` shows the destination.
 
 - Owner: test Cho'Gath in game; then decide on the reach of big monsters and
   the batch pipeline.
+- Owner: measure GPU % with sleeping windows and the Light preset, then commit.
 - Owner: test the auto panel and auto-run in game, then commit.
 - Owner: answer `docs/proposals/`, restart the dev server, test in game,
   merge `roadmap` into `main`.
@@ -152,3 +153,28 @@ the legs of `guide.ts`, `host/run-bar.ts` shows the destination.
 - Seen, not fixed: the shown bag weight is not refreshed after a pickup.
 - Open: per-monster `reach` field (large monsters overlap the player).
 - Guide for adding custom monsters: `tools/CUSTOM-MONSTERS.md`.
+
+## Sleeping windows and the Light preset — done 2026-12-30 (uncommitted)
+
+`prompt/PERFORMANCE-SLEEP-TASK.md`; client only, no protocol/DB change.
+
+- Cause: only a hidden page stopped drawing. A visible window without focus
+  drew at the full frame limit (default: none) from the loop in `main.ts`.
+- Found on the way: in a hidden tab the browser slows the 250 ms timer to one
+  tick a second, after five minutes to one a minute, and `FixedStep` drops what
+  is more than 1.2 s behind, so auto attack nearly stopped. The tick now comes
+  from a worker (`engine/steady-timer.ts`).
+- `engine/power.ts` decides full / eco / sleep. Setting "When not focused:
+  Sleep / Eco 10 fps / Normal", default Sleep; a hidden page always sleeps.
+  Asleep nothing is drawn (world, bag figure, disguise, character list), the
+  game goes on 4 times a second, and hits, cast effects and their sounds are
+  left out instead of coming all at once on waking. Music is as before.
+- Preset "Light (multi-account)": at most 30 fps, 1 pixel per page pixel, 50 m
+  view, 72 m fog limit, 10 moving figures. The cap belongs to the preset: the
+  player's own frame limit is back with any other preset, but a change within
+  Light makes it "Custom" and keeps the 30. Only smooth edges (*) need a
+  restart. New frame limit 15.
+- Measured in headless Chrome (software drawing): 0 draw calls unfocused and
+  hidden; hidden for 150 s 16 kills instead of 2. GPU % is NOT measured.
+- Not known: browser features that freeze or discard tabs (Chrome Memory/Energy
+  Saver, Edge sleeping tabs) can still stop a hidden client.

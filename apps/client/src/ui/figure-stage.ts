@@ -5,6 +5,7 @@ import type { PlayerActor } from "../characters/players.js";
 import type { PlayerLook } from "../characters/pc-assembly.js";
 import type { Quality } from "../assets/asset-store.js";
 import { fightAnims } from "../data/combat.js";
+import { viewGap, whenAwake } from "../engine/power.js";
 
 const CAMERA_Y = -0.1;
 const FRAME_ASPECT = 1.35;
@@ -38,7 +39,9 @@ export function createFigures({ quality, base }: { quality: Quality; base?: stri
   let width = 0;
   let height = 0;
   let last = performance.now();
-  let frame = requestAnimationFrame(draw);
+  let frame = 0;
+  let disposed = false;
+  next();
 
   class View implements FigureView {
     canvas: HTMLCanvasElement;
@@ -121,10 +124,16 @@ export function createFigures({ quality, base }: { quality: Quality; base?: stri
     }
   }
 
+  function next(): void {
+    whenAwake(() => {
+      if (!disposed) frame = requestAnimationFrame(draw);
+    });
+  }
+
   function draw(time: number): void {
-    frame = requestAnimationFrame(draw);
+    next();
     const seconds = Math.min(0.1, (time - last) / 1e3);
-    if (time - last < FRAME_MS[quality] || renderer.getContext().isContextLost()) return;
+    if (time - last < viewGap(FRAME_MS[quality]) || renderer.getContext().isContextLost()) return;
     last = time;
     const dpr = Math.min(devicePixelRatio, MAX_DPR[quality]);
     const shown = [...views].flatMap((view) => {
@@ -167,6 +176,7 @@ export function createFigures({ quality, base }: { quality: Quality; base?: stri
       return view;
     },
     dispose() {
+      disposed = true;
       cancelAnimationFrame(frame);
       for (const view of [...views]) view.close();
       players.dispose();

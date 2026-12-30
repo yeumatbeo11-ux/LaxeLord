@@ -319,17 +319,16 @@ export class Renderer {
     if (!stage) return;
     const elapsed = this.last < 0 ? 16.7 : Math.max(0, nowMs - this.last);
     this.last = nowMs;
-    if (this.paused || this.lost) return;
+    if (this.lost) return;
+    if (this.paused) {
+      this.stand(sim, alpha);
+      return;
+    }
     this.frameMs += (Math.min(elapsed, 1000) - this.frameMs) * 0.05;
     if (this.scaler.frame(elapsed)) this.applySize();
     const dt = Math.min(elapsed / 1000, 0.1);
-    this.selfId = sim.self?.id ?? null;
-    const self = this.selfId === null ? undefined : sim.entity(this.selfId);
-    if (self) {
-      this.entities.drawnPosition(self, alpha, this.focus, sim.timeMs, this.terrain);
-      this.seen = this.terrain?.sight?.(this.focus) ?? this.terrain;
-      this.orbiter.update(dt, this.focus, this.terrain ? this.look : null, this.solids);
-    }
+    const self = this.stand(sim, alpha);
+    if (self) this.orbiter.update(dt, this.focus, this.terrain ? this.look : null, this.solids);
     this.placeCamera();
     sceneToServer(this.camera.position, this.eye);
     if (self && this.portal) this.portal.feet = serverToScene(this.focus, this.portal.feet ?? new Vector3());
@@ -424,6 +423,17 @@ export class Renderer {
       calls += this.cost.calls;
     }
     stage.crowd.frame(calls, this.entities.drawn, nowMs);
+  }
+
+  /** Where the player stands: auto attack asks for its line of sight even while nothing is drawn. */
+  stand(sim: SimLike, alpha: number): ReturnType<SimLike["entity"]> {
+    this.selfId = sim.self?.id ?? null;
+    const self = this.selfId === null ? undefined : sim.entity(this.selfId);
+    if (self) {
+      this.entities.drawnPosition(self, alpha, this.focus, sim.timeMs, this.terrain);
+      this.seen = this.terrain?.sight?.(this.focus) ?? this.terrain;
+    }
+    return self;
   }
 
   drawAll({ gl }: Stage): { calls: number; triangles: number } {
@@ -581,6 +591,8 @@ export class Renderer {
     return {
       yaw: this.orbiter.yaw,
       shows: (p) => {
+        // The camera stays behind while nothing is drawn.
+        if (this.paused) return true;
         const s = serverToScene(eye(p), this.v).project(this.camera);
         return s.z <= 1 && Math.abs(s.x) <= 1 && s.y >= -1;
       },

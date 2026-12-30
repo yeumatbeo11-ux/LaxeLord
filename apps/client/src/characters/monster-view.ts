@@ -13,6 +13,7 @@ import {
 } from "three";
 import type { ActorAsset } from "../assets/actors.js";
 import { createAssetStore } from "../assets/asset-store.js";
+import { viewGap } from "../engine/power.js";
 import { pixelRatio } from "../ui/size.js";
 
 const FOV = 24;
@@ -116,7 +117,7 @@ export function createMonsterView(still: () => boolean): {
       } else clear();
     },
     frame(nowMs) {
-      if (!shown || nowMs - last < FRAME_MS || !canvas.isConnected) return;
+      if (!shown || nowMs - last < viewGap(FRAME_MS) || !canvas.isConnected) return;
       const { clientWidth: width, clientHeight: tall } = canvas;
       const key = `${yaw} ${width} ${tall}`;
       if (width === 0 || tall === 0 || (still() && drawn === key)) return;

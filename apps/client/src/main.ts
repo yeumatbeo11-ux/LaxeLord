@@ -6,6 +6,7 @@ import "./styles/play/attack-memory.css";
 import "./styles/play/styles.css";
 import "./styles/play/stick-view.css";
 import "./styles/play/index.css";
+import "./styles/play/power.css";
 
 import { loadGameData, type GameData } from "./data/game-data.js";
 import { createSound } from "./audio/sound.js";
@@ -13,6 +14,8 @@ import { watchServerNotices } from "./app/server/moderation.js";
 import { GraphicsSettings } from "./engine/graphics-settings.js";
 import { FrameLimiter } from "./engine/clock.js";
 import { FpsCounter } from "./engine/fps.js";
+import { ECO_FPS, power, powerOf, setPower, whenAwake } from "./engine/power.js";
+import { steadyTimeout } from "./engine/steady-timer.js";
 import { createWorld } from "./engine/world.js";
 import { TIP_SOUND_PARTS } from "./app/tips.js";
 import { initLanguage } from "./i18n/languages.js";
@@ -40,6 +43,10 @@ import { pickQuality, probeDevice } from "./app/device-quality.js";
 import { isOldVersion } from "./app/version.js";
 import type { Sound } from "./audio/sound.js";
 
+const ASLEEP_STEP_MS = 250;
+/** With 10 pictures a second the game itself still goes on at this rate. */
+const ECO_STEPS_PER_SECOND = 30;
+const LOST_FRAME_MS = 1000;
 const SELECTABLE = ".lx-chat-log, .nw-text, .ac-code, .mod-row, .mod-appeal";
 
 const device = { touch: matchMedia("(pointer: coarse)").matches, installed: isInstalled() };
@@ -143,8 +150,9 @@ const gonePrompt = new Prompt(root);
 const aboutPrompt = new Prompt(root);
 const nextFrame = (): Promise<number> =>
   new Promise((done) => {
-    if (document.hidden) setTimeout(() => done(performance.now()), 50);
-    else requestAnimationFrame(done);
+    if (!document.hidden) requestAnimationFrame(done);
+    // Also for a page hidden while it waits: its frame would come only when it is shown again.
+    steadyTimeout(() => done(performance.now()), document.hidden ? 50 : LOST_FRAME_MS);
   });
 const edgeTurn: EdgeTurn = new EdgeTurn(canvas, (): boolean => camera.get("edge") && app.host?.asks !== true);
 
@@ -200,7 +208,10 @@ const app: App = new App({
       data: gameData,
       onContextLost: contextLostPrompt(gonePrompt, () => text, () => location.reload()),
     });
-    const resize = (): void => world.renderer.resize(root.clientWidth, root.clientHeight, devicePixelRatio);
+    const resize = (): void => {
+      world.renderer.resize(root.clientWidth, root.clientHeight, devicePixelRatio);
+      app.redraw();
+    };
     new ResizeObserver(resize).observe(root);
     resize();
     return world as GameWorld;
@@ -211,34 +222,48 @@ const isUpright = (): boolean => {
   const { width, height } = viewportSize();
   return height >= width && width < 900;
 };
-const rest = (): void => app.rest(document.hidden || isUpright());
-addEventListener("resize", rest);
-let hiddenTimer: ReturnType<typeof setInterval> | undefined;
-document.addEventListener("visibilitychange", () => {
-  rest();
-  clearInterval(hiddenTimer);
-  if (document.hidden) hiddenTimer = setInterval(() => app.frame(performance.now(), true), 250);
-});
+const frameLimiter = new FrameLimiter();
+const ecoLimiter = new FrameLimiter();
+ecoLimiter.fps = ECO_FPS;
+let ticking = false;
+const tickAsleep = (): void => {
+  ticking = power() === "sleep";
+  if (!ticking) return;
+  app.frame(performance.now(), true);
+  steadyTimeout(tickAsleep, ASLEEP_STEP_MS);
+};
+const applyPower = (): void => {
+  const next = powerOf(document.hidden, document.hasFocus(), graphics.now.unfocused);
+  // Up to date before the first picture, which would otherwise make up for the last quarter second.
+  if (power() === "sleep" && next !== "sleep") app.frame(performance.now(), true);
+  app.rest(next === "sleep" || isUpright());
+  root.classList.toggle("is-asleep", next === "sleep");
+  frameLimiter.fps = next === "eco" ? Math.min(graphics.fps || ECO_STEPS_PER_SECOND, ECO_STEPS_PER_SECOND) : graphics.fps;
+  setPower(next);
+  if (!ticking) tickAsleep();
+};
+document.addEventListener("visibilitychange", applyPower);
+for (const type of ["focus", "blur", "resize"]) addEventListener(type, applyPower);
 blockFunctionKeys(window, () => app.inside);
 app.start();
-rest();
 
-const frameLimiter = new FrameLimiter();
 const fpsMeter = new FpsCounter();
-const applyFps = (): void => {
-  frameLimiter.fps = graphics.now.fps;
+const applySettings = (): void => {
+  applyPower();
   fpsMeter.el.hidden = !graphics.now.showFps;
 };
 root.querySelector(".lx-ui")!.append(fpsMeter.el, cornerButton(fullscreen) ?? "");
-graphics.onChange(applyFps);
-applyFps();
-requestAnimationFrame(function loop(now) {
-  requestAnimationFrame(loop);
-  if (frameLimiter.due(now)) {
-    app.frame(now);
-    fpsMeter.frame(now);
-  }
-});
+graphics.onChange(applySettings);
+applySettings();
+whenAwake(() =>
+  requestAnimationFrame(function loop(now) {
+    whenAwake(() => requestAnimationFrame(loop));
+    if (!frameLimiter.due(now)) return;
+    const draws = power() !== "eco" || ecoLimiter.due(now);
+    app.frame(now, !draws);
+    if (draws) fpsMeter.frame(now);
+  }),
+);
 dispatchEvent(new Event("laxe:started"));
 if (new URLSearchParams(location.search).has("debug")) {
   void import("./app/debug.js").then(({ debug }) => debug(root, app, quality));

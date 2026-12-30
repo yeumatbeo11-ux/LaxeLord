@@ -1,6 +1,8 @@
+import type { Unfocused } from "./power.js";
+
 export type Device = "phone" | "tablet" | "desktop";
 export type GraphicsStyle = "standard" | "reimagined";
-export type GraphicsPreset = "auto" | "custom" | "low" | "medium" | "high" | "ultra";
+export type GraphicsPreset = "auto" | "custom" | "light" | "low" | "medium" | "high" | "ultra";
 
 export interface GraphicsLook {
   view: number;
@@ -12,6 +14,8 @@ export interface GraphicsLook {
   plants: number;
   effects: "low" | "medium" | "high";
   crowd: number;
+  /** For several accounts on one computer: one pixel per pixel of the page on any screen, and near fog. */
+  light: boolean;
 }
 
 export type LookKey = keyof GraphicsLook;
@@ -19,6 +23,7 @@ export type LookKey = keyof GraphicsLook;
 export interface GraphicsExtras {
   style: GraphicsStyle;
   fps: number;
+  unfocused: Unfocused;
   showFps: boolean;
   outline: "auto" | "all" | "target" | "off";
   roles: boolean;
@@ -44,11 +49,13 @@ const LOOK_CHOICES: { [K in LookKey]: GraphicsLook[K][] } = {
   plants: [50, 100, 150],
   effects: [`low`, `medium`, `high`],
   crowd: [10, 25, 40, 60, 100],
+  light: [false, true],
 };
 
 const EXTRA_CHOICES: { [K in ExtraKey]: GraphicsExtras[K][] } = {
   style: [`standard`, `reimagined`],
-  fps: [0, 120, 60, 30],
+  fps: [0, 120, 60, 30, 15],
+  unfocused: [`sleep`, `eco`, `normal`],
   showFps: [false, true],
   outline: [`auto`, `all`, `target`, `off`],
   roles: [true, false],
@@ -58,23 +65,26 @@ const EXTRA_CHOICES: { [K in ExtraKey]: GraphicsExtras[K][] } = {
 };
 
 const DEVICE_LOOKS: Record<Device, GraphicsLook> = {
-  phone: { view: 72, people: 1100, names: 600, resolution: 100, textures: `small`, smooth: false, plants: 100, effects: `low`, crowd: 25 },
-  tablet: { view: 100, people: 1500, names: 800, resolution: 100, textures: `small`, smooth: true, plants: 100, effects: `medium`, crowd: 40 },
-  desktop: { view: 140, people: 1700, names: 1000, resolution: 100, textures: `large`, smooth: true, plants: 100, effects: `high`, crowd: 60 },
+  phone: { view: 72, people: 1100, names: 600, resolution: 100, textures: `small`, smooth: false, plants: 100, effects: `low`, crowd: 25, light: false },
+  tablet: { view: 100, people: 1500, names: 800, resolution: 100, textures: `small`, smooth: true, plants: 100, effects: `medium`, crowd: 40, light: false },
+  desktop: { view: 140, people: 1700, names: 1000, resolution: 100, textures: `large`, smooth: true, plants: 100, effects: `high`, crowd: 60, light: false },
 };
 
-const PRESET_LOOKS: Record<"low" | "medium" | "high" | "ultra", GraphicsLook> = {
-  low: { view: 72, people: 1100, names: 600, resolution: 80, textures: `small`, smooth: false, plants: 50, effects: `low`, crowd: 25 },
-  medium: { view: 100, people: 1500, names: 800, resolution: 100, textures: `small`, smooth: true, plants: 100, effects: `medium`, crowd: 40 },
-  high: { view: 140, people: 1700, names: 1000, resolution: 100, textures: `large`, smooth: true, plants: 100, effects: `high`, crowd: 60 },
-  ultra: { view: 220, people: 1700, names: 1500, resolution: 125, textures: `large`, smooth: true, plants: 150, effects: `high`, crowd: 100 },
+const PRESET_LOOKS: Record<"light" | "low" | "medium" | "high" | "ultra", GraphicsLook> = {
+  light: { view: 50, people: 600, names: 300, resolution: 100, textures: `small`, smooth: false, plants: 50, effects: `low`, crowd: 10, light: true },
+  low: { view: 72, people: 1100, names: 600, resolution: 80, textures: `small`, smooth: false, plants: 50, effects: `low`, crowd: 25, light: false },
+  medium: { view: 100, people: 1500, names: 800, resolution: 100, textures: `small`, smooth: true, plants: 100, effects: `medium`, crowd: 40, light: false },
+  high: { view: 140, people: 1700, names: 1000, resolution: 100, textures: `large`, smooth: true, plants: 100, effects: `high`, crowd: 60, light: false },
+  ultra: { view: 220, people: 1700, names: 1500, resolution: 125, textures: `large`, smooth: true, plants: 150, effects: `high`, crowd: 100, light: false },
 };
+
+const LIGHT_FPS = 30;
 
 const REIMAGINED_VIEW: Record<number, number> = { 140: 180, 220: 300 };
 
 const DEVICE_LIMITS: Record<Device, Partial<GraphicsLook>> = {
-  phone: { view: 100, people: 1500, names: 1000, resolution: 100, textures: `small`, plants: 100, crowd: 40 },
-  tablet: { view: 140, resolution: 125, crowd: 60 },
+  phone: { view: 100, people: 1500, names: 1000, resolution: 100, textures: `small`, plants: 100, crowd: 40, light: false },
+  tablet: { view: 140, resolution: 125, crowd: 60, light: false },
   desktop: {},
 };
 
@@ -87,6 +97,7 @@ const DEFAULT_SAVED: GraphicsSaved = {
   own: null,
   style: `standard`,
   fps: 0,
+  unfocused: `sleep`,
   showFps: false,
   outline: `auto`,
   roles: true,
@@ -122,8 +133,12 @@ function resolveLook(saved: GraphicsSaved, device: Device): GraphicsLook {
 export const isSlowChoice = (key: LookKey, value: unknown, device: Device, style: GraphicsStyle = `standard`): boolean =>
   (LOOK_CHOICES[key] as unknown[]).indexOf(value) > (LOOK_CHOICES[key] as unknown[]).indexOf(resolveLook({ ...DEFAULT_SAVED, style }, device)[key]);
 
+/** The light preset caps the frames without touching the player's own limit, which is back with any other preset. */
+const fpsOf = ({ preset, fps }: GraphicsSaved): number => (preset === `light` ? Math.min(fps || LIGHT_FPS, LIGHT_FPS) : fps);
+
 const customized = <K extends LookKey>(saved: GraphicsSaved, device: Device, key: K, value: GraphicsLook[K]): GraphicsSaved => ({
   ...saved,
+  fps: fpsOf(saved),
   preset: `custom`,
   own: { ...resolveLook(saved, device), [key]: value },
 });
@@ -196,6 +211,10 @@ export class GraphicsSettings {
     return resolveLook(this.saved, this.device);
   }
 
+  get fps(): number {
+    return fpsOf(this.saved);
+  }
+
   preset(p: GraphicsPreset): void {
     this.set({ ...this.saved, preset: p });
   }
@@ -205,7 +224,10 @@ export class GraphicsSettings {
   }
 
   extra<K extends ExtraKey>(k: K, v: GraphicsSaved[K]): void {
-    this.set({ ...this.saved, [k]: v });
+    const next: GraphicsSaved = { ...this.saved, [k]: v };
+    // More frames than the light preset gives: the player's own choice from here on.
+    if (fpsOf(next) !== next.fps && k === `fps`) Object.assign(next, { preset: `custom`, own: this.look });
+    this.set(next);
   }
 
   onChange(fn: (s: GraphicsSettings) => void): () => void {

@@ -652,6 +652,7 @@
   "graphics": {
     "graphics": "Gráficos",
     "preset": "Calidad",
+    "light": "Ligero (varias cuentas)",
     "low": "Bajo",
     "medium": "Medio",
     "high": "Alto",
@@ -678,6 +679,9 @@
     "roles": "Funciones de PNJ",
     "fps": "Límite de FPS",
     "noLimit": "Sin límite",
+    "unfocused": "Cuando la ventana no está activa",
+    "sleep": "Reposo",
+    "eco": "Ahorro, 10 FPS",
     "showFps": "Mostrar FPS",
     "slow": "quizá vaya lento aquí",
     "restart": "Reiniciar juego",

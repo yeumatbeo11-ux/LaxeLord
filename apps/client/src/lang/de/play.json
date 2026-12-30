@@ -648,6 +648,7 @@
   "graphics": {
     "graphics": "Grafik",
     "preset": "Vorgabe",
+    "light": "Leicht (mehrere Konten)",
     "low": "Niedrig",
     "medium": "Mittel",
     "high": "Hoch",
@@ -674,6 +675,9 @@
     "roles": "NPC-Aufgaben",
     "fps": "Bildratenlimit",
     "noLimit": "Kein Limit",
+    "unfocused": "Wenn das Fenster nicht aktiv ist",
+    "sleep": "Ruhezustand",
+    "eco": "Sparsam, 10 FPS",
     "showFps": "FPS zeigen",
     "slow": "hier evtl. langsam",
     "restart": "Spiel neu starten",

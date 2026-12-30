@@ -272,6 +272,40 @@ test("player script on our own server", { timeout: 900_000 }, async (t) => {
     assert.equal((await auto()).on, false, "the key did not end auto attack");
   });
 
+  await t.test("an unfocused window draws nothing while auto attack goes on, and focus wakes it", async () => {
+    await page.evaluate(() => {
+      const w = globalThis as any;
+      const { renderer } = w.laxe.game.world;
+      const { drawAll } = renderer;
+      w.pictures = 0;
+      renderer.drawAll = function (...args: unknown[]) {
+        w.pictures++;
+        return drawAll.apply(this, args);
+      };
+    });
+    const pictures = (): Promise<number> => page.evaluate(() => (globalThis as any).pictures);
+    // Playwright keeps its pages focused, so the page is told otherwise.
+    const focus = (on: boolean): Promise<void> =>
+      page.evaluate((on) => {
+        document.hasFocus = () => on;
+        dispatchEvent(new Event(on ? "focus" : "blur"));
+      }, on);
+    await g.key("KeyZ");
+    await until("pictures in focus", async () => (await pictures()) > 0);
+    await focus(false);
+    await g.drainTracker();
+    const before = await pictures();
+    await until("a monster killed asleep", async () => (await g.drainTracker()).some((e) => e.e === "die" && e.it.kind === "monster"), 90_000);
+    assert.equal(await pictures(), before, "the sleeping window drew");
+    await focus(true);
+    await until("pictures again", async () => (await pictures()) > before);
+    const { player } = [...worldOf(app.ctx).viewers.values()][0]!;
+    await g.key("KeyZ");
+    await sleep(1000);
+    const at = player.at(worldOf(app.ctx).now());
+    assert.ok(near(await g.state(), at.x / 25, at.y / 25, 2), "client and server disagree after waking");
+  });
+
   await t.test("auto attack casts a marked skill, and only a marked one", async () => {
     const skillSlot = await page.evaluate(() => {
       const { host, data } = (globalThis as any).laxe.game;

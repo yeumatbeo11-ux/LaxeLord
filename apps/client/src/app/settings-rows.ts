@@ -87,11 +87,12 @@ const EXTRA_ROWS: { key: ExtraKey; names: [value: unknown, name: string | number
   { key: "bubbles", names: [[true, "on"], [false, "off"]] },
   { key: "npcTalk", names: [[true, "on"], [false, "off"]] },
   { key: "onward", names: [[true, "on"], [false, "off"]] },
-  { key: "fps", names: [[0, "noLimit"], [120, 120], [60, 60], [30, 30]] },
+  { key: "fps", names: [[0, "noLimit"], [120, 120], [60, 60], [30, 30], [15, 15]] },
+  { key: "unfocused", names: [["sleep", "sleep"], ["eco", "eco"], ["normal", "normal"]] },
   { key: "showFps", names: [[false, "off"], [true, "on"]] },
 ];
 
-const PRESETS: GraphicsPreset[] = ["auto", "low", "medium", "high", "ultra"];
+const PRESETS: GraphicsPreset[] = ["auto", "low", "medium", "high", "ultra", "light"];
 const NAME_ROWS = ["names", "outline", "roles", "bubbles", "npcTalk"];
 
 export function graphicsRows({
@@ -156,7 +157,7 @@ export function graphicsRows({
       },
     };
   });
-  const now = (key: ExtraKey): unknown => (settings.now as unknown as Record<string, unknown>)[key];
+  const now = (key: ExtraKey): unknown => (key === "fps" ? settings.fps : (settings.now as unknown as Record<string, unknown>)[key]);
   const extraRows: Row[] = EXTRA_ROWS.map(({ key, names }) =>
     typeof now(key) === "boolean"
       ? toggleRow(key, false, () => now(key) === true, (on) => settings.extra(key, on as never))
@@ -174,7 +175,7 @@ export function graphicsRows({
     ...extraRows.filter((r) => r.key !== "style"),
   ];
   const pick = (names: boolean): HTMLElement[] => all.filter((r) => NAME_ROWS.includes(r.key) === names).map((r) => r.el);
-  const presets = PRESETS.map((preset) => ({ preset, el: button(graphicsText(preset), "gx-preset", () => settings.preset(preset)) }));
+  const presets = PRESETS.map((preset) => ({ preset, el: button(graphicsText(preset), preset === "light" ? "gx-preset is-light" : "gx-preset", () => settings.preset(preset)) }));
   const what = el("p", "gx-what is-wide", { attrs: { role: "status" } });
   const again = button(graphicsText("restart"), "gx-again", restart);
   const note = el("p", "gx-note is-wide", {}, graphicsText("restartNote"), again);

@@ -1,4 +1,5 @@
 import { tameInbox, TAME_MESSAGE } from "../../../fx/taming-state.js";
+import { whenAwake } from "../../../engine/power.js";
 import { facingToYaw } from "../../../game/coords.js";
 import { joinFrame } from "@laxelore/protocol/frames.js";
 import { TAME_JSON_OFFSET } from "./frames.js";
@@ -70,7 +71,7 @@ export function startTaming(game: TameGame, { close }: { close: () => void }): v
   addEventListener("blur", () => taming.letGo());
   let hello: unknown = null;
   const frame = (now: number): void => {
-    requestAnimationFrame(frame);
+    whenAwake(() => requestAnimationFrame(frame));
     const current = sim();
     if (current?.self && current !== hello) {
       hello = current;

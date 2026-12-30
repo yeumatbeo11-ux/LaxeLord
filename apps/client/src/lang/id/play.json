@@ -648,6 +648,7 @@
   },
   "graphics": {
     "graphics": "Grafis",
+    "light": "Ringan (banyak akun)",
     "low": "Rendah",
     "medium": "Sedang",
     "high": "Tinggi",
@@ -674,6 +675,9 @@
     "roles": "Fungsi NPC",
     "fps": "Batas frame",
     "noLimit": "Tanpa batas",
+    "unfocused": "Saat jendela tidak aktif",
+    "sleep": "Tidur",
+    "eco": "Hemat, 10 FPS",
     "showFps": "Lihat FPS",
     "slow": "bisa lambat di sini",
     "restart": "Mulai ulang game",
