@@ -5,7 +5,7 @@ import { nameParts } from "../../ui/name-tags.js";
 import { keyHint } from "../../input/key-labels.js";
 import { classEmblem, ListDrawer, nameForm, smallButton } from "../../hud/parts.js";
 import { EnemiesPage } from "./enemies-page.js";
-import { cutName, letterCount } from "./guild-protocol.js";
+import { cutName, letterCount } from "@laxelore/protocol/guild.js";
 import { GuildPage } from "./guild-page.js";
 import { InvitePage } from "./invite-page.js";
 import { lootMode } from "./loot-mode.js";

@@ -3,8 +3,10 @@ import type { ServerContext } from "../../core/context.js";
 import { withinLimit, type Limit } from "../../core/rate.js";
 import { CHAT_CHARS } from "../../core/select.js";
 import type { GameSession } from "../../core/session.js";
+import { clean } from "../../core/text.js";
 import { announce } from "../../core/wire.js";
 import { gmCommand } from "../gm/service.js";
+import { TEXT as GUILD_TEXT, guildOf } from "../guild/index.js";
 import { partyOf } from "../party/index.js";
 import { worldOf } from "../world/index.js";
 import { chatFrame } from "./wire.js";
@@ -13,19 +15,14 @@ export const LOCAL: Limit = { burst: 5, everyMs: 1_000 };
 /** Shout and trade share it: each one goes to everybody online. */
 export const GLOBAL: Limit = { burst: 2, everyMs: 10_000 };
 
-/** Control characters, line breaks and marks that turn the direction of the text around them. */
-const UNSEEN = /[\p{Cc}\u2028\u2029\u202A-\u202E\u2066-\u2069]/gu;
 const COMMAND = /^[./]\p{L}/u;
 
 /** The client translates these: they are in its server-text.ts, except `tooFast`. */
 const TEXT = {
   noCommand: "You cannot do that now.",
   noParty: "You are in no party.",
-  noGuild: "You are in no guild.",
   tooFast: "You are writing too fast. Please wait a moment.",
 };
-
-const clean = (text: string): string => text.replace(UNSEEN, "").trim();
 
 const allowed = (s: GameSession, global: boolean): boolean =>
   global ? withinLimit(s, "chat.global", GLOBAL) : withinLimit(s, "chat.local", LOCAL);
@@ -42,7 +39,10 @@ export async function say(ctx: ServerContext, s: GameSession, said: Chat): Promi
   switch (type) {
     case ChatType.normal: {
       // Never spoken aloud. The client sends ".word" as typed, and of "/word" only the GM commands.
-      if (COMMAND.test(text)) return tell((await gmCommand(ctx, s, text)) ?? TEXT.noCommand);
+      if (COMMAND.test(text)) {
+        const answer = (await guildOf(ctx).command(s, text)) ?? (await gmCommand(ctx, s, text)) ?? TEXT.noCommand;
+        return answer ? tell(answer) : undefined;
+      }
       const w = worldOf(ctx);
       const v = w.viewer(s);
       if (v) w.emit(v.player, frame(), { self: true });
@@ -71,7 +71,12 @@ export async function say(ctx: ServerContext, s: GameSession, said: Chat): Promi
       for (const o of members) o.send(f);
       return;
     }
-    case ChatType.guild:
-      return tell(TEXT.noGuild);
+    case ChatType.guild: {
+      const listeners = guildOf(ctx).listeners(s);
+      if (!listeners) return tell(guildOf(ctx).of(me.id) ? GUILD_TEXT.rankNo : GUILD_TEXT.noGuild);
+      const f = frame();
+      for (const o of listeners) o.send(f);
+      return;
+    }
   }
 }

@@ -20,7 +20,7 @@ export async function startTestServer(config: Partial<Config> = {}): Promise<Tes
   process.env.LOG_UNHANDLED = "0";
   // The tests know the original world; custom-monsters.json changes with every monster the owner adds.
   customMonsters.clear();
-  const database = await openDatabase({ dataDir: "memory" });
+  const database = await openDatabase({ dataDir: config.dataDir ?? "memory" });
   await database.migrate();
   await seedGameData(database.db, loadConfig().cacheDir);
   await seedAccount(database.db, ACCOUNT, PASSWORD);

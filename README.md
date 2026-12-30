@@ -66,6 +66,7 @@ The server reads `apps/server/.env` (see `apps/server/.env.example`):
 | `MAX_CONNECTIONS_PER_IP` | `100` | Open connections from one address. Behind a reverse proxy, or in Docker when it hides the players' addresses, all players share one address: set it above twice `MAX_USERS` there |
 | `IDLE_TIMEOUT` | `90` | Seconds without any answer after which a connection is closed; the browser answers by itself, so a player who only stands around stays |
 | `ANNOUNCE` | `Welcome to LaxeLore!` | Chat line shown on entering the world |
+| `GUILD_COST` | `0` | Gold that founding a guild costs |
 | `STAFF` | none | Character names, separated by commas, that get the `[GM]` tag and the GM commands |
 
 ## GM commands
@@ -104,4 +105,4 @@ The end-to-end test opens the client in headless Chromium and plays a short sess
 
 ## What is missing
 
-Real damage formulas, drop rates and monster AI; spawns for maps other than Mioden and the Twilight Forest; guild, trade and duels; market, crafting, cards, taming, mounts and the crypt; server-side validation and most GM tools.
+Real damage formulas, drop rates and monster AI; spawns for maps other than Mioden and the Twilight Forest; trade and duels; market, crafting, cards, taming, mounts and the crypt; server-side validation and most GM tools.

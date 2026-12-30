@@ -130,8 +130,8 @@ the legs of `guide.ts`, `host/run-bar.ts` shows the destination.
 
 ## Next step
 
-- Owner: try the party in game with two accounts, then Task 2 (guild) of
-  `prompt/GUILD-PARTY-EXP-TASK.md`.
+- Owner: try the party and the guild in game with two accounts, then Task 3
+  (polish and abuse limits) of `prompt/GUILD-PARTY-EXP-TASK.md`.
 - Owner: test Cho'Gath in game; then decide on the reach of big monsters and
   the batch pipeline.
 - Owner: measure GPU % with sleeping windows and the Light preset, then commit.
@@ -207,3 +207,40 @@ order changed; the frames are the ones the client already had.
 - Checked with two real clients in headless Chrome: invite, accept, chat, bars,
   12 + 12 exp together and 16 + 0 apart (level 1 monster, 16 alone), loot rule,
   kick.
+
+## Guild — done 2026-12-30
+
+Task 2 of `prompt/GUILD-PARTY-EXP-TASK.md`. No message id or field order changed;
+the frames are the ones the client already had.
+
+- DB: new tables `guilds` and `guild_members`, migration
+  `drizzle/0002_chemical_mach_iv.sql`. The server applies it by itself on start.
+  A new seed of the game data does not touch them (tested).
+- `packages/protocol/src/guild.ts`: ids, limits, rights, encoders and decoders,
+  moved out of the client's `guild-protocol.ts` and used by both sides.
+- `apps/server/src/game/guild/`: found, invite, accept, decline, kick, leave,
+  disband, hand over, promote, demote, titles, three notices, rank names and
+  rights, guild chat, roster (online, level, map; every 2 s when changed). All
+  rights are checked on the server. All guilds are in memory; a change is written
+  to the DB first, one at a time.
+- Decided without the owner: founding is free (`GUILD_COST`, default 0); at most
+  10 members (the roster frame holds no more); a name has 1 to 10 letters and
+  digits that EUC-KR can hold, single spaces inside, so no Vietnamese accents
+  (titles, notices and rank names may have them); newcomers are Associates;
+  first rights in `guild/data.ts` (vice master: all; elder: invite, remove,
+  notices; the rest: chat and own title, Associates only chat); no waiting time
+  after leaving; 3 invites at once, then one per 5 s; an invitation holds 40 s;
+  5 tries to found, then one per 20 s.
+- Deleting a master's character hands the guild to the highest rank, among equals
+  to who joined first; without other members the guild ends.
+- The client has one message for leaving and disbanding: from the master it
+  disbands. A "Leave guild?" question that was open while the guild was handed
+  over to that player now does nothing instead of disbanding.
+- The roster frame cuts character names to 15 bytes, so a longer name shows cut on
+  the guild page; removing and handing over still work, whisper and party invite
+  from that row do not.
+- The player frame has no guild field, so there is no guild name over heads.
+- The commands `.ginfo` and `.gleave`, only named in an old server text, do not
+  exist; the guild page does both.
+- Checked with two real clients in headless Chrome: found, invite, accept, chat,
+  promote, give a right, remove.

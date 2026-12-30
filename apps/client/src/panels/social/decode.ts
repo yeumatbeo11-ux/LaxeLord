@@ -1,5 +1,15 @@
 import type { Frame } from "@laxelore/protocol/framing.js";
 import {
+  GUILD_MESSAGE,
+  decodeGuildAction,
+  decodeGuildInfo,
+  parseGuildMessage,
+  type GuildAction,
+  type GuildInfo,
+  type GuildInfoMember,
+  type GuildMessage,
+} from "@laxelore/protocol/guild.js";
+import {
   decodeHandshake,
   decodePartyInfo,
   decodePartyMember,
@@ -13,18 +23,15 @@ import {
 import { Reader } from "@laxelore/protocol/reader.js";
 import type { TextCodec } from "@laxelore/protocol/text-codec.js";
 import { decodeMyCharacter, decodePlayer } from "@laxelore/protocol/wire.js";
-import { GUILD_MESSAGE, parseGuildMessage, type GuildMessage } from "./guild-protocol.js";
 import { parseItemLinksMessage, type ItemLinksMessage } from "./item-links.js";
 import { FriendStatus, SocialMessage, type FriendStatusName } from "./protocol.js";
 import { parseWorldMessage, type WorldMessage } from "./world-chat.js";
 
-export type { PartyMember, RequestReply };
+export type { GuildInfoMember, PartyMember, RequestReply };
 
 const SHORT_NAME = 20;
 const FRIEND_STRIDE = 30;
 const MAX_FRIENDS = 25;
-const GUILD_MEMBER_STRIDE = 66;
-const MAX_GUILD_MEMBERS = 10;
 const TRADE_MONEY = 2;
 const MONEY_SET = 1;
 const WARP_SAME_MAP = 2;
@@ -68,17 +75,6 @@ export const FRIEND_CHANGE: Record<number, FriendChange> = {
   6: "updated",
 };
 
-export interface GuildInfoMember {
-  key: number;
-  name: string;
-  title: string;
-  master: boolean;
-  classId: number;
-  level: number;
-  mapId: number;
-  online: boolean;
-}
-
 export interface TradeItem {
   itemId: number;
   count: number;
@@ -105,8 +101,8 @@ export type SocialEvent =
   | { t: "partyTarget"; from: number; on: boolean; objectId: number; mark?: true }
   | { t: "friendList"; friends: Friend[]; blocked: Friend[] }
   | { t: "friend"; change: FriendChange; friend: Friend }
-  | { t: "guildMsg"; type: number; result: number; guildId: number; name: string }
-  | { t: "guildInfo"; id: number; name: string; master: boolean; notice: string; members: GuildInfoMember[] }
+  | ({ t: "guildMsg" } & GuildAction)
+  | ({ t: "guildInfo" } & GuildInfo)
   | { t: "duelStart"; opponentId: number }
   | { t: "duelEnd"; reason: number; winnerId: number }
   | { t: "duelInfo"; key: number; winRate: number; points: number; wins: number; losses: number; name: string }
@@ -183,27 +179,9 @@ export function decodeSocialMessage(frame: Frame, encoding?: TextCodec): SocialE
       return change ? { t: "friend", change, friend: readFriend(r, 24) } : null;
     }
     case SocialMessage.guild:
-      return { t: "guildMsg", type: r.u32(20), result: r.u32(24), guildId: r.u32(28), name: r.text(32, SHORT_NAME) };
+      return { t: "guildMsg", ...decodeGuildAction(r) };
     case SocialMessage.guildInfo:
-      return {
-        t: "guildInfo",
-        id: r.u32(20),
-        name: r.text(24, 16),
-        master: r.u8(40) === 1,
-        notice: r.freeText(41, 60, 180),
-        members: r
-          .list(342, Math.min(r.u8(341), MAX_GUILD_MEMBERS), GUILD_MEMBER_STRIDE, (a) => ({
-            key: r.u32(a + 20),
-            name: r.text(a + 24, 16),
-            title: r.text(a + 40, 20),
-            master: r.u8(a + 60) === 1,
-            classId: r.u8(a + 61),
-            level: r.u8(a + 62),
-            mapId: r.u16(a + 63),
-            online: r.u8(a + 65) === 1,
-          }))
-          .filter((member) => member.key !== 0),
-      };
+      return { t: "guildInfo", ...decodeGuildInfo(r) };
     case SocialMessage.pvpStart:
       return { t: "duelStart", opponentId: r.u32(17) };
     case SocialMessage.pvpEnd:

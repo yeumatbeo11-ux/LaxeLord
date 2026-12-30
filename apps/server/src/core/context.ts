@@ -14,6 +14,8 @@ export type Hook = (s: GameSession) => void | Promise<void>;
 export class Hooks {
   readonly enterWorld: Hook[] = [];
   readonly leaveWorld: Hook[] = [];
+  /** Run before the character is deleted; one that throws keeps it. */
+  readonly deleteCharacter: ((charId: number) => Promise<void>)[] = [];
 
   async run(list: Hook[], s: GameSession): Promise<void> {
     for (const fn of list) {
@@ -69,5 +71,9 @@ export class ServerContext {
 
   onLeaveWorld(fn: Hook): void {
     this.hooks.leaveWorld.push(fn);
+  }
+
+  onDeleteCharacter(fn: (charId: number) => Promise<void>): void {
+    this.hooks.deleteCharacter.push(fn);
   }
 }

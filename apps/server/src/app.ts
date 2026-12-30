@@ -3,6 +3,7 @@ import { openDatabase, type Database } from "./db/client.js";
 import { ServerContext } from "./core/context.js";
 import { registerCore } from "./core/index.js";
 import { registerGame } from "./game/index.js";
+import { guildOf } from "./game/guild/index.js";
 import { checkCustomMonsters } from "./game/monsters/index.js";
 import { listen, type Running } from "./core/server.js";
 
@@ -22,6 +23,7 @@ export async function startApp(opts: { config?: Partial<Config>; database?: Data
   const ctx = new ServerContext(config, database.db);
   registerCore(ctx);
   registerGame(ctx);
+  await guildOf(ctx).load();
   ctx.world.start();
   const running = await listen(ctx, config.port, config.host);
   return {

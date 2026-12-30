@@ -136,7 +136,7 @@ test("a whisper to nobody, party, guild and unknown commands are answered, not r
   assert.equal(await notice(speaker), "You are in no party.");
   say(speaker, ChatType.guild, "hi");
   assert.equal(await notice(speaker), "You are in no guild.");
-  say(speaker, ChatType.normal, ".ginvite Lxfar");
+  say(speaker, ChatType.normal, ".unknown Lxfar");
   assert.equal(await notice(speaker), "You cannot do that now.");
   say(speaker, ChatType.normal, "...");
   assert.equal((await heard(near)).text, "...");

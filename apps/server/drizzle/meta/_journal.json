@@ -15,6 +15,13 @@
       "when": 1798427035329,
       "tag": "0001_domains",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798647407583,
+      "tag": "0002_chemical_mach_iv",
+      "breakpoints": true
     }
   ]
 }

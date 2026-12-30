@@ -132,7 +132,9 @@ export function registerSelect(ctx: ServerContext): void {
         return acc && (await verifyPassword(password, acc.hash)) ? 0 : LoginError.password;
       });
       if (error) return s.send(deleteCharacterResult(s.accountId, error, charId));
-      const ok = await deleteCharacter(ctx.db, s.accountId, charId);
+      const own = await loadCharacter(ctx.db, s.accountId, charId);
+      if (own) for (const fn of ctx.hooks.deleteCharacter) await fn(charId);
+      const ok = own !== undefined && (await deleteCharacter(ctx.db, s.accountId, charId));
       s.send(deleteCharacterResult(s.accountId, ok ? 0 : 1, charId));
     },
     ["select"],

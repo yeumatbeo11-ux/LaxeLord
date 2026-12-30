@@ -1,5 +1,17 @@
 import { formatArgs } from "../../i18n/i18n.js";
 import type { Frame } from "@laxelore/protocol/framing.js";
+import {
+  GUILD_INVITE_PATTERN,
+  GUILD_MAX,
+  GuildActionType,
+  encodeGuildRequest,
+  fitsName,
+  hasRight,
+  letterCount,
+  type GuildRanks,
+  type GuildRequest,
+  type NameLimit,
+} from "@laxelore/protocol/guild.js";
 import type { TextCodec } from "@laxelore/protocol/text-codec.js";
 import { translateServerText } from "../../app/server/server-text.js";
 import { EMOTES } from "../../data/emotes.js";
@@ -17,7 +29,6 @@ import {
   type SocialEvent,
 } from "./decode.js";
 import { enemies } from "./enemies.js";
-import { encodeGuildRequest, fitsName, hasRight, letterCount, type GuildRanks, type NameLimit } from "./guild-protocol.js";
 import { encodeItemLinksMessage, type LinkedItem } from "./item-links.js";
 import { applyLinkNames, plainLinkedText, type LinkSpan } from "./link-text.js";
 import { NO_SIGNS, toggleSign, type PartySigns } from "./party-signs.js";
@@ -46,8 +57,6 @@ const PROMPT_MS = 34000;
 const RECENT_LINES = 12;
 const ASK_AGAIN_MS = 12000;
 const MAX_MONEY = 4294967295;
-
-export const GUILD_INVITE_PATTERN = /^(.+) invites you to the guild (.+)\. Type \.gaccept to join\.$/;
 
 export const sameName = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
 
@@ -313,10 +322,10 @@ export class SocialStore {
         this.#friendChange(event);
         break;
       case "guildMsg":
-        if (event.type === 7 && event.result !== 0) {
+        if (event.type === GuildActionType.found && event.result !== 0) {
           this.#guildPending = true;
           this.guildProblem = text.requestFailed;
-        } else if (event.type === 8 && event.result === 0) {
+        } else if (event.type === GuildActionType.leave && event.result === 0) {
           this.guild = this.ranks = null;
           this.#noticesShown = false;
         }
@@ -434,7 +443,7 @@ export class SocialStore {
         ? this.guild.members.some((member) => sameName(member.name, name))
           ? named(text.inYourGuild)
           : this.mayInviteToGuild
-            ? this.guild.members.length >= (this.ranks?.max ?? 10)
+            ? this.guild.members.length >= (this.ranks?.max ?? GUILD_MAX)
               ? text.guildFull
               : null
             : text.notMaster
@@ -594,16 +603,16 @@ export class SocialStore {
     const fine = limit ? letterCount(name) > 0 && fitsName(name, limit) : name !== "" && [...name].length <= 10 && this.fits(name, 15);
     this.guildProblem = fine ? "" : formatArgs(this.text.guildNameRule, limit?.letters ?? 10);
     if (fine && limit) this.guildAsk({ op: "found", text: name });
-    else if (fine) this.#send(this.#writer.guild(7, this.me?.key ?? 0, 0, name));
+    else if (fine) this.#send(this.#writer.guild(GuildActionType.found, this.me?.key ?? 0, 0, name));
     this.#changed();
     return !this.guildProblem;
   }
 
   leaveGuild(): void {
-    if (this.guild) this.#send(this.#writer.guild(8, this.me?.key ?? 0, this.guild.id));
+    if (this.guild) this.#send(this.#writer.guild(GuildActionType.leave, this.me?.key ?? 0, this.guild.id));
   }
 
-  guildAsk(request: object): void {
+  guildAsk(request: GuildRequest): void {
     this.#send(encodeGuildRequest(request));
   }
 

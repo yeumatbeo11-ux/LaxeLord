@@ -1,4 +1,5 @@
 import type { Frame } from "@laxelore/protocol/framing.js";
+import { GuildFrame, encodeGuildAction } from "@laxelore/protocol/guild.js";
 import {
   PartyMessage,
   PartyRequest,
@@ -38,8 +39,8 @@ export const SocialMessage = {
   partyTarget: PartyMessage.target,
   worldChat: 48140,
   itemLinks: 48150,
-  guild: 304500,
-  guildInfo: 304501,
+  guild: GuildFrame.action,
+  guildInfo: GuildFrame.info,
   tradeStart: 305004,
   tradeCancel: 305006,
   tradeClosed: 305007,
@@ -115,7 +116,7 @@ export class SocialWriter {
   }
 
   guild(type: number, key: number, guildId: number, name = ""): Frame {
-    return { id: SocialMessage.guild, body: this.writer(52).u32(16, key).u32(20, type).u32(28, guildId).text(32, 20, name).body };
+    return { id: SocialMessage.guild, body: encodeGuildAction(this.objectId, { key, type, result: 0, guildId, name }, this.encoding) };
   }
 
   chat(type: number, sender: string, target: string, text: string): Frame {
@@ -146,9 +147,5 @@ export class SocialWriter {
 
   tradeCancel(): Frame {
     return { id: SocialMessage.tradeCancel, body: new Uint8Array() };
-  }
-
-  writer(size: number): Writer {
-    return new Writer(size, this.encoding).header(this.objectId);
   }
 }

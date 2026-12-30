@@ -25,6 +25,8 @@ export interface Config {
   autosaveMs: number;
   announce: string;
   staff: string[];
+  /** Gold that founding a guild costs. */
+  guildCost: number;
   /** World units a player may be ahead of what its speed allows before it is put back. */
   moveSlack: number;
   /** Messages per second one connection may keep up; short bursts may be higher. */
@@ -50,6 +52,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     autosaveMs: 45_000,
     announce: env.ANNOUNCE ?? "Welcome to LaxeLore!",
     staff: (env.STAFF ?? "").split(",").map((n) => n.trim()).filter(Boolean),
+    guildCost: Math.max(0, Math.floor(Number(env.GUILD_COST) || 0)),
     moveSlack: Number(env.MOVE_SLACK) || 300,
     frameRate: Number(env.FRAMES_PER_SECOND) || 60,
     maxBadFrames: Number(env.MAX_BAD_FRAMES) || 20,

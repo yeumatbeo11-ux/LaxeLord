@@ -1,7 +1,18 @@
+import {
+  GUILD_NOTICE_CHARS,
+  GUILD_RANKS as RANKS,
+  GUILD_RANK_NAME_CHARS,
+  GUILD_TITLE_CHARS,
+  GuildRight,
+  hasRight,
+  mayChange,
+  rankOf,
+  type GuildRanks,
+  type GuildRightName,
+} from "@laxelore/protocol/guild.js";
 import { button, el } from "../../ui/dom.js";
 import { formatArgs } from "../../i18n/i18n.js";
 import { ListDrawer, nameForm, smallButton } from "../../hud/parts.js";
-import { GuildRight, hasRight, mayChange, rankOf, type GuildRanks, type GuildRightName } from "./guild-protocol.js";
 import type { Row, RowAction, RowHelpers, SocialContext } from "./social-context.js";
 import type { Guild } from "./social-store.js";
 import { formatHours, guildText, rankName } from "./texts.js";
@@ -15,8 +26,6 @@ export const sameTrimmed = (a: string, b: string): boolean => a.trim().toLowerCa
 export interface GuildRows extends RowHelpers {
   build(rows: Row[]): Node[];
 }
-
-const RANKS = 6;
 
 export class GuildPage {
   ctx: SocialContext;
@@ -157,7 +166,7 @@ export class GuildPage {
 
   #noticeForm(n: number, notice: string): HTMLFormElement {
     const { model } = this.ctx;
-    const form = nameForm(guildText("notice", n), model.text.save, 60, (value) => {
+    const form = nameForm(guildText("notice", n), model.text.save, GUILD_NOTICE_CHARS, (value) => {
       if (value.trim() !== notice) model.guildAsk({ op: "notice", n, text: value.trim() });
       this.#editing = 0;
       this.ctx.redraw();
@@ -219,14 +228,14 @@ export class GuildPage {
   }
 
   #askTitle(key: number, name: string, title: string): void {
-    this.#ask(guildText("title"), [], guildText("titleOf", name), title, 8, null, this.ctx.model.text.save, (text) =>
+    this.#ask(guildText("title"), [], guildText("titleOf", name), title, GUILD_TITLE_CHARS, null, this.ctx.model.text.save, (text) =>
       this.ctx.model.guildAsk({ op: "title", key, text }),
     );
     this.#titleRule();
   }
 
   #titleRule(): void {
-    document.querySelector(".gu-ask .lx-field")?.append(el("small", "", {}, guildText("titleRule", 8)));
+    document.querySelector(".gu-ask .lx-field")?.append(el("small", "", {}, guildText("titleRule", GUILD_TITLE_CHARS)));
   }
 
   #askHandOver(key: number, name: string, ranks: GuildRanks): void {
@@ -261,7 +270,8 @@ export class GuildPage {
     this.ctx.confirm(
       [formatArgs(text.leaveGuildAsk, guild.name), ...this.#wait(ranks.leave)].join(" "),
       text.leaveGuild,
-      () => this.ctx.model.leaveGuild(),
+      // Leaving as the master disbands: who got the guild handed over while this was open has not agreed to that.
+      () => this.ctx.model.guild?.master || this.ctx.model.leaveGuild(),
     );
   }
 
@@ -325,7 +335,7 @@ export class GuildPage {
         return el("label", "gu-right", {}, box, el("span", "", {}, guildText(right)));
       });
       const nameField = iAmMaster
-        ? nameForm(guildText("rankName"), model.text.save, 16, (value) => (model.guildAsk({ op: "name", rank, text: value.trim() }), false))
+        ? nameForm(guildText("rankName"), model.text.save, GUILD_RANK_NAME_CHARS, (value) => (model.guildAsk({ op: "name", rank, text: value.trim() }), false))
         : null;
       if (nameField) nameField.querySelector("input")!.value = rankName(ranks, rank);
       return [
