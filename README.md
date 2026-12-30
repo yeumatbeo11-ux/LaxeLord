@@ -104,4 +104,4 @@ The end-to-end test opens the client in headless Chromium and plays a short sess
 
 ## What is missing
 
-Real damage formulas, drop rates and monster AI; spawns for maps other than Mioden and the Twilight Forest; party, guild, trade and duels; market, crafting, cards, taming, mounts and the crypt; server-side validation and most GM tools.
+Real damage formulas, drop rates and monster AI; spawns for maps other than Mioden and the Twilight Forest; guild, trade and duels; market, crafting, cards, taming, mounts and the crypt; server-side validation and most GM tools.

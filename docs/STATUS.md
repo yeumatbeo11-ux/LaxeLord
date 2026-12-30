@@ -130,6 +130,8 @@ the legs of `guide.ts`, `host/run-bar.ts` shows the destination.
 
 ## Next step
 
+- Owner: try the party in game with two accounts, then Task 2 (guild) of
+  `prompt/GUILD-PARTY-EXP-TASK.md`.
 - Owner: test Cho'Gath in game; then decide on the reach of big monsters and
   the batch pipeline.
 - Owner: measure GPU % with sleeping windows and the Light preset, then commit.
@@ -178,3 +180,30 @@ the legs of `guide.ts`, `host/run-bar.ts` shows the destination.
   hidden; hidden for 150 s 16 kills instead of 2. GPU % is NOT measured.
 - Not known: browser features that freeze or discard tabs (Chrome Memory/Energy
   Saver, Edge sleeping tabs) can still stop a hidden client.
+
+## Party and shared exp — done 2026-12-30
+
+Task 1 of `prompt/GUILD-PARTY-EXP-TASK.md`. No DB change, no message id or field
+order changed; the frames are the ones the client already had.
+
+- `packages/protocol/src/party.ts`: ids, encoders and decoders, moved out of the
+  client's `panels/social/` and used by both sides.
+- `apps/server/src/game/party/`: invite, accept, decline, withdraw, kick, leave,
+  disband, hand over the lead, loot rule (kept and shown only; what it does to
+  drops is Task 3), bars, selected targets and signs, party chat.
+- A member joins only through an invite it accepted on the server; names and
+  keys that a client writes are not trusted.
+- Exp: `EACH_PERCENT` and `SHARE_CELLS` (60) in `party/data.ts`. Sharing are the
+  killer and members online, alive, on the same map and in range; each from its
+  own solo exp (own level reduction), floored, at least 1. Quest kills, gold and
+  drops stay the killer's.
+- Decided without the owner: 60 cells; parties live in memory, a server restart
+  ends them; a party of one is disbanded; offline members stay 5 minutes (also
+  the leader), then count as having left; a leaving leader is followed by the
+  longest-standing member who is online; 3 invites at once, then one per 5 s;
+  an invite holds 40 s.
+- The client has no disband button; the server takes the request (1126) from a
+  leader. The client's "party is full" was at 8 and is now at 6.
+- Checked with two real clients in headless Chrome: invite, accept, chat, bars,
+  12 + 12 exp together and 16 + 0 apart (level 1 monster, 16 alone), loot rule,
+  kick.

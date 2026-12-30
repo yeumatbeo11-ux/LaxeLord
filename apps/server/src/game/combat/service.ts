@@ -8,6 +8,7 @@ import { dieFrame } from "../world/wire.js";
 import { GOLD, type Effect } from "../items/data.js";
 import { weightOf } from "../items/inventory.js";
 import { customMonsters } from "../monsters/index.js";
+import { EACH_PERCENT, partyOf } from "../party/index.js";
 import { bonusOf, loadBonus } from "./stats.js";
 import { combatData, type CombatData } from "./data.js";
 import {
@@ -197,12 +198,14 @@ export class CombatService {
     const c = s.char;
     if (!c) return;
     const at = m.at(now);
+    const sharers = partyOf(this.ctx).sharers(s, m.mapId, at, now);
     this.w.killMonster(m, c.id, now);
     this.monsterNext.delete(m.id);
     const custom = customMonsters.get(m.templateId);
-    const gap = c.level - m.level;
-    const exp = Math.max(1, Math.round((custom?.exp ?? 10 + 6 * m.level) * (gap > 5 ? Math.max(0.1, 1 - 0.1 * (gap - 5)) : 1)));
-    await this.gainExp(s, exp, true);
+    const share = (o: GameSession): Promise<void> => this.gainExp(o, expShare(killExp(o.char!.level, m), sharers.length), true);
+    // Not waited for: another member's slow or failed save must not hold up the killer's drops.
+    for (const o of sharers) if (o !== s) share(o).catch((e: unknown) => console.error("[combat] party exp:", e));
+    await share(s);
     const [least, most] = custom?.gold ?? [m.level * 5, m.level * 10];
     const gold = Math.round(least + this.rng() * (most - least));
     if (gold > 0) this.w.dropItem(m.mapId, at, GOLD, gold, c.id, now);
@@ -229,7 +232,7 @@ export class CombatService {
       return c.level !== was;
     });
     if (!leveled) return;
-    const d = this.derived(s);
+    const d = this.ctx.rules.deriveStats(c);
     c.hp = d.maxHp;
     c.mp = d.maxMp;
     this.ctx.saves.saveSoon(c);
@@ -298,6 +301,15 @@ export class CombatService {
     for (const o of here?.objects.values() ?? []) if (o instanceof MonsterObject && o.target === p) this.w.release(o, now);
   }
 }
+
+/** What a player of that level gets alone: less for each level more than five above the monster. */
+export function killExp(level: number, m: Pick<MonsterObject, "level" | "templateId">): number {
+  const gap = level - m.level;
+  const base = customMonsters.get(m.templateId)?.exp ?? 10 + 6 * m.level;
+  return Math.max(1, Math.round(base * (gap > 5 ? Math.max(0.1, 1 - 0.1 * (gap - 5)) : 1)));
+}
+
+export const expShare = (solo: number, sharing: number): number => Math.max(1, Math.floor((solo * EACH_PERCENT[sharing - 1]!) / 100));
 
 export function untouched(o: MapObject): TargetResult {
   const v = o instanceof MonsterObject ? { hp: o.hp, mp: o.mp } : o instanceof PlayerObject ? { hp: o.look.hp, mp: o.look.mp } : { hp: 0, mp: 0 };

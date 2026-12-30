@@ -1,58 +1,33 @@
 import type { Frame } from "@laxelore/protocol/framing.js";
+import {
+  decodeHandshake,
+  decodePartyInfo,
+  decodePartyMember,
+  decodePartyTarget,
+  decodeRequest,
+  type Handshake,
+  type PartyInfo,
+  type PartyMember,
+  type RequestReply,
+} from "@laxelore/protocol/party.js";
 import { Reader } from "@laxelore/protocol/reader.js";
 import type { TextCodec } from "@laxelore/protocol/text-codec.js";
 import { decodeMyCharacter, decodePlayer } from "@laxelore/protocol/wire.js";
 import { GUILD_MESSAGE, parseGuildMessage, type GuildMessage } from "./guild-protocol.js";
 import { parseItemLinksMessage, type ItemLinksMessage } from "./item-links.js";
-import { FriendStatus, SocialMessage, type FriendStatusName, type Handshake } from "./protocol.js";
+import { FriendStatus, SocialMessage, type FriendStatusName } from "./protocol.js";
 import { parseWorldMessage, type WorldMessage } from "./world-chat.js";
 
+export type { PartyMember, RequestReply };
+
 const SHORT_NAME = 20;
-const LONG_NAME = 28;
 const FRIEND_STRIDE = 30;
 const MAX_FRIENDS = 25;
-const MEMBER_STRIDE = 68;
-const MAX_MEMBERS = 8;
 const GUILD_MEMBER_STRIDE = 66;
 const MAX_GUILD_MEMBERS = 10;
 const TRADE_MONEY = 2;
 const MONEY_SET = 1;
 const WARP_SAME_MAP = 2;
-
-export interface PartyMember {
-  key: number;
-  name: string;
-  objectId: number;
-  mapId: number;
-  level: number;
-  classId: number;
-  state: "dead" | "offline" | "alive";
-  hp: number;
-  maxHp: number;
-  mp: number;
-  maxMp: number;
-  x: number;
-  y: number;
-}
-
-export const readPartyMember = (r: Reader, at: number): PartyMember => {
-  const state = r.u8(at + 39);
-  return {
-    key: r.u32(at),
-    name: r.text(at + 4, SHORT_NAME),
-    objectId: r.u32(at + 24),
-    mapId: r.u16(at + 32),
-    level: r.i16(at + 36),
-    classId: r.u8(at + 38),
-    state: state === 9 ? "dead" : state === 18 ? "offline" : "alive",
-    hp: r.i16(at + 40),
-    maxHp: r.i16(at + 42),
-    mp: r.i16(at + 44),
-    maxMp: r.i16(at + 46),
-    x: r.f32(at + 52),
-    y: r.f32(at + 56),
-  };
-};
 
 export const STATUS_BY_CODE = new Map<number, FriendStatusName>(
   Object.entries(FriendStatus).flatMap(([name, code]) => (name === "online" ? [] : [[code, name as FriendStatusName]])),
@@ -93,17 +68,6 @@ export const FRIEND_CHANGE: Record<number, FriendChange> = {
   6: "updated",
 };
 
-export interface RequestReply {
-  result: number;
-  subtype: number;
-  keyA: number;
-  nameA: string;
-  keyB: number;
-  nameB: string;
-  arg: number;
-  arg2: number;
-}
-
 export interface GuildInfoMember {
   key: number;
   name: string;
@@ -136,7 +100,7 @@ export type SocialEvent =
   | { t: "chat"; objectId: number; type: number; sender: string; target: string; text: string }
   | { t: "handshake"; q: Required<Handshake> }
   | { t: "request"; q: RequestReply }
-  | { t: "partyInfo"; partyId: number; loot: number; live: boolean; members: PartyMember[] }
+  | ({ t: "partyInfo" } & PartyInfo)
   | { t: "partyMember"; member: PartyMember }
   | { t: "partyTarget"; from: number; on: boolean; objectId: number; mark?: true }
   | { t: "friendList"; friends: Friend[]; blocked: Friend[] }
@@ -199,54 +163,19 @@ export function decodeSocialMessage(frame: Frame, encoding?: TextCodec): SocialE
         text: r.freeText(84, 64, r.size - 84),
       };
     case SocialMessage.handshake:
-      return {
-        t: "handshake",
-        q: {
-          result: r.u32(16),
-          type: r.u32(20),
-          senderKey: r.u32(24),
-          senderName: r.text(28, LONG_NAME),
-          targetKey: r.u32(56),
-          targetName: r.text(60, LONG_NAME),
-          stage: r.u32(88),
-          bet: r.u32(92),
-          flags: r.u32(96),
-        },
-      };
+      return { t: "handshake", q: decodeHandshake(r) };
     case SocialMessage.request:
-      return r.size < 96
-        ? null
-        : {
-            t: "request",
-            q: {
-              result: r.u32(16),
-              subtype: r.u32(20),
-              keyA: r.u32(24),
-              nameA: r.text(28, LONG_NAME),
-              keyB: r.u32(56),
-              nameB: r.text(60, LONG_NAME),
-              arg: r.u32(88),
-              arg2: r.u32(92),
-            },
-          };
+      return r.size < 96 ? null : { t: "request", q: decodeRequest(r) };
     case SocialMessage.partyInfo:
-      return {
-        t: "partyInfo",
-        partyId: r.u32(20),
-        loot: r.u8(24),
-        live: r.u8(25) === 1,
-        members: r.list(28, Math.min(r.u32(16), MAX_MEMBERS), MEMBER_STRIDE, (a) => readPartyMember(r, a)),
-      };
-    case SocialMessage.rosterInfo:
-      return r.i16(16) === 1120 ? { t: "partyMember", member: readPartyMember(r, 20) } : null;
-    case SocialMessage.partyTarget:
-      return {
-        t: "partyTarget",
-        from: r.u32(8),
-        on: !!(r.u8(16) & 1),
-        objectId: r.u32(17),
-        ...(!!(r.u8(16) & 2) && { mark: true as const }),
-      };
+      return { t: "partyInfo", ...decodePartyInfo(r) };
+    case SocialMessage.rosterInfo: {
+      const member = decodePartyMember(r);
+      return member && { t: "partyMember", member };
+    }
+    case SocialMessage.partyTarget: {
+      const { mark, ...target } = decodePartyTarget(r);
+      return { t: "partyTarget", ...target, ...(mark && { mark }) };
+    }
     case SocialMessage.friendList:
       return { t: "friendList", friends: readFriendList(r, 20), blocked: readFriendList(r, 774) };
     case SocialMessage.friendUpdate: {

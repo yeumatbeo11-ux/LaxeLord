@@ -65,8 +65,8 @@ test("in the world: empty, short and all-ones messages change nothing and end no
   const p = await join(server, "secfuzz", { money: 500, statPoints: 5, bag: [[POTION, 3]] });
   const was = await state(server, p);
   const ids = [
-    3200, 3202, 3205, 33600, 33603, 34003, 34005, 34015, 34017, 34020, 34027, 34033, 34034, 34035, 34036, 34044, 34045, 34057, 34065, 34066,
-    48120, 48191, 48270, 48271, 0, 0xffffffff,
+    3200, 3202, 3205, 33600, 33603, 34003, 34005, 34015, 34017, 34019, 34020, 34027, 34033, 34034, 34035, 34036, 34044, 34045, 34057, 34065, 34066,
+    34075, 48120, 48191, 48270, 48271, 0, 0xffffffff,
   ];
   const bodies = [new Uint8Array(), new Uint8Array(3), new Uint8Array(14), new Uint8Array(20), new Uint8Array(1000).fill(0xff)];
   for (const id of ids) {

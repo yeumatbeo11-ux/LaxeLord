@@ -29,6 +29,7 @@ import {
   HandshakeStage,
   HandshakeType,
   LootRule,
+  PARTY_MAX,
   SocialRequest,
   SocialWriter,
   TradeResult,
@@ -420,7 +421,7 @@ export class SocialStore {
           ? this.party.members.some((member) => sameName(member.name, name))
             ? named(text.inYourParty)
             : this.isLeader
-              ? this.party.members.length + 1 >= 8
+              ? this.party.members.length + 1 >= PARTY_MAX
                 ? text.partyFull
                 : null
               : text.notLeader

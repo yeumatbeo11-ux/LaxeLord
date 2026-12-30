@@ -45,6 +45,12 @@ export class ServerContext {
     this.saves = new CharacterSaves(db);
   }
 
+  /** The player in the world with that name, in any letter case. */
+  inWorld(name: string): GameSession | undefined {
+    const wanted = name.toLowerCase();
+    return [...this.online.values()].find((o) => o.phase === "world" && o.char?.name.toLowerCase() === wanted);
+  }
+
   on(id: number, fn: GameHandler, phases?: readonly Phase[]): void {
     this.registry.game(id, fn, phases);
   }
