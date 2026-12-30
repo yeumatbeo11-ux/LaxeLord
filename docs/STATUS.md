@@ -141,3 +141,13 @@ the legs of `guide.ts`, `host/run-bar.ts` shows the destination.
 - Main session orchestrates only; all search → file-scout, all edits →
   opus-coder. No Sonnet worker (main session is Sonnet).
 - Owner approves protocol-id, DB-schema-shape, and balance-number changes.
+
+## 2026-12-30 — item pickup fix, smaller Cho'Gath (uncommitted)
+
+- Ground items could not be picked up: the client sends `updateItem`
+  ground -> bag, which the server dropped. It now shares the gold pickup code
+  and guards. No protocol change.
+- Cho'Gath: height 4.7 -> 3.2 cells, GLB 916 KB -> 125 KB
+  (`tools/convert-monster.mjs`). Not yet checked in the live game.
+- Seen, not fixed: the shown bag weight is not refreshed after a pickup.
+- Open: per-monster `reach` field (large monsters overlap the player).

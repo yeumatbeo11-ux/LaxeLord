@@ -28,15 +28,60 @@ export function register(ctx: ServerContext): void {
   const slotOf = (s: GameSession, p: Place): ItemSlot => ({ owner: s.charId, container: p.box, slot: p.slot, item: p.item });
   const cools = (s: GameSession) => s.state("items.cools", () => new Map<number, number>());
 
+  /** Puts what lies on the ground in the bag, for gold and items alike; returns an error code, 0 when it worked. */
+  const pickUp = async (s: GameSession, c: NonNullable<GameSession["char"]>, objectId: number): Promise<number> => {
+    if (c.hp <= 0) return Err.cannot;
+    const p = w.standing(s);
+    const g = w.object(objectId);
+    if (!p || !(g instanceof GroundObject) || g.claimed || g.mapId !== p.mapId) return Err.gone;
+    const now = w.now();
+    const at = p.at(now);
+    const there = g.at(now);
+    if (Math.hypot(at.x - there.x, at.y - there.y) > PICK_REACH) return Err.tooFar;
+    if (g.ownerId && g.ownerId !== c.id && now - g.droppedAt < OWNER_MS) return Err.cannot;
+    if (g.itemId === GOLD) {
+      c.money += g.count;
+      s.sendAll([
+        moneyFrame(c.id, c.money),
+        itemUpdate(c.id, ItemOp.picked, 0, EMPTY_SLOT, { owner: c.id, container: GROUND, slot: 0, item: null }),
+      ]);
+      w.removeObject(g);
+      return 0;
+    }
+    g.claimed = true;
+    let placed: Place[] | null;
+    try {
+      const data = await itemData(ctx);
+      placed = await ctx.saves.transact(c, async ({ db }) => (await Inventory.open(db, c.id, data)).add(g.itemId, g.count));
+    } catch (e) {
+      console.error("[items] pick up:", e);
+      g.claimed = false;
+      return Err.cannot;
+    }
+    if (!placed) {
+      g.claimed = false;
+      return Err.noRoom;
+    }
+    s.sendAll(placed.map((pl) => itemUpdate(c.id, ItemOp.picked, 0, EMPTY_SLOT, slotOf(s, pl))));
+    w.removeObject(g);
+    return 0;
+  };
+
   ctx.on(ItemMessage.updateItem, async (s, r) => {
     const u = decodeItemUpdate(r);
     const c = s.char;
-    const boxes = new Set<number>([Box.bag, Box.equipment]);
-    if (!c || u.op !== ItemOp.move || !boxes.has(u.from.container) || !boxes.has(u.to.container)) return false;
+    if (!c || u.op !== ItemOp.move) return false;
     const fail = (error: number): true => {
       s.send(itemUpdate(c.id, ItemOp.moved, error, u.from, u.to));
       return true;
     };
+    if (u.from.container === GROUND && u.to.container === Box.bag) {
+      // The slot asked for is ignored: the client always names slot 0.
+      const error = u.to.owner === c.id ? await pickUp(s, c, u.from.owner) : Err.cannot;
+      return error ? fail(error) : true;
+    }
+    const boxes = new Set<number>([Box.bag, Box.equipment]);
+    if (!boxes.has(u.from.container) || !boxes.has(u.to.container)) return false;
     if (u.from.owner !== c.id || u.to.owner !== c.id) return fail(Err.cannot);
     const inv = await open(s);
     const have = inv.item(u.from.container, u.from.slot);
@@ -94,44 +139,8 @@ export function register(ctx: ServerContext): void {
   ctx.on(ItemMessage.moveMoney, async (s, r) => {
     const c = s.char;
     if (!c || r.u16(16) !== MoneyKind.pickUp) return false;
-    const fail = (code: number): true => {
-      s.send(errorCode(c.id, ItemMessage.moveMoney, code));
-      return true;
-    };
-    if (c.hp <= 0) return fail(Err.cannot);
-    const p = w.standing(s);
-    const g = w.object(r.u32(18));
-    if (!p || !(g instanceof GroundObject) || g.claimed || g.mapId !== p.mapId) return fail(Err.gone);
-    const now = w.now();
-    const at = p.at(now);
-    const there = g.at(now);
-    if (Math.hypot(at.x - there.x, at.y - there.y) > PICK_REACH) return fail(Err.tooFar);
-    if (g.ownerId && g.ownerId !== c.id && now - g.droppedAt < OWNER_MS) return fail(Err.cannot);
-    if (g.itemId === GOLD) {
-      c.money += g.count;
-      s.sendAll([
-        moneyFrame(c.id, c.money),
-        itemUpdate(c.id, ItemOp.picked, 0, EMPTY_SLOT, { owner: c.id, container: GROUND, slot: 0, item: null }),
-      ]);
-      w.removeObject(g);
-      return true;
-    }
-    g.claimed = true;
-    let placed: Place[] | null;
-    try {
-      const data = await itemData(ctx);
-      placed = await ctx.saves.transact(c, async ({ db }) => (await Inventory.open(db, c.id, data)).add(g.itemId, g.count));
-    } catch (e) {
-      console.error("[items] pick up:", e);
-      g.claimed = false;
-      return fail(Err.cannot);
-    }
-    if (!placed) {
-      g.claimed = false;
-      return fail(Err.noRoom);
-    }
-    s.sendAll(placed.map((pl) => itemUpdate(c.id, ItemOp.picked, 0, EMPTY_SLOT, slotOf(s, pl))));
-    w.removeObject(g);
+    const error = await pickUp(s, c, r.u32(18));
+    if (error) s.send(errorCode(c.id, ItemMessage.moveMoney, error));
     return true;
   });
 }

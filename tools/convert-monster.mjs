@@ -5,16 +5,18 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { Format, NodeIO, getBounds } from "@gltf-transform/core";
 import { ALL_EXTENSIONS, EXTTextureWebP } from "@gltf-transform/extensions";
-import { dedup, meshopt, prune, resample, weld } from "@gltf-transform/functions";
+import { dedup, meshopt, prune, weld } from "@gltf-transform/functions";
 import { MeshoptDecoder, MeshoptEncoder } from "meshoptimizer";
 import sharp from "sharp";
 
 const TEXTURE_MAX = 512;
+const STILL_TOLERANCE = 1e-4;
 /** Sequence numbers the client plays: MONSTER_SEQ in apps/client/src/game/sim/anim.ts. */
 const SEQUENCES = {
   1: { name: "idle", loop: true, from: "Idle1", needed: true },
   2: { name: "idle2", loop: true, from: "Idle2" },
-  6: { name: "walk", loop: true, from: "Run" },
+  // No clip of its own by default: the client plays 8 when there is none (FALLBACK in engine/render/animator.ts).
+  6: { name: "walk", loop: true },
   8: { name: "run", loop: true, from: "Run", needed: true },
   10: { name: "hit", loop: false },
   11: { name: "hit_critical", loop: false },
@@ -26,6 +28,59 @@ const fail = (message) => {
   console.error(message);
   process.exit(1);
 };
+
+/** Bones that hold still for a whole clip get that pose as their rest pose, and the clip needs no key frames for them. */
+function dropStillChannels(doc) {
+  const animations = doc.getRoot().listAnimations();
+  const byTarget = new Map();
+  for (const animation of animations) {
+    for (const channel of animation.listChannels()) {
+      const node = channel.getTargetNode();
+      const path = channel.getTargetPath();
+      if (!node || path === "weights") continue;
+      const output = channel.getSampler().getOutput();
+      const first = output.getElement(0, []);
+      const isStill = (value) => value.every((v, i) => Math.abs(v - first[i]) <= STILL_TOLERANCE);
+      let still = channel.getSampler().getInterpolation() !== "CUBICSPLINE";
+      for (let i = 1; still && i < output.getCount(); i++) still = isStill(output.getElement(i, []));
+      const targets = byTarget.get(node) ?? byTarget.set(node, new Map()).get(node);
+      if (!targets.has(path)) targets.set(path, []);
+      targets.get(path).push({ animation, channel, isStill: still ? isStill : null, first });
+    }
+  }
+  const endOf = (channel) => channel.getSampler().getInput().getMax([])[0];
+  for (const [node, targets] of byTarget) {
+    for (const [path, uses] of targets) {
+      const still = uses.filter((use) => use.isStill);
+      const key = `${path[0].toUpperCase()}${path.slice(1)}`;
+      // A clip without this channel already relies on the rest pose, so then it must stay as it is.
+      if (still.length && uses.length === animations.length) {
+        const sameAs = (use) => still.filter((other) => use.isStill(other.first)).length;
+        node[`set${key}`](still.reduce((best, use) => (sameAs(use) > sameAs(best) ? use : best)).first);
+      }
+      for (const { animation, channel, isStill } of still) {
+        // The last key frame of a clip is its length for the client.
+        const keepsLength = animation.listChannels().some((other) => other !== channel && endOf(other) >= endOf(channel));
+        if (!isStill(node[`get${key}`]()) || !keepsLength) continue;
+        channel.getSampler().dispose();
+        channel.dispose();
+      }
+    }
+  }
+}
+
+/** Leaves out what is only the glTF default or notes from the source file; the client downloads the JSON uncompressed. */
+function trimJson(json) {
+  for (const accessor of json.accessors) {
+    if (!accessor.normalized) delete accessor.normalized;
+    if (!accessor.byteOffset) delete accessor.byteOffset;
+  }
+  for (const { samplers } of json.animations) for (const s of samplers) if (s.interpolation === "LINEAR") delete s.interpolation;
+  for (const node of json.nodes) {
+    delete node.extras;
+    for (const key of ["translation", "rotation", "scale"]) if (node[key]) node[key] = node[key].map((v) => Number(v.toPrecision(7)));
+  }
+}
 
 const { values: args, positionals } = parseArgs({
   allowPositionals: true,
@@ -96,7 +151,8 @@ for (const [seq, { from, seconds }] of [...wanted].sort(([a], [b]) => a - b)) {
   const duration = Number((length * rate).toFixed(4));
   clips.push({ name, src: from, duration, loop, sequence: seq, attackTimesMs: seq === 13 ? [hitMs] : [] });
 }
-for (const clip of found.values()) clip.dispose();
+// Disposing only the clip would leave its samplers, and they keep the unused key frames in the file.
+for (const clip of found.values()) for (const part of [...clip.listChannels(), ...clip.listSamplers(), clip]) part.dispose();
 for (const seq of [10, 11]) if (!wanted.has(seq)) console.log(`no clip for ${seq} (${SEQUENCES[seq].name}): the monster will not flinch`);
 
 // Textures go to files of their own: the client loads them by address and ignores pictures inside the GLB.
@@ -130,9 +186,16 @@ const wrapper = doc.createNode(id).setScale([scale, scale, scale]).setRotation([
 for (const node of scene.listChildren()) wrapper.addChild(node);
 scene.addChild(wrapper);
 
-await doc.transform(dedup(), resample(), weld(), prune(), meshopt({ encoder: MeshoptEncoder, level: "medium" }));
+// No resample(): bones then stop sharing one list of key times per clip, and the file grows (Cho'Gath: 125 -> 143 KB).
+await doc.transform(dropStillChannels, dedup(), weld(), prune(), meshopt({ encoder: MeshoptEncoder, level: "high" }));
+for (const { sequence, duration } of clips) {
+  const animation = root.listAnimations().find((a) => a.getName() === String(sequence));
+  const end = Math.max(...animation.listSamplers().map((s) => s.getInput().getMax([])[0]));
+  if (Math.abs(end - duration) > 0.001) fail(`clip ${sequence} would end at ${end} s instead of ${duration} s`);
+}
 
 const { json, resources } = await io.writeJSON(doc, { format: Format.GLTF, basename: id });
+trimJson(json);
 const binUri = json.buffers[0].uri;
 delete json.buffers[0].uri;
 const pad = (bytes, fill) => Buffer.concat([bytes, Buffer.alloc((4 - (bytes.length % 4)) % 4, fill)]);

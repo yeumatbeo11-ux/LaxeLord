@@ -205,6 +205,34 @@ test("player script on our own server", { timeout: 900_000 }, async (t) => {
     assert.ok(money > money0);
   });
 
+  await t.test("pick up items: by a click, and with auto attack", async () => {
+    const w = worldOf(app.ctx);
+    const { player } = [...w.viewers.values()][0]!;
+    const count = async (id: number): Promise<number> => (await bag()).bag.reduce((n, [, it, c]) => (it === id ? n + c : n), 0);
+    const drop = async (itemId: number, cells: number): Promise<number> => {
+      const { x, y } = player.at(w.now());
+      const { id } = w.dropItem(player.mapId, { x: x + cells * 25, y }, itemId, 1, 0)!;
+      await until("the item in sight", () => store<boolean>("(s, o) => s.groundHas(o)", id));
+      return id;
+    };
+    const [hp, mp] = POTIONS as [number, number];
+    const picked = (itemId: number, had: number, id: number, ms?: number): Promise<boolean> =>
+      until(`item ${itemId} in the bag`, async () => (await count(itemId)) === had + 1 && !(await store<boolean>("(s, o) => s.groundHas(o)", id)), ms);
+
+    const [hadHp, hadMp] = [await count(hp), await count(mp)];
+    const clicked = await drop(hp, 0);
+    await page.evaluate((id) => (globalThis as any).laxe.game.host.tap(id), clicked);
+    await picked(hp, hadHp, clicked);
+
+    const setLoot = (on: boolean): Promise<void> => page.evaluate((on) => void ((globalThis as any).laxe.game.host.auto.loot.on = on), on);
+    await setLoot(true);
+    const auto = await drop(mp, 4);
+    await g.key("KeyZ");
+    await picked(mp, hadMp, auto, 60_000);
+    await g.key("KeyZ");
+    await setLoot(false);
+  });
+
   await t.test("auto attack kills on its own until the player walks", async () => {
     const auto = (): Promise<{ on: boolean; target: number | null; shown: boolean }> =>
       page.evaluate(() => {

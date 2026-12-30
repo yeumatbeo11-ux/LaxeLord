@@ -2,7 +2,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import type { Frame } from "@laxelore/protocol/framing.js";
 import { ClientMessage } from "@laxelore/protocol/ids.js";
-import { GOLD_ITEM_ID, MoneyMove, encodeMoveMoney } from "@laxelore/protocol/item-codec.js";
+import { Container, GOLD_ITEM_ID, MoneyMove, decodeItemUpdate, encodeMoveItem, encodeMoveMoney, makeItem } from "@laxelore/protocol/item-codec.js";
 import { Reader } from "@laxelore/protocol/reader.js";
 import { ProcessRequest, encodeAttack, encodeMove, encodeProcessRequest, encodeWarp } from "@laxelore/protocol/wire.js";
 import { Writer } from "@laxelore/protocol/writer.js";
@@ -33,6 +33,14 @@ const go = (p: Player, x: number, y: number, id: number = ClientMessage.SetTarge
 });
 const cross = (p: Player, map: number): Frame => ({ id: CROSS, body: new Writer(24).header(p.id).u32(16, map).body });
 const pick = (p: Player, objectId: number): Frame => encodeMoveMoney(p.id, MoneyMove.pickUp, objectId);
+/** What the client sends for anything but gold. */
+const pickItem = (p: Player, objectId: number, itemId = POTION, count = 3): Frame =>
+  encodeMoveItem(
+    p.id,
+    { owner: objectId, container: Container.ground, slot: 0, item: makeItem(itemId, count) },
+    { owner: p.id, container: Container.bag, slot: 0, item: null },
+  );
+const updates = (out: Frame[]) => out.filter((f) => f.id === 34034).map((f) => decodeItemUpdate(new Reader(f)));
 const errors = (out: Frame[]): Frame[] => out.filter((f) => f.id === 34050);
 
 test("a jump, a place off the map and a place that is no number leave the player where it was", async (t) => {
@@ -160,6 +168,46 @@ test("the ground: gold and items asked for twice, by two players at once, are gi
   assert.deepEqual([w.object(gold.id), w.object(item.id)], [undefined, undefined]);
   a.c.close();
   b.c.close();
+});
+
+test("the ground: an item moved to the bag lands there once and leaves the ground", async () => {
+  const p = await join(server, "secmove", { at: [300, 300], bag: [[POTION, 2]] });
+  const g = w.dropItem(MIODEN, where(p), POTION, 3, p.id)!;
+  const out = await ask(p.c, pickItem(p, g.id), pickItem(p, g.id));
+  const [got, again] = updates(out);
+  assert.deepEqual([got!.op, got!.error], [9, 0]);
+  assert.deepEqual(got!.to, { owner: p.id, container: Container.bag, slot: 0, item: makeItem(POTION, 5) });
+  assert.equal(again!.error, 54, "it is gone by the second time");
+  assert.ok(out.some((f) => f.id === 33512 && new Reader(f).u32(16) === g.id), "the client is told the ground is empty");
+  assert.equal(w.object(g.id), undefined);
+  assert.deepEqual((await state(server, p)).items.map((i) => [i.slot, i.itemId, i.count]), [[0, POTION, 5]]);
+  p.c.close();
+});
+
+test("the ground: a refused move to the bag says why and changes nothing", async () => {
+  const p = await join(server, "secmoveno", { at: [300, 300] });
+  const full = await join(server, "secfull", { at: [300, 300], bag: Array.from({ length: 60 }, () => [2123001, 1]) });
+  const here = where(p);
+  const far = w.dropItem(MIODEN, { x: here.x + 9 * CELL, y: here.y }, POTION, 3, 0)!;
+  const owned = w.dropItem(MIODEN, here, POTION, 3, full.id)!;
+  const free = w.dropItem(MIODEN, here, POTION, 3, 0)!;
+  const refused = async (who: Player, id: number, error: number, what: string): Promise<void> => {
+    const was = await state(server, who);
+    assert.deepEqual(updates(await ask(who.c, pickItem(who, id))).map((u) => u.error), [error], what);
+    assert.deepEqual(await state(server, who), was, what);
+  };
+  await refused(p, far.id, 40, "too far");
+  await refused(p, owned.id, 103, "someone else's");
+  await refused(p, full.id, 54, "a player");
+  await refused(full, free.id, 123, "a full bag");
+  combatOf(server.app.ctx).setVitals(p.s, 0, 0);
+  await refused(p, free.id, 103, "dead");
+  for (const g of [far, owned, free]) {
+    assert.deepEqual([w.object(g.id), g.claimed], [g, false], "still there for others");
+    w.removeObject(g);
+  }
+  p.c.close();
+  full.c.close();
 });
 
 test("one swing that names the same monster 32 times hits it once", async () => {
