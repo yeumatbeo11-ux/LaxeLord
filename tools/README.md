@@ -1,5 +1,7 @@
 # tools
 
+Adding a custom monster from start to finish: [CUSTOM-MONSTERS.md](CUSTOM-MONSTERS.md).
+
 ## convert-monster.mjs
 
 Turns one source GLB into a monster the client can load. Run it from the repo

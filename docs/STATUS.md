@@ -151,3 +151,4 @@ the legs of `guide.ts`, `host/run-bar.ts` shows the destination.
   (`tools/convert-monster.mjs`). Not yet checked in the live game.
 - Seen, not fixed: the shown bag weight is not refreshed after a pickup.
 - Open: per-monster `reach` field (large monsters overlap the player).
+- Guide for adding custom monsters: `tools/CUSTOM-MONSTERS.md`.
