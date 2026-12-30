@@ -107,8 +107,31 @@ the legs of `guide.ts`, `host/run-bar.ts` shows the destination.
   Island cannot be reached, and auto-run says so.
 - Stuck for 4 s: one step aside, then it stops with the place.
 
+## Custom monsters and the Cho'Gath prototype — done 2026-12-30 (not committed)
+
+`prompt/PROTOTYPE-TASK.md`. No protocol or DB schema change.
+
+- `tools/convert-monster.mjs` (how-to in `tools/README.md`) converts one GLB
+  into `gamedata/` and registers it in the manifest. New root dev packages,
+  approved by the owner: @gltf-transform/core, /extensions, /functions,
+  meshoptimizer, sharp.
+- `apps/server/src/game/monsters/custom-monsters.json` is laid over the seeded
+  monsters when the server reads them (level, HP, attack, defense, exp, gold,
+  drops, spawns). The server does not start with a bad entry. The client asks
+  `GET /api/custom-monsters` for name, level and model.
+- Cho'Gath: template 10900, model 51900100, level 5, 4.7 cells high, spawns on
+  Mioden near [352, 430]. HP 180, attack 10, defense 2 are below the usual
+  level 5 (275, 19, 8), so that a new character wins; exp 40 and gold 25-50 are
+  the usual ones.
+- Limits: HP at most 65535 (16 bits in the protocol). Monsters fight from 1.5
+  cells whatever their size, so a player stands inside a big model.
+- Tests run without the custom monsters (`startTestServer` clears them); e2e
+  has them.
+
 ## Next step
 
+- Owner: test Cho'Gath in game; then decide on the reach of big monsters and
+  the batch pipeline.
 - Owner: test the auto panel and auto-run in game, then commit.
 - Owner: answer `docs/proposals/`, restart the dev server, test in game,
   merge `roadmap` into `main`.

@@ -5,6 +5,7 @@ import { startApp, type App } from "../src/app.js";
 import { openDatabase, type Db } from "../src/db/client.js";
 import { seedAccount, seedGameData } from "../src/db/seed-data.js";
 import { loadConfig, type Config } from "../src/config.js";
+import { customMonsters } from "../src/game/monsters/index.js";
 
 export const ACCOUNT = "test";
 export const PASSWORD = "laxelore";
@@ -17,6 +18,8 @@ export interface TestServer {
 
 export async function startTestServer(config: Partial<Config> = {}): Promise<TestServer> {
   process.env.LOG_UNHANDLED = "0";
+  // The tests know the original world; custom-monsters.json changes with every monster the owner adds.
+  customMonsters.clear();
   const database = await openDatabase({ dataDir: "memory" });
   await database.migrate();
   await seedGameData(database.db, loadConfig().cacheDir);

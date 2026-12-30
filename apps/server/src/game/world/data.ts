@@ -3,6 +3,7 @@ import { asc, eq } from "drizzle-orm";
 import type { Db } from "../../db/client.js";
 import { mapGates, mapNpcs, mapSpawns, maps, portals } from "./schema.js";
 import { monsterTemplates } from "../combat/schema.js";
+import { customMonsters, customSpawns } from "../monsters/index.js";
 
 export interface Patrol {
   points: [number, number][];
@@ -44,7 +45,8 @@ export interface MapData {
   rect: number[] | null;
   npcs: { npcId: number; x: number; y: number }[];
   gates: { rect: number[]; toMap: number; toX: number; toY: number }[];
-  spawns: { monsterId: number; x: number; y: number; radius: number }[];
+  /** Custom ones are used as they are, even when the original places of that monster were observed. */
+  spawns: { monsterId: number; x: number; y: number; radius: number; custom?: boolean }[];
   observed: ObservedMap | undefined;
 }
 
@@ -62,7 +64,10 @@ export async function loadMap(db: Db, id: number): Promise<MapData | undefined> 
     rect: m.rect,
     npcs: npcs.map((n) => ({ npcId: n.npcId, x: n.x, y: n.y })),
     gates: gates.map((g) => ({ rect: g.rect, toMap: g.toMap, toX: g.toX, toY: g.toY })),
-    spawns: spawns.map((s) => ({ monsterId: s.monsterId, x: s.x, y: s.y, radius: s.radius })),
+    spawns: [
+      ...spawns.map((s) => ({ monsterId: s.monsterId, x: s.x, y: s.y, radius: s.radius })),
+      ...customSpawns(id).map((s) => ({ monsterId: s.monsterId, x: s.x, y: s.y, radius: s.radius, custom: true })),
+    ],
     observed: observed.maps[id],
   };
 }
@@ -74,7 +79,7 @@ export async function loadPortals(db: Db): Promise<Map<number, PortalData>> {
 
 export async function loadMonsterLevels(db: Db): Promise<Map<number, number>> {
   const rows = await db.select({ id: monsterTemplates.id, level: monsterTemplates.level }).from(monsterTemplates);
-  return new Map(rows.map((r) => [r.id, r.level]));
+  return new Map([...rows, ...[...customMonsters.values()].map((m) => ({ id: m.templateId, level: m.level }))].map((r) => [r.id, r.level]));
 }
 
 const HP_BY_LEVEL: Record<number, number> = {
@@ -84,6 +89,8 @@ const HP_BY_LEVEL: Record<number, number> = {
 
 export function monsterVitals(templateId: number, level: number): Vitals {
   const seen = observed.monsters[templateId];
+  const custom = customMonsters.get(templateId);
+  if (custom) return { mp: 0, moveSpeed: 40, attackSpeed: 1200, ...seen, hp: custom.hp };
   if (seen) return seen;
   const hp = HP_BY_LEVEL[level] ?? Math.round(1.5 * level * level + 34.5 * level + 64);
   return { hp, mp: 0, moveSpeed: 40, attackSpeed: 1200 };

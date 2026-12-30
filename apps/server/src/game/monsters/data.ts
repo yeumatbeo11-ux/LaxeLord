@@ -1,0 +1,144 @@
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import type { Db } from "../../db/client.js";
+import { itemTemplates } from "../items/schema.js";
+import { maps } from "../world/schema.js";
+
+export interface CustomSpawn {
+  mapId: number;
+  /** In cells, like the seeded spawns. */
+  x: number;
+  y: number;
+  /** Also decides how many: one monster per 4 cells, at least 1 and at most 16. */
+  radius: number;
+}
+
+export interface CustomMonster {
+  templateId: number;
+  name: string;
+  level: number;
+  modelId: number;
+  hp: number;
+  /** Before the player's defense, and a hit always takes at least 1; other monsters have 4 + 3 * level. */
+  atk: number;
+  /** Taken off every hit; other monsters have 2 * level - 2. */
+  def: number;
+  /** For a player up to 5 levels above; less beyond that. */
+  exp: number;
+  /** Least and most. */
+  gold: [number, number];
+  /** Rate is the chance per kill, 0 to 1. These replace the seeded drops. */
+  drops: { itemId: number; rate: number }[];
+  spawns: CustomSpawn[];
+}
+
+type Json = Record<string, unknown>;
+
+const FILE = "custom-monsters.json";
+const MAX_LEVEL = 32_767;
+const MAX_INT = 2 ** 31 - 1;
+/** The create and attack messages carry a monster's HP in 16 bits. */
+const MAX_HP = 65_535;
+
+function record(value: unknown, keys: string[], where: string): Json {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error(`${where} is not an object`);
+  // A misspelled field would otherwise be ignored without a word.
+  for (const k of Object.keys(value)) if (!keys.includes(k)) throw new Error(`${where}: unknown field "${k}"`);
+  return value as Json;
+}
+
+function list(value: unknown, where: string): unknown[] {
+  if (!Array.isArray(value)) throw new Error(`${where} is not a list`);
+  return value;
+}
+
+function number(value: unknown, where: string, min: number, max: number): number {
+  if (typeof value !== "number" || !(value >= min && value <= max)) throw new Error(`${where} must be a number from ${min} to ${max}, not ${JSON.stringify(value)}`);
+  return value;
+}
+
+function integer(value: unknown, where: string, min: number, max = MAX_INT): number {
+  if (!Number.isInteger(value)) throw new Error(`${where} must be a whole number, not ${JSON.stringify(value)}`);
+  return number(value, where, min, max);
+}
+
+const FIELDS = ["templateId", "name", "level", "modelId", "hp", "atk", "def", "exp", "gold", "drops", "spawns"];
+
+function parseMonster(value: unknown, at: number): CustomMonster {
+  const where = `${FILE}[${at}]`;
+  const m = record(value, FIELDS, where);
+  if (typeof m.name !== "string" || !m.name.trim()) throw new Error(`${where}.name is missing`);
+  const gold = list(m.gold, `${where}.gold`);
+  if (gold.length !== 2) throw new Error(`${where}.gold must be [least, most]`);
+  const least = integer(gold[0], `${where}.gold[0]`, 0);
+  return {
+    templateId: integer(m.templateId, `${where}.templateId`, 1),
+    name: m.name,
+    level: integer(m.level, `${where}.level`, 1, MAX_LEVEL),
+    modelId: integer(m.modelId, `${where}.modelId`, 1),
+    hp: integer(m.hp, `${where}.hp`, 1, MAX_HP),
+    atk: integer(m.atk, `${where}.atk`, 0),
+    def: integer(m.def, `${where}.def`, 0),
+    exp: integer(m.exp, `${where}.exp`, 1),
+    gold: [least, integer(gold[1], `${where}.gold[1]`, least)],
+    drops: list(m.drops, `${where}.drops`).map((d, i) => {
+      const drop = record(d, ["itemId", "rate"], `${where}.drops[${i}]`);
+      return {
+        itemId: integer(drop.itemId, `${where}.drops[${i}].itemId`, 1),
+        rate: number(drop.rate, `${where}.drops[${i}].rate`, 0, 1),
+      };
+    }),
+    spawns: list(m.spawns, `${where}.spawns`).map((s, i) => {
+      const spawn = record(s, ["mapId", "x", "y", "radius"], `${where}.spawns[${i}]`);
+      return {
+        mapId: integer(spawn.mapId, `${where}.spawns[${i}].mapId`, 1),
+        x: number(spawn.x, `${where}.spawns[${i}].x`, 0, 65_535),
+        y: number(spawn.y, `${where}.spawns[${i}].y`, 0, 65_535),
+        radius: number(spawn.radius, `${where}.spawns[${i}].radius`, 0, 1000),
+      };
+    }),
+  };
+}
+
+export function parseCustomMonsters(json: unknown): Map<number, CustomMonster> {
+  const out = new Map<number, CustomMonster>();
+  for (const [i, value] of list(json, FILE).entries()) {
+    const m = parseMonster(value, i);
+    if (out.has(m.templateId)) throw new Error(`${FILE}[${i}]: templateId ${m.templateId} is listed twice`);
+    out.set(m.templateId, m);
+  }
+  return out;
+}
+
+/** Laid over the seeded monsters by whoever reads those, so a new seed never loses them. */
+export const customMonsters = parseCustomMonsters(JSON.parse(readFileSync(new URL(`./${FILE}`, import.meta.url), "utf8")));
+
+export const customSpawns = (mapId: number): (CustomSpawn & { monsterId: number })[] =>
+  [...customMonsters.values()].flatMap((m) => m.spawns.filter((s) => s.mapId === mapId).map((s) => ({ ...s, monsterId: m.templateId })));
+
+/** What the client has to know to show them: it has the seeded monsters in its own data. */
+export const customMonsterLooks = (): Pick<CustomMonster, "templateId" | "name" | "level" | "modelId">[] =>
+  [...customMonsters.values()].map(({ templateId, name, level, modelId }) => ({ templateId, name, level, modelId }));
+
+/** Throws when an entry names an item or a map that does not exist. */
+export async function checkCustomMonsters(db: Db, cacheDir: string, monsters = customMonsters): Promise<void> {
+  const [items, known] = await Promise.all([
+    db.select({ id: itemTemplates.id }).from(itemTemplates),
+    db.select({ id: maps.id }).from(maps),
+  ]);
+  // A database that is not seeded yet has nothing to compare with.
+  if (!known.length) return;
+  const itemIds = new Set(items.map((r) => r.id));
+  const mapIds = new Set(known.map((r) => r.id));
+  const manifest = join(cacheDir, "assets", "maps2", "manifest.merged.json");
+  const models = existsSync(manifest)
+    ? (JSON.parse(readFileSync(manifest, "utf8")) as { actor: { monster: Record<string, unknown> } }).actor.monster
+    : undefined;
+  for (const m of monsters.values()) {
+    const where = `${FILE}: ${m.name} (${m.templateId})`;
+    for (const d of m.drops) if (!itemIds.has(d.itemId)) throw new Error(`${where} drops item ${d.itemId}, which does not exist`);
+    for (const s of m.spawns) if (!mapIds.has(s.mapId)) throw new Error(`${where} spawns on map ${s.mapId}, which does not exist`);
+    // Not an error: gamedata is not in git, so a fresh checkout lacks the converted models.
+    if (models && !models[m.modelId]) console.warn(`[monsters] ${where}: no model ${m.modelId} in gamedata, players see a grey capsule (tools/README.md)`);
+  }
+}

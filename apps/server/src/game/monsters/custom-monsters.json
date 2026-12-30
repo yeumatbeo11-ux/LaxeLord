@@ -1,0 +1,19 @@
+[
+  {
+    "templateId": 10900,
+    "name": "Cho'Gath",
+    "level": 5,
+    "modelId": 51900100,
+    "hp": 180,
+    "atk": 10,
+    "def": 2,
+    "exp": 40,
+    "gold": [25, 50],
+    "drops": [
+      { "itemId": 5111001, "rate": 0.5 },
+      { "itemId": 5112001, "rate": 0.3 },
+      { "itemId": 1112000, "rate": 0.05 }
+    ],
+    "spawns": [{ "mapId": 40006, "x": 352, "y": 430, "radius": 4 }]
+  }
+]

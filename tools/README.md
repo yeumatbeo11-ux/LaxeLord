@@ -1,0 +1,54 @@
+# tools
+
+## convert-monster.mjs
+
+Turns one source GLB into a monster the client can load. Run it from the repo
+root after `pnpm install`; `gamedata/` is not in git, so run it again on every
+machine that has a fresh one. The same command twice gives the same files.
+
+```sh
+node tools/convert-monster.mjs "relaxData/Cho'Gath/Cho'Gath.glb" --model 51900100 --height 4.7 --clips "6=Run@1.5,8=Run@1.5" --hit 391
+```
+
+It writes `gamedata/assets/maps2/actors/mon_<model>.glb`, the texture next to
+the others (`tex/sd` and `tex/hd`, WebP, at most 512 px) and the
+`actor.monster.<model>` entry of `maps2/manifest.merged.json`. An id that
+belongs to the original game is refused.
+
+| Option | Meaning |
+|---|---|
+| `--model` | Model id. Ours start at 51900100. |
+| `--height` | Height in cells. A player is 1.85, so 4.7 is about 2.5 times that. |
+| `--clips` | `<sequence>=<clip>[@seconds]`, separated by commas. `@seconds` stretches the clip, an empty name (`2=`) leaves it out. |
+| `--hit` | When the blow lands in the attack clip, in ms (default 400). Only noted in the manifest: the client shows the damage at 400 ms. |
+| `--turn` | Degrees around the vertical axis, if the monster does not face its target. |
+| `--gamedata` | Another gamedata folder. |
+
+Sequences and what they use when `--clips` says nothing:
+
+| 1 idle | 2 idle2 | 6 walk | 8 run | 10 hit | 11 hit_critical | 13 attack | 16 death |
+|---|---|---|---|---|---|---|---|
+| Idle1 | Idle2 | Run | Run | none | none | Attack1 | Death |
+
+1, 8, 13 and 16 are required; if one is missing the tool lists the clips the
+file has. Then look at it in game:
+
+- Feet slide: give run other seconds. Monsters move 4 cells a second.
+- The blow lands before or after the damage number: stretch attack until it
+  lands at 400 ms.
+- The body is removed 5 s after death, so keep death shorter than that.
+
+## Putting it in the game
+
+Add an entry to `apps/server/src/game/monsters/custom-monsters.json` and restart
+the server (no seed, no client build). Every field is required, and the server
+does not start with a wrong one:
+
+- `hp` up to 65535 (the protocol has 16 bits), `atk` before the player's
+  defense, `def` taken off every hit, `exp` per kill, `gold` `[least, most]`.
+- `drops`: `rate` is the chance per kill, 0 to 1. `[]` for none.
+- `spawns`: cells on that map. `radius` also decides how many: one per 4 cells,
+  at least 1, at most 16. Whether the ground is walkable is not checked.
+
+An entry with the `templateId` of an original monster replaces its numbers and
+drops, and adds its spawns to the original ones.

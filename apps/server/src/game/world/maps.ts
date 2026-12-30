@@ -77,7 +77,7 @@ export class MapInstance {
     for (const [tpl, x, y] of seen?.extraNpcs ?? []) this.add(new NpcObject(this.nextId(Kind.npc), tpl, { x: x * CELL, y: y * CELL }), now);
     const gridDone = new Set<string>();
     for (const s of this.data.spawns) {
-      const grid = seen?.grids[s.monsterId];
+      const grid = s.custom ? undefined : seen?.grids[s.monsterId];
       if (grid) {
         if (gridDone.has(String(s.monsterId))) continue;
         gridDone.add(String(s.monsterId));

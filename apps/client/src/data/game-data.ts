@@ -151,13 +151,30 @@ export async function fetchData(url: string): Promise<Response> {
   return res;
 }
 
+/** The server's apps/server/src/game/monsters/custom-monsters.json; without it those monsters are capsules without a name. */
+async function loadCustomMonsters(): Promise<MonsterTemplate[]> {
+  try {
+    return (await (await fetchData("/api/custom-monsters")).json()) as MonsterTemplate[];
+  } catch (error) {
+    console.warn("no custom monsters", error);
+    return [];
+  }
+}
+
+function withCustomMonsters(monsters: MonsterTemplate[], custom: MonsterTemplate[]): MonsterTemplate[] {
+  const byId = new Map(monsters.map((m) => [m.templateId, m]));
+  for (const m of custom) byId.set(m.templateId, { ...(byId.get(m.templateId) ?? { scale: 1, height: 0 }), ...m });
+  return [...byId.values()];
+}
+
 export async function loadGameData(base = "/data/"): Promise<GameData> {
-  const [json] = await Promise.all([
+  const [json, custom] = await Promise.all([
     fetchData(`${base}gamedata.json`).then((r) => r.json() as Promise<GameDataJson>),
+    loadCustomMonsters(),
     fetchTexts("names"),
     fetchTexts("play"),
   ]);
-  return createGameData(json);
+  return createGameData({ ...json, monsters: withCustomMonsters(json.monsters, custom) });
 }
 
 const TERRAIN_VERSION = 2;

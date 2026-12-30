@@ -1,0 +1,167 @@
+// Turns one source GLB into a monster the game client can load. Usage: tools/README.md
+import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { basename, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+import { Format, NodeIO, getBounds } from "@gltf-transform/core";
+import { ALL_EXTENSIONS, EXTTextureWebP } from "@gltf-transform/extensions";
+import { dedup, meshopt, prune, resample, weld } from "@gltf-transform/functions";
+import { MeshoptDecoder, MeshoptEncoder } from "meshoptimizer";
+import sharp from "sharp";
+
+const TEXTURE_MAX = 512;
+/** Sequence numbers the client plays: MONSTER_SEQ in apps/client/src/game/sim/anim.ts. */
+const SEQUENCES = {
+  1: { name: "idle", loop: true, from: "Idle1", needed: true },
+  2: { name: "idle2", loop: true, from: "Idle2" },
+  6: { name: "walk", loop: true, from: "Run" },
+  8: { name: "run", loop: true, from: "Run", needed: true },
+  10: { name: "hit", loop: false },
+  11: { name: "hit_critical", loop: false },
+  13: { name: "attack", loop: false, from: "Attack1", needed: true },
+  16: { name: "death", loop: false, from: "Death", needed: true },
+};
+
+const fail = (message) => {
+  console.error(message);
+  process.exit(1);
+};
+
+const { values: args, positionals } = parseArgs({
+  allowPositionals: true,
+  options: {
+    model: { type: "string" },
+    height: { type: "string" },
+    clips: { type: "string", default: "" },
+    hit: { type: "string", default: "400" },
+    turn: { type: "string", default: "0" },
+    gamedata: { type: "string", default: fileURLToPath(new URL("../gamedata", import.meta.url)) },
+  },
+});
+const [source] = positionals;
+const [modelId, height, hitMs, turn] = [args.model, args.height, args.hit, args.turn].map(Number);
+if (!source || !Number.isInteger(modelId) || modelId <= 0 || !(height > 0) || !(hitMs >= 0) || !Number.isFinite(turn)) {
+  fail("usage: node tools/convert-monster.mjs <source.glb> --model <id> --height <cells> [--clips 8=Run@1.5,10=Hurt] [--hit <ms>] [--turn <degrees>] [--gamedata <dir>]");
+}
+
+/** Sequence -> { from: clip name in the source, seconds: new length or undefined }. */
+const wanted = new Map(Object.entries(SEQUENCES).flatMap(([seq, s]) => (s.from ? [[Number(seq), { from: s.from }]] : [])));
+for (const part of args.clips.split(",").filter(Boolean)) {
+  const [, seq, from, seconds] = /^(\d+)=([^@]*)(?:@([\d.]+))?$/.exec(part.trim()) ?? [];
+  if (!SEQUENCES[seq] || (seconds !== undefined && !(Number(seconds) > 0))) {
+    fail(`--clips: "${part}" is not <sequence>=<clip>[@seconds] with a sequence of ${Object.keys(SEQUENCES).join(", ")}`);
+  }
+  if (from) wanted.set(Number(seq), { from, seconds: seconds && Number(seconds) });
+  else wanted.delete(Number(seq));
+}
+
+const assets = join(args.gamedata, "assets");
+const manifestFile = join(assets, "maps2", "manifest.merged.json");
+if (!existsSync(manifestFile)) fail(`no ${manifestFile} (set --gamedata)`);
+const manifest = JSON.parse(readFileSync(manifestFile, "utf8"));
+const previous = manifest.actor.monster[modelId];
+// Only entries written by this tool have convertedFrom; the original game's models must never be replaced.
+if (previous && !previous.convertedFrom) fail(`model ${modelId} belongs to the original game data, choose another id`);
+
+await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready]);
+const io = new NodeIO()
+  .registerExtensions(ALL_EXTENSIONS)
+  .registerDependencies({ "meshopt.decoder": MeshoptDecoder, "meshopt.encoder": MeshoptEncoder });
+const doc = await io.read(source);
+const root = doc.getRoot();
+const id = `mon_${modelId}`;
+
+const found = new Map(root.listAnimations().map((a) => [a.getName(), a]));
+const clips = [];
+for (const [seq, { from, seconds }] of [...wanted].sort(([a], [b]) => a - b)) {
+  const clip = found.get(from);
+  const { name, loop, needed } = SEQUENCES[seq];
+  if (!clip) {
+    const message = `no clip "${from}" for ${seq} (${name}); the file has ${[...found.keys()].join(", ")}`;
+    if (needed) fail(message);
+    console.warn(`skipped: ${message}`);
+    continue;
+  }
+  const length = Math.max(...clip.listSamplers().map((s) => s.getInput().getMax([])[0]));
+  const rate = (seconds ?? length) / length;
+  const copy = doc.createAnimation(String(seq));
+  const times = new Map();
+  for (const channel of clip.listChannels()) {
+    const sampler = channel.getSampler();
+    const input = sampler.getInput();
+    if (!times.has(input)) times.set(input, rate === 1 ? input : input.clone().setArray(Float32Array.from(input.getArray(), (t) => t * rate)));
+    const own = sampler.clone().setInput(times.get(input));
+    copy.addSampler(own).addChannel(channel.clone().setSampler(own));
+  }
+  const duration = Number((length * rate).toFixed(4));
+  clips.push({ name, src: from, duration, loop, sequence: seq, attackTimesMs: seq === 13 ? [hitMs] : [] });
+}
+for (const clip of found.values()) clip.dispose();
+for (const seq of [10, 11]) if (!wanted.has(seq)) console.log(`no clip for ${seq} (${SEQUENCES[seq].name}): the monster will not flinch`);
+
+// Textures go to files of their own: the client loads them by address and ignores pictures inside the GLB.
+const pictures = [];
+const pictureOf = new Map();
+for (const material of root.listMaterials()) {
+  const picture = material.getBaseColorTexture();
+  if (picture && !pictureOf.has(picture)) {
+    const name = pictures.length ? `${id}_${pictures.length}` : id;
+    const webp = await sharp(picture.getImage()).resize(TEXTURE_MAX, TEXTURE_MAX, { fit: "inside", withoutEnlargement: true }).webp({ quality: 85 }).toBuffer();
+    pictures.push({ name, webp });
+    pictureOf.set(picture, doc.createTexture(name).setImage(webp).setMimeType("image/webp").setURI(`../tex/sd/${name}.webp`));
+  }
+  material
+    .setBaseColorTexture(pictureOf.get(picture) ?? null)
+    .setMetallicRoughnessTexture(null)
+    .setNormalTexture(null)
+    .setOcclusionTexture(null)
+    .setEmissiveTexture(null)
+    .setMetallicFactor(0)
+    .setDoubleSided(true);
+}
+// Among them KHR_materials_unlit: the client lights every monster itself.
+for (const extension of root.listExtensionsUsed()) extension.dispose();
+doc.createExtension(EXTTextureWebP).setRequired(true);
+
+const scene = root.getDefaultScene() ?? root.listScenes()[0];
+const { min, max } = getBounds(scene);
+const scale = height / (max[1] - min[1]);
+const wrapper = doc.createNode(id).setScale([scale, scale, scale]).setRotation([0, Math.sin((turn * Math.PI) / 360), 0, Math.cos((turn * Math.PI) / 360)]);
+for (const node of scene.listChildren()) wrapper.addChild(node);
+scene.addChild(wrapper);
+
+await doc.transform(dedup(), resample(), weld(), prune(), meshopt({ encoder: MeshoptEncoder, level: "medium" }));
+
+const { json, resources } = await io.writeJSON(doc, { format: Format.GLTF, basename: id });
+const binUri = json.buffers[0].uri;
+delete json.buffers[0].uri;
+const pad = (bytes, fill) => Buffer.concat([bytes, Buffer.alloc((4 - (bytes.length % 4)) % 4, fill)]);
+const chunk = (type, bytes) => {
+  const head = Buffer.alloc(8);
+  head.writeUInt32LE(bytes.length, 0);
+  head.write(type, 4, "latin1");
+  return [head, bytes];
+};
+const body = Buffer.concat([...chunk("JSON", pad(Buffer.from(JSON.stringify(json)), 0x20)), ...chunk("BIN\0", pad(Buffer.from(resources[binUri]), 0))]);
+const head = Buffer.alloc(12);
+head.write("glTF", 0, "latin1");
+head.writeUInt32LE(2, 4);
+head.writeUInt32LE(12 + body.length, 8);
+
+const write = (file, data) => {
+  mkdirSync(join(file, ".."), { recursive: true });
+  // Renamed into place, so an interrupted run never leaves half a file.
+  writeFileSync(`${file}.new`, data);
+  renameSync(`${file}.new`, file);
+};
+const file = `maps2/actors/${id}.glb`;
+write(join(assets, file), Buffer.concat([head, body]));
+for (const { name, webp } of pictures) for (const variant of ["sd", "hd"]) write(join(assets, "maps2", "tex", variant, `${name}.webp`), webp);
+manifest.actor.monster[modelId] = { file, name: basename(source, ".glb"), height, clips, convertedFrom: basename(source) };
+write(manifestFile, JSON.stringify(manifest));
+
+const kb = (n) => `${Math.round(n / 1024)} KB`;
+const textures = pictures.reduce((n, p) => n + p.webp.length, 0);
+console.log(`${previous ? "updated" : "added"} actor.monster.${modelId}, scale ${scale.toFixed(3)}, ${height} cells high`);
+for (const c of clips) console.log(`  ${String(c.sequence).padStart(2)} ${c.name.padEnd(12)} ${c.src} ${c.duration} s`);
+console.log(`${kb(statSync(source).size)} -> ${kb(12 + body.length)} model + ${kb(textures)} texture`);

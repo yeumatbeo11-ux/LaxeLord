@@ -7,6 +7,7 @@ import { CELL, MonsterObject, PlayerObject, type MapObject } from "../world/obje
 import { dieFrame } from "../world/wire.js";
 import { GOLD, type Effect } from "../items/data.js";
 import { weightOf } from "../items/inventory.js";
+import { customMonsters } from "../monsters/index.js";
 import { bonusOf, loadBonus } from "./stats.js";
 import { combatData, type CombatData } from "./data.js";
 import {
@@ -179,7 +180,7 @@ export class CombatService {
     const b = s.char ? bonusOf(this.ctx, s.char.id) : undefined;
     const [lo, hi] = magic ? d.magicAttack : d.meleeAttack;
     const roll = lo + Math.floor(this.rng() * (hi - lo + 1));
-    const defense = Math.max(0, target.level * 2 - 2);
+    const defense = customMonsters.get(target.templateId)?.def ?? Math.max(0, target.level * 2 - 2);
     let value = Math.max(1, Math.round(roll * (0.83 + this.rng() * 0.23)) + extra + (b?.damage ?? 0) - defense);
     const critical = this.rng() < 0.1 + (b?.critical ?? 0) / 100;
     if (critical) value = Math.round(value * 1.45);
@@ -198,13 +199,16 @@ export class CombatService {
     const at = m.at(now);
     this.w.killMonster(m, c.id, now);
     this.monsterNext.delete(m.id);
+    const custom = customMonsters.get(m.templateId);
     const gap = c.level - m.level;
-    const exp = Math.max(1, Math.round((10 + 6 * m.level) * (gap > 5 ? Math.max(0.1, 1 - 0.1 * (gap - 5)) : 1)));
+    const exp = Math.max(1, Math.round((custom?.exp ?? 10 + 6 * m.level) * (gap > 5 ? Math.max(0.1, 1 - 0.1 * (gap - 5)) : 1)));
     await this.gainExp(s, exp, true);
-    const gold = Math.round(m.level * (5 + this.rng() * 5));
+    const [least, most] = custom?.gold ?? [m.level * 5, m.level * 10];
+    const gold = Math.round(least + this.rng() * (most - least));
     if (gold > 0) this.w.dropItem(m.mapId, at, GOLD, gold, c.id, now);
-    for (const itemId of (await this.data()).drops.get(m.templateId) ?? []) {
-      if (this.rng() < 0.1) this.w.dropItem(m.mapId, at, itemId, 1, c.id, now);
+    const drops = custom?.drops ?? ((await this.data()).drops.get(m.templateId) ?? []).map((itemId) => ({ itemId, rate: 0.1 }));
+    for (const { itemId, rate } of drops) {
+      if (this.rng() < rate) this.w.dropItem(m.mapId, at, itemId, 1, c.id, now);
     }
   }
 
@@ -270,7 +274,7 @@ export class CombatService {
     if (now < (this.monsterNext.get(m.id) ?? 0) || now < f.protectedUntil) return;
     this.monsterNext.set(m.id, now + m.attackSpeed);
     const d = this.derived(target.session);
-    const atk = 4 + 3 * m.level;
+    const atk = customMonsters.get(m.templateId)?.atk ?? 4 + 3 * m.level;
     let value = Math.max(1, Math.round(atk * (0.85 + this.rng() * 0.2)) - Math.floor(d.defense / 2));
     const critical = this.rng() < 0.05;
     if (critical) value = Math.round(value * 1.45);
