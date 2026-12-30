@@ -15,11 +15,11 @@ export class TravelWindow {
     this.window = new WorldWindow("lw-travel", worldText("travel"), onClose);
   }
 
-  open(portal: Portal): void {
+  open(portal: Portal, to?: number): void {
     this.portal = portal;
     this.window.el.hidden = false;
     const open = this.c.model.destinations(portal).filter((d) => this.c.hasMap(d.portal.map));
-    this.to = open.length === 1 ? open[0]!.portal.map : 0;
+    this.to = to ?? (open.length === 1 ? open[0]!.portal.map : 0);
     this.render();
   }
 

@@ -1,4 +1,27 @@
 {
+  "auto": {
+    "actives": "Angriffsfertigkeiten",
+    "activesHow": "Angekreuzte Fertigkeiten werden bei automatischem Angriff eingesetzt, die oberste zuerst.",
+    "buffs": "Stärkungen",
+    "buffsHow": "Das Spiel meldet nicht, wann eine Stärkung endet. Jede angekreuzte wird nach den eingestellten Sekunden erneut eingesetzt.",
+    "noSkills": "Du hast noch keine gelernt.",
+    "earlier": "{skill}: früher einsetzen",
+    "later": "{skill}: später einsetzen",
+    "again": "{skill}: Sekunden bis zum nächsten Einsatz",
+    "seconds": "Sek.",
+    "loot": "Beute",
+    "lootOn": "Beute zwischen Kämpfen aufheben",
+    "lootWhat": "Aufheben",
+    "lootGold": "Nur Gold",
+    "lootQuest": "Gold und Questgegenstände",
+    "lootAll": "Alles",
+    "lootWithin": "Wie weit für Beute laufen",
+    "potions": "Tränke",
+    "hpBelow": "HP-Trank unter % (0: nie)",
+    "mpBelow": "MP-Trank unter % (0: nie)",
+    "targets": "Monster",
+    "range": "Wie weit nach Monstern suchen"
+  },
   "calm": {
     "warning": "Auf der Geisterinsel ist es gefährlich: Ihre Monster sind stark. Am besten gehst du mit einer Gruppe.",
     "hint": "(Tipp: Die Monster der Geisterinsel sind stark. Am besten gehst du mit einer Gruppe.)",
@@ -812,6 +835,7 @@
     "autoAttackOn": "Automatischer Angriff ist an.",
     "autoAttackOnKey": "Automatischer Angriff ist an. Drücke {key}, um ihn zu beenden.",
     "autoAttackOff": "Automatischer Angriff ist aus.",
+    "autoConfig": "Einstellungen für automatischen Angriff",
     "bothButtons": "Linke + rechte Taste",
     "bothDoes": "Laufen, wohin du schaust",
     "use": "Aufheben, reden (für alle Beute halten)",
@@ -2149,6 +2173,13 @@
     "promotion": "Klassenaufstieg: {class}",
     "nextClass": "nächste Klasse",
     "risesHere": "{map}, hier stehst du wieder auf",
-    "none": "keine"
+    "none": "keine",
+    "run": "Los",
+    "runStop": "Automatisches Laufen beenden",
+    "runTo": "Automatisches Laufen: {to}",
+    "runBlocked": "Automatisches Laufen beendet: Hier ({x}, {y}) ist der Weg zu {to} versperrt.",
+    "runNoWay": "Automatisches Laufen beendet: Von hier führt kein offener Weg zu {to}.",
+    "runGateShut": "Automatisches Laufen beendet: Der Weg nach {map} hat sich nicht geöffnet.",
+    "runDeclined": "Automatisches Laufen beendet: Du bist nicht weitergereist."
   }
 }

@@ -1,4 +1,27 @@
 {
+  "auto": {
+    "actives": "Aanvalsvaardigheden",
+    "activesHow": "Aangevinkte vaardigheden worden gebruikt tijdens automatisch aanvallen, de bovenste eerst.",
+    "buffs": "Buffs",
+    "buffsHow": "Het spel meldt niet wanneer een buff eindigt. Elke aangevinkte buff wordt na de ingestelde seconden opnieuw gebruikt.",
+    "noSkills": "Je hebt er nog geen geleerd.",
+    "earlier": "{skill}: eerder gebruiken",
+    "later": "{skill}: later gebruiken",
+    "again": "{skill}: seconden tot opnieuw gebruiken",
+    "seconds": "sec",
+    "loot": "Buit",
+    "lootOn": "Buit oprapen tussen gevechten",
+    "lootWhat": "Oprapen",
+    "lootGold": "Alleen goud",
+    "lootQuest": "Goud en questvoorwerpen",
+    "lootAll": "Alles",
+    "lootWithin": "Hoe ver lopen voor buit",
+    "potions": "Drankjes",
+    "hpBelow": "HP-drankje onder % (0: nooit)",
+    "mpBelow": "MP-drankje onder % (0: nooit)",
+    "targets": "Monsters",
+    "range": "Hoe ver zoeken naar monsters"
+  },
   "calm": {
     "warning": "Spookeiland is gevaarlijk: de monsters zijn er sterk. Je kunt het best met een groep gaan.",
     "hint": "(Tip: de monsters op Spookeiland zijn sterk. Je kunt het best met een groep gaan.)",
@@ -812,6 +835,7 @@
     "autoAttackOn": "Automatisch aanvallen staat aan.",
     "autoAttackOnKey": "Automatisch aanvallen staat aan. Druk op {key} om te stoppen.",
     "autoAttackOff": "Automatisch aanvallen staat uit.",
+    "autoConfig": "Instellingen automatisch aanvallen",
     "bothButtons": "Linker- + rechterknop",
     "bothDoes": "Lopen waar je heen kijkt",
     "use": "Oprapen, praten (ingedrukt: alle buit)",
@@ -2142,6 +2166,13 @@
     "promotion": "Klassepromotie: {class}",
     "nextClass": "volgende klasse",
     "risesHere": "{map}, hier sta je weer op",
-    "none": "geen"
+    "none": "geen",
+    "run": "Ga",
+    "runStop": "Automatisch lopen stoppen",
+    "runTo": "Automatisch lopen: {to}",
+    "runBlocked": "Automatisch lopen gestopt: iets blokkeert hier ({x}, {y}) de weg naar {to}.",
+    "runNoWay": "Automatisch lopen gestopt: er is vanaf hier geen open weg naar {to}.",
+    "runGateShut": "Automatisch lopen gestopt: de weg naar {map} ging niet open.",
+    "runDeclined": "Automatisch lopen gestopt: je bent niet verder gereisd."
   }
 }

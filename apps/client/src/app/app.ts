@@ -6,6 +6,7 @@ import { rememberNewAttack } from "./attack-memory.js";
 import { translateServerText } from "./server/server-text.js";
 import { unscale } from "../ui/size.js";
 import { Controls, nearestNpcAngle } from "./controls.js";
+import type { AutoConfig } from "./auto-config.js";
 import { hudState } from "./hud-state.js";
 import { appText, text, loadingLabel, riseText, loginMessage, createMessage, deleteMessage, systemMessage } from "./messages.js";
 import type { World, WorldThing } from "../engine/world.js";
@@ -66,11 +67,17 @@ export interface AppHost {
   readonly duelOpponent: number | null;
   readonly busy: boolean;
   autoAttack(on: boolean, quiet: boolean): void;
+  readonly auto: AutoConfig;
+  /** True while there is loot to fetch first. */
+  autoLoot(): boolean;
+  autoPotion(now: number): void;
   inParty?(id: number): boolean;
   targetChanged(id: number | null): void;
   stopWork(): void;
   interact(held: boolean, standing: boolean): void;
   walked(): void;
+  /** The player steers: auto-run to a quest ends. */
+  stopRun(): void;
   tap(id: number): boolean;
   useQuick(index: number): number | string | null | undefined;
   markSkill(index: number): void;
@@ -260,6 +267,10 @@ export class App {
           const at = this.terrain?.beside?.(view.toScene(from), view.toScene(to), range, within);
           return at ? view.toLand(at) : null;
         },
+        way: (from, to, near) => {
+          const { view } = world;
+          return this.terrain?.way?.(view.toScene(from), view.toScene(to), near, Infinity)?.map((p) => view.toLand(p)) ?? null;
+        },
         ...(world.hook && { scene: world.view.hook(world.hook) }),
         face: (id, facing) => {
           const entity = world.sim.entity(id);
@@ -271,6 +282,10 @@ export class App {
         if (e.t === "things") this.layThings();
         else if (e.t === "pose") world.sim.gather(e.id, e.on, e.at);
         else if (e.t === "cast") world.sim.cast(e.id, e.seq, e.ms);
+        else if (e.t === "autoRun") {
+          this.controls?.autoAttack(false);
+          this.controls?.stand();
+        }
       });
     } catch (e) {
       console.error(e);

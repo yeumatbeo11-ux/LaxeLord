@@ -1,4 +1,27 @@
 {
+  "auto": {
+    "actives": "공격 스킬",
+    "activesHow": "자동 공격 중 체크한 스킬을 위에서부터 사용합니다.",
+    "buffs": "버프",
+    "buffsHow": "버프가 언제 끝나는지 게임이 알려 주지 않습니다. 체크한 버프는 설정한 초마다 다시 사용합니다.",
+    "noSkills": "아직 배운 스킬이 없습니다.",
+    "earlier": "{skill}: 먼저 사용",
+    "later": "{skill}: 나중에 사용",
+    "again": "{skill}: 다시 사용할 때까지 초",
+    "seconds": "초",
+    "loot": "전리품",
+    "lootOn": "전투 사이에 전리품 줍기",
+    "lootWhat": "주울 것",
+    "lootGold": "골드만",
+    "lootQuest": "골드와 퀘스트 아이템",
+    "lootAll": "모두",
+    "lootWithin": "전리품까지 걸어갈 거리",
+    "potions": "물약",
+    "hpBelow": "HP 물약 사용 기준 % (0: 사용 안 함)",
+    "mpBelow": "MP 물약 사용 기준 % (0: 사용 안 함)",
+    "targets": "몬스터",
+    "range": "몬스터를 찾을 거리"
+  },
   "calm": {
     "warning": "악령의 섬은 위험합니다. 몬스터가 강하니 파티를 맺고 가는 것이 가장 좋습니다.",
     "hint": "(힌트: 악령의 섬 몬스터는 강합니다. 파티를 맺고 가는 것이 가장 좋습니다.)",
@@ -826,6 +849,7 @@
     "autoAttackOn": "자동 공격이 켜졌습니다.",
     "autoAttackOnKey": "자동 공격이 켜졌습니다. {key} 키를 누르면 멈춥니다.",
     "autoAttackOff": "자동 공격이 꺼졌습니다.",
+    "autoConfig": "자동 공격 설정",
     "bothButtons": "왼쪽 + 오른쪽 버튼",
     "bothDoes": "보는 방향으로 걷기",
     "use": "줍기, 대화 (길게 누르면 전리품 모두 줍기)",
@@ -2183,6 +2207,13 @@
     "promotion": "전직: {class}",
     "nextClass": "다음 직업",
     "risesHere": "{map}, 여기서 부활합니다",
-    "none": "없음"
+    "none": "없음",
+    "run": "이동",
+    "runStop": "자동 이동 중지",
+    "runTo": "자동 이동: {to}",
+    "runBlocked": "자동 이동이 중지되었습니다. 여기({x}, {y})에서 길이 막혔습니다. 목적지: {to}",
+    "runNoWay": "자동 이동이 중지되었습니다. 여기서 갈 수 있는 열린 길이 없습니다. 목적지: {to}",
+    "runGateShut": "자동 이동이 중지되었습니다. 길이 열리지 않았습니다: {map}",
+    "runDeclined": "자동 이동이 중지되었습니다. 여행을 계속하지 않았습니다."
   }
 }

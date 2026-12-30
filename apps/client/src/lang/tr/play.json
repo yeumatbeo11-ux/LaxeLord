@@ -1,4 +1,27 @@
 {
+  "auto": {
+    "actives": "Saldırı yetenekleri",
+    "activesHow": "İşaretli yetenekler otomatik saldırı açıkken kullanılır, önce ilki.",
+    "buffs": "Güçlendirmeler",
+    "buffsHow": "Oyun bir güçlendirmenin ne zaman bittiğini bildirmez. İşaretli her biri, ayarladığın saniye sonra yeniden kullanılır.",
+    "noSkills": "Henüz birini öğrenmedin.",
+    "earlier": "{skill}: daha önce kullan",
+    "later": "{skill}: daha sonra kullan",
+    "again": "{skill}: yeniden kullanılana kadar saniye",
+    "seconds": "sn",
+    "loot": "Ganimet",
+    "lootOn": "Dövüşler arasında ganimet topla",
+    "lootWhat": "Topla",
+    "lootGold": "Yalnızca altın",
+    "lootQuest": "Altın ve görev eşyaları",
+    "lootAll": "Her şey",
+    "lootWithin": "Ganimet için ne kadar uzağa yürünsün",
+    "potions": "İksirler",
+    "hpBelow": "HP iksiri şunun altında % (0: asla)",
+    "mpBelow": "MP iksiri şunun altında % (0: asla)",
+    "targets": "Canavarlar",
+    "range": "Canavarlar ne kadar uzakta aransın"
+  },
   "calm": {
     "warning": "Hayalet Adası tehlikelidir: canavarları güçlüdür. En iyisi bir grupla gitmektir.",
     "hint": "(İpucu: Hayalet Adası'nın canavarları güçlüdür. En iyisi bir grupla gitmektir.)",
@@ -823,6 +846,7 @@
     "autoAttackOn": "Otomatik saldırı açık.",
     "autoAttackOnKey": "Otomatik saldırı açık. Durdurmak için {key} tuşuna bas.",
     "autoAttackOff": "Otomatik saldırı kapalı.",
+    "autoConfig": "Otomatik saldırı ayarları",
     "bothButtons": "Sol + sağ tuş",
     "bothDoes": "Baktığın yöne yürü",
     "use": "Yerden al, konuş (tüm ganimet için basılı tut)",
@@ -2173,6 +2197,13 @@
     "promotion": "Sınıf yükseltme: {class}",
     "nextClass": "sonraki sınıf",
     "risesHere": "{map}, burada dirilirsin",
-    "none": "yok"
+    "none": "yok",
+    "run": "Git",
+    "runStop": "Otomatik koşuyu durdur",
+    "runTo": "Otomatik koşu: {to}",
+    "runBlocked": "Otomatik koşu durdu: {to} yolu burada ({x}, {y}) kapalı.",
+    "runNoWay": "Otomatik koşu durdu: buradan {to} hedefine açık bir yol yok.",
+    "runGateShut": "Otomatik koşu durdu: {map} yolu açılmadı.",
+    "runDeclined": "Otomatik koşu durdu: yolculuğa devam etmedin."
   }
 }

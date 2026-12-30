@@ -7,6 +7,8 @@ import { openDatabase, type Database } from "../../src/db/client.js";
 import { seedAccount, seedGameData } from "../../src/db/seed-data.js";
 import { loadConfig, REPO_ROOT } from "../../src/config.js";
 import { worldOf } from "../../src/game/world/index.js";
+import { npcOf } from "../../src/game/npc/service.js";
+import { book, quests } from "../../src/game/npc/quests.js";
 import type { Browser, Page } from "playwright-core";
 import type { Game, State } from "./drive/game.ts";
 
@@ -18,6 +20,9 @@ const CLIENT_DIR = join(REPO_ROOT, "apps", "client");
 const MIODEN = 40006;
 const TWILIGHT = 40003;
 const PIRRO = { name: "Pirro", at: [347, 299] as const };
+const CRIST = { at: [205, 294] as const };
+/** "The Art Left by the Elves": Pirro sends the player to Crist. */
+const TO_CRIST = 10370;
 const BOOTS = 2123001;
 const POTIONS = [5111001, 5112001];
 
@@ -269,8 +274,12 @@ test("player script on our own server", { timeout: 900_000 }, async (t) => {
     const before = await casts();
     await sleep(6500);
     assert.equal(await casts(), before, "a skill was cast while auto attack was off");
-    const saved = await page.evaluate(() => localStorage.getItem("laxelore.autoskill"));
-    assert.deepEqual(Object.values(JSON.parse(saved!)), [[skillSlot]]);
+    const saved = await page.evaluate(() => localStorage.getItem("laxelore.auto"));
+    const baseId = await page.evaluate((slot) => {
+      const { host, data } = (globalThis as any).laxe.game;
+      return data.skill(host.quick()[slot].code).baseId;
+    }, skillSlot);
+    assert.deepEqual(Object.values(JSON.parse(saved!)).map((c: any) => c.actives), [[baseId]]);
     await slot.click({ button: "right" });
     await until("no mark", async () => !(await isMarked()));
   });
@@ -319,6 +328,32 @@ test("player script on our own server", { timeout: 900_000 }, async (t) => {
     assert.ok(after.money > bought.money);
     await store("(s) => s.closeTrade()");
     await page.keyboard.press("Escape");
+  });
+
+  await t.test("auto-run walks to the person of a quest and talks", async () => {
+    const [session] = [...worldOf(app.ctx).viewers.keys()];
+    const npcs = npcOf(app.ctx);
+    const all = await quests(npcs, session!, app.ctx.db);
+    all.set(TO_CRIST, { state: 1, progress: [0, 0, 0, 0] });
+    session!.send(book(await npcs.tables(), session!, all));
+    const go = page.locator(".lw-track.is-run");
+    const bar = page.locator(".rn-bar");
+    const row = page.locator(".lw-track:not(.is-run)").first();
+    await row.waitFor();
+    if ((await row.getAttribute("aria-pressed")) !== "true") await row.click();
+    await go.click();
+    await until("the bar", () => bar.isVisible());
+    assert.match(await bar.innerText(), /Auto-run: Crist, Mioden/);
+    await go.click();
+    await until("no bar", async () => !(await bar.isVisible()));
+    await go.click();
+    await until("a talk with Crist", () => page.locator(".lw-dialogue").isVisible(), 120_000);
+    assert.equal(await bar.isVisible(), false);
+    assert.ok(near(await g.state(), ...CRIST.at, 6));
+    assert.equal(putBacks, 0, "auto-run was put back");
+    await page.keyboard.press("Escape");
+    all.delete(TO_CRIST);
+    session!.send(book(await npcs.tables(), session!, all));
   });
 
   await t.test("go to the neighboring map and back", async () => {

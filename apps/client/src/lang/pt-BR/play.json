@@ -1,4 +1,27 @@
 {
+  "auto": {
+    "actives": "Habilidades de ataque",
+    "activesHow": "As habilidades marcadas são usadas durante o ataque automático, a primeira antes.",
+    "buffs": "Buffs",
+    "buffsHow": "O jogo não avisa quando um buff termina. Cada um marcado é usado de novo após os segundos definidos.",
+    "noSkills": "Você ainda não aprendeu nenhuma.",
+    "earlier": "{skill}: usar antes",
+    "later": "{skill}: usar depois",
+    "again": "{skill}: segundos até usar de novo",
+    "seconds": "s",
+    "loot": "Saque",
+    "lootOn": "Pegar saque entre as lutas",
+    "lootWhat": "Pegar",
+    "lootGold": "Só ouro",
+    "lootQuest": "Ouro e itens de missão",
+    "lootAll": "Tudo",
+    "lootWithin": "Distância máxima até o saque",
+    "potions": "Poções",
+    "hpBelow": "Poção de HP abaixo de % (0: nunca)",
+    "mpBelow": "Poção de MP abaixo de % (0: nunca)",
+    "targets": "Monstros",
+    "range": "Distância para procurar monstros"
+  },
   "calm": {
     "warning": "A Ilha dos Fantasmas é perigosa: seus monstros são fortes. É melhor ir em grupo.",
     "hint": "(Dica: os monstros da Ilha dos Fantasmas são fortes. É melhor ir em grupo.)",
@@ -817,6 +840,7 @@
     "autoAttackOn": "O ataque automático está ligado.",
     "autoAttackOnKey": "O ataque automático está ligado. Pressione {key} para parar.",
     "autoAttackOff": "O ataque automático está desligado.",
+    "autoConfig": "Configurações do ataque automático",
     "bothButtons": "Botão esq. + dir.",
     "bothDoes": "Andar para onde você olha",
     "use": "Pegar, conversar (segure para todo o saque)",
@@ -2153,6 +2177,13 @@
     "promotion": "Avanço: {class}",
     "nextClass": "próxima classe",
     "risesHere": "{map}, seu ponto de retorno",
-    "none": "nada"
+    "none": "nada",
+    "run": "Ir",
+    "runStop": "Parar corrida automática",
+    "runTo": "Corrida automática: {to}",
+    "runBlocked": "Corrida automática interrompida: algo bloqueia aqui ({x}, {y}) o caminho até {to}.",
+    "runNoWay": "Corrida automática interrompida: não há caminho aberto daqui até {to}.",
+    "runGateShut": "Corrida automática interrompida: o caminho para {map} não se abriu.",
+    "runDeclined": "Corrida automática interrompida: você não seguiu viagem."
   }
 }

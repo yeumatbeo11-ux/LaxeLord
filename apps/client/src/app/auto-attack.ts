@@ -21,6 +21,8 @@ export function autoAttackStep({ idle, target, enemy, passedOver }: AutoAttackVi
 
 /** After the server refused a skill, auto attack leaves it alone this long. */
 export const CAST_AGAIN_MS = 3_000;
+/** The same for a buff: no other target will make it work. */
+export const BUFF_AGAIN_MS = 15_000;
 
 export interface MarkedSkill {
   /** The skill's kind of target in the game data; only skills against enemies are cast. */
@@ -32,9 +34,9 @@ export interface MarkedSkill {
   refused: boolean;
 }
 
-/** The first slot, from the left, whose marked skill goes off now; null stands for a slot without a mark, -1 for none. */
-export function autoSkillSlot(bar: readonly (MarkedSkill | null)[]): number {
-  return bar.findIndex(
+/** The place of the first marked skill that goes off now; null stands for one the character does not have, -1 for none. */
+export function autoSkillSlot(marked: readonly (MarkedSkill | null)[]): number {
+  return marked.findIndex(
     (s) => s !== null && (s.target === "enemy" || s.target === "area") && !s.cooling && s.affordable && s.reaches && !s.refused,
   );
 }

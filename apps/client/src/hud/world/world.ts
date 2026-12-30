@@ -2,6 +2,7 @@ import { fetchTexts, pair } from "../../i18n/i18n.js";
 import { encodeMove } from "@laxelore/protocol/wire.js";
 import type {
   Bearing,
+  Exit,
   GateWays,
   Guide,
   GuideContext,
@@ -68,6 +69,10 @@ export interface WorldOptions {
   monsterLevel?(templateId: number): number | undefined;
   project?(objectId: number): { x: number; y: number; above?: number; scale?: number } | null | undefined;
   cameraYaw?(): number;
+  /** The quest auto-run walks for, or 0. */
+  running?(): number;
+  /** Begins auto-run for the quest; 0 ends it. */
+  run?(questId: number): void;
 }
 
 export type WorldEmit =
@@ -110,6 +115,14 @@ export interface World {
   readonly isOpen: boolean;
   markers(): WorldMarker[];
   readonly talkingTo: number | null;
+  /** The guide of the quest the player follows. */
+  readonly guide: Guide | null;
+  hint(): string;
+  /** Talks with the nearest person of this template; false when nobody is in sight. */
+  talkToNpc(npcId: number): boolean;
+  /** Opens the captain's window at this destination; paying is left to the player. */
+  offerShip(way: Exit): boolean;
+  readonly shipOffered: boolean;
   on(listener: (event: WorldEmit) => void): () => void;
   readonly model: WorldModel;
   readonly el: HTMLElement;
@@ -176,6 +189,7 @@ export function createWorld(options: WorldOptions): World {
   let byScroll = false;
   let previousMap = 0;
   let guidedAt = 0;
+  let ranFor = 0;
   let markersKey = "";
   let markers: WorldMarker[] = [];
   let walkedTo = { x: 0, y: 0 };
@@ -375,7 +389,22 @@ export function createWorld(options: WorldOptions): World {
     },
     of: (quest) => planGuide(guideContext(), quest),
     hint: () => (guide ? guideHint(model, guide, bearing) : ""),
+    get running() {
+      return options.running?.() ?? 0;
+    },
+    run(questId) {
+      if (guiding.running === questId) {
+        options.run?.(0);
+        return;
+      }
+      ui.tracker.show(questId);
+      guiding.follow(questId);
+      options.run?.(questId);
+    },
   };
+
+  const nearestNpc = (npcId: number): WorldNpc | undefined =>
+    [...model.npcs.values()].filter((npc) => npc.templateId === npcId).sort((a, b) => distanceTo(a) - distanceTo(b))[0];
 
   const goalToast = (goal: Goal): string => `${goal.label} (${pair(String(goal.have), String(goal.need), "/")})`.replace(/<[^>]*>/g, "");
 
@@ -582,6 +611,30 @@ export function createWorld(options: WorldOptions): World {
         ui.frame();
       } else if (ui.minimap.turning) ui.minimap.draw();
       ui.tracker.turn(options.cameraYaw?.() ?? Math.PI / 2);
+      if (ranFor !== guiding.running) {
+        ranFor = guiding.running;
+        ui.refresh();
+      }
+    },
+    get guide() {
+      return guide;
+    },
+    hint: guiding.hint,
+    talkToNpc(npcId) {
+      const npc = nearestNpc(npcId);
+      return npc !== undefined && this.talkTo(npc.objectId);
+    },
+    offerShip(way) {
+      const npc = way.npc === undefined ? undefined : nearestNpc(way.npc);
+      const portal = npc && model.portalOf(npc.templateId);
+      if (!portal || distanceTo(npc) > TALK_DISTANCE) return false;
+      talk(npc);
+      ui.dialogue.close();
+      ui.travel.open(portal, way.to);
+      return true;
+    },
+    get shipOffered() {
+      return !!model && ui.travel.window.isOpen;
     },
     talkTo(objectId) {
       const npc = model?.npcs.get(objectId);

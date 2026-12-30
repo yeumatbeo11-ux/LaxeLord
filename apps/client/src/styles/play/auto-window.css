@@ -1,0 +1,48 @@
+.lx-hud .au-open {
+  order: 1;
+  cursor: pointer;
+}
+.au-open::before {
+  content: "\2699\FE0E";
+  display: block;
+  font: 20px/18px sans-serif;
+  color: var(--gold-light);
+  text-shadow: 0 1px 2px #000, 0 0 2px #000;
+}
+.au-window {
+  width: 520px;
+}
+.au-skills {
+  display: grid;
+  gap: 4px;
+}
+.au-skill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.lx-ui .au-skill .cf-switch {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+.lx-ui .au-move {
+  flex: none;
+  width: 52px;
+  min-width: 0;
+  padding: 0;
+  border-width: 0 14px;
+  border-image-width: 0 14px;
+}
+.lx-ui .au-seconds {
+  flex: none;
+  width: 80px;
+  height: 40px;
+}
+.au-window .gx-row > span {
+  flex: 1;
+  min-width: 0;
+}
+.au-window .gx-select {
+  width: 190px;
+}

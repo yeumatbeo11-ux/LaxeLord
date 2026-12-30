@@ -1,8 +1,10 @@
-import { CAST_AGAIN_MS, LOOK_EVERY_MS, PASS_OVER_MS, autoAttackStep, autoSkillSlot } from "./auto-attack.js";
+import { BUFF_AGAIN_MS, CAST_AGAIN_MS, LOOK_EVERY_MS, PASS_OVER_MS, autoAttackStep, autoSkillSlot } from "./auto-attack.js";
+import { ATTACK_WITHIN } from "./auto-config.js";
 import { quickSkills } from "./hud-state.js";
 import type { Intent, Sim } from "../game/sim/sim.js";
 import type { PickOptions } from "../game/sim/targeting.js";
-import type { GameData } from "../data/game-data.js";
+import type { GameData, Skill } from "../data/game-data.js";
+import { gaugeLevel, isGaugeSkill } from "../game/gauge.js";
 import type { InputEvent } from "../input/input.js";
 import type { UiEvent } from "../ui/context.js";
 import type { AppHost } from "./app.js";
@@ -53,6 +55,8 @@ export class Controls {
   /** The skill auto attack cast last, until the player uses one. */
   autoCast: number | null = null;
   refusedCasts = new Map<number, number>();
+  /** When auto attack last cast each buff. */
+  buffedAt = new Map<number, number>();
   both = false;
   yaw = NaN;
   side = 0;
@@ -101,7 +105,10 @@ export class Controls {
         break;
       case "turn":
         this.side = e.side;
-        if (e.side !== 0) this.autoAttack(false);
+        if (e.side !== 0) {
+          this.autoAttack(false);
+          this.deps.host?.stopRun();
+        }
         break;
       case "orbit":
         camera.orbit(...(this.deps.turn?.(e.dx, e.dy) ?? [e.dx, e.dy]));
@@ -180,6 +187,7 @@ export class Controls {
       return;
     }
     this.autoAttack(false);
+    host?.stopRun();
     if (!this.stick) {
       camera.orbit(0, 0);
       host?.walked();
@@ -192,6 +200,7 @@ export class Controls {
 
   frame(now: number): void {
     if (this.deps.sim.steered === false) this.stand();
+    if (this.deps.sim.me?.entity.dead) this.buffedAt.clear();
     this.fight(now);
     const ms = Math.min(now - this.frameAt, MAX_FRAME_MS);
     this.frameAt = now;
@@ -224,6 +233,7 @@ export class Controls {
     this.stick = this.held = null;
     this.auto = this.both = false;
     this.side = 0;
+    this.buffedAt.clear();
     this.autoAttack(false, true);
   }
 
@@ -239,9 +249,11 @@ export class Controls {
   }
 
   fight(now: number): void {
-    if (!this.autoAttacks || now < this.lookAtMs || this.deps.sim.swinging) return;
-    this.lookAtMs = now + LOOK_EVERY_MS;
+    if (!this.autoAttacks) return;
     const { sim, host } = this.deps;
+    host?.autoPotion(now);
+    if (now < this.lookAtMs || sim.swinging) return;
+    this.lookAtMs = now + LOOK_EVERY_MS;
     for (const [id, until] of this.passedOver) if (now >= until) this.passedOver.delete(id);
     const step = (): ReturnType<typeof autoAttackStep> => {
       const id = sim.self?.targetId ?? null;
@@ -254,45 +266,75 @@ export class Controls {
     };
     let next = step();
     if (next === "next") {
-      this.selectNearest({ passOver: (id) => this.passedOver.has(id) });
+      if (!sim.attacked && host?.autoLoot()) return;
+      this.selectNearest({ passOver: (id) => this.passedOver.has(id), ...(host && { within: ATTACK_WITHIN[host.auto.range] }) });
       next = step();
     }
-    if (this.castMarked(now)) return;
+    if (this.castBuff(now) || this.castMarked(now)) return;
     if (next !== "attack") return;
     this.attack();
     this.tried = sim.self!.targetId;
   }
 
   castMarked(now: number): boolean {
-    const { sim, data, host } = this.deps;
+    const { sim, host } = this.deps;
     const id = sim.self?.targetId ?? null;
     if (!host || host.busy || !sim.mayCast || id === null || this.passedOver.has(id) || !this.hasEnemy() || !sim.entity(id)?.alive) return false;
-    const bar = host.quick();
-    const slot = autoSkillSlot(
-      bar.map((view) => {
-        if (!view?.auto) return null;
-        const code = view.code as number;
-        return {
-          target: data.skill(code)?.target,
-          cooling: view.cooldownFraction > 0,
-          affordable: view.usable,
-          reaches: sim.reaches(code),
-          refused: now < (this.refusedCasts.get(code) ?? 0),
-        };
-      }),
+    const skills = host.auto.actives.map((baseId) => this.learned(baseId));
+    const at = autoSkillSlot(
+      skills.map((skill) => skill && { target: skill.target, ...this.readiness(skill, now), reaches: sim.reaches(skill.code) }),
     );
-    if (slot < 0) return false;
-    this.quickSlot(slot);
-    this.autoCast = bar[slot]!.code as number;
+    if (at < 0) return false;
+    this.cast(skills[at]!.code);
+    this.autoCast = skills[at]!.code;
     this.tried = id;
     return true;
+  }
+
+  /** Casts the first checked buff whose seconds are over: the server's effects do not say which skill they come from. */
+  castBuff(now: number): boolean {
+    const { sim, host } = this.deps;
+    if (!host || host.busy || !sim.mayCast) return false;
+    const target = sim.self?.targetId ?? null;
+    const otherChosen = target !== null && target !== host.duelOpponent && sim.entity(target)?.kind === "player";
+    for (const [id, seconds] of Object.entries(host.auto.buffs)) {
+      const baseId = Number(id);
+      const skill = this.learned(baseId);
+      if (!skill || now < (this.buffedAt.get(baseId) ?? -Infinity) + seconds * 1e3 || !sim.wields(sim.me!.entity, skill)) continue;
+      // It would go to the chosen player instead.
+      if (skill.target === "ally" && otherChosen) continue;
+      const { cooling, affordable, refused } = this.readiness(skill, now);
+      if (cooling || !affordable || refused) continue;
+      this.cast(skill.code);
+      this.autoCast = skill.code;
+      this.buffedAt.set(baseId, now);
+      return true;
+    }
+    return false;
+  }
+
+  /** The skill at the character's level; a gauge skill is as high as the full stages. */
+  learned(baseId: number): Skill | null {
+    const { sim } = this.deps;
+    const code = baseId * 10;
+    return (sim.me && sim.known(sim.me, isGaugeSkill(code) ? code + Math.max(0, gaugeLevel() - 1) : code)) ?? null;
+  }
+
+  readiness({ code, costMp }: Skill, now: number): { cooling: boolean; affordable: boolean; refused: boolean } {
+    const { sim } = this.deps;
+    return {
+      cooling: (sim.self?.cooldownEndsMs.get(code) ?? 0) > sim.timeMs,
+      affordable: (sim.self?.blocks.curMp ?? 0) >= costMp && (!isGaugeSkill(code) || gaugeLevel() > 0),
+      refused: now < (this.refusedCasts.get(code) ?? 0),
+    };
   }
 
   /** True when auto attack's own try failed: it takes another monster, or waits with the skill, instead of telling the player. */
   autoAttackFailed(key: string): boolean {
     const { tried, autoCast } = this;
     if (autoCast !== null && CAST_REFUSALS.has(key)) {
-      this.refusedCasts.set(autoCast, performance.now() + CAST_AGAIN_MS);
+      const buff = this.buffedAt.delete(Math.floor(autoCast / 10));
+      this.refusedCasts.set(autoCast, performance.now() + (buff ? BUFF_AGAIN_MS : CAST_AGAIN_MS));
       return true;
     }
     if (tried === null || tried !== this.deps.sim.self?.targetId || (key !== "targetUnreachable" && key !== "targetMissing")) return false;
@@ -327,12 +369,14 @@ export class Controls {
     const code = host ? host.useQuick(index) : sim.self && quickSkills(sim.self, data)[index]?.code;
     if (code == null) return;
     if (code === "attack") this.attack();
-    else {
-      this.deps.mark?.hide();
-      host?.stopWork();
-      this.tried = this.autoCast = null;
-      sim.intent({ t: "useSkill", code: code as number });
-    }
+    else this.cast(code as number);
+  }
+
+  cast(code: number): void {
+    this.deps.mark?.hide();
+    this.deps.host?.stopWork();
+    this.tried = this.autoCast = null;
+    this.deps.sim.intent({ t: "useSkill", code });
   }
 
   hasEnemy(): boolean {

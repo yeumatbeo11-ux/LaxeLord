@@ -1,4 +1,27 @@
 {
+  "auto": {
+    "actives": "Habilidades de ataque",
+    "activesHow": "Con el ataque automático se usan las habilidades marcadas, la primera antes.",
+    "buffs": "Mejoras",
+    "buffsHow": "El juego no indica cuándo termina una mejora. Cada una marcada se vuelve a usar tras los segundos que elijas.",
+    "noSkills": "Aún no has aprendido ninguna.",
+    "earlier": "{skill}: usar antes",
+    "later": "{skill}: usar después",
+    "again": "{skill}: segundos hasta volver a usarla",
+    "seconds": "s",
+    "loot": "Botín",
+    "lootOn": "Recoger botín entre combates",
+    "lootWhat": "Recoger",
+    "lootGold": "Solo oro",
+    "lootQuest": "Oro y objetos de misión",
+    "lootAll": "Todo",
+    "lootWithin": "Distancia máxima hasta el botín",
+    "potions": "Pociones",
+    "hpBelow": "Poción de HP por debajo de % (0: nunca)",
+    "mpBelow": "Poción de MP por debajo de % (0: nunca)",
+    "targets": "Monstruos",
+    "range": "Distancia para buscar monstruos"
+  },
   "calm": {
     "warning": "La Isla de los Fantasmas es peligrosa: sus monstruos son fuertes. Lo mejor es ir en grupo.",
     "hint": "(Consejo: los monstruos de la Isla de los Fantasmas son fuertes. Lo mejor es ir en grupo.)",
@@ -818,6 +841,7 @@
     "autoAttackOn": "El ataque automático está activado.",
     "autoAttackOnKey": "El ataque automático está activado. Pulsa {key} para pararlo.",
     "autoAttackOff": "El ataque automático está desactivado.",
+    "autoConfig": "Ajustes del ataque automático",
     "bothButtons": "Botón izq. + der.",
     "bothDoes": "Caminar hacia donde miras",
     "use": "Recoger, hablar (mantén: todo el botín)",
@@ -2167,6 +2191,13 @@
     "promotion": "Ascenso: {class}",
     "nextClass": "siguiente clase",
     "risesHere": "{map}, aquí revives",
-    "none": "nada"
+    "none": "nada",
+    "run": "Ir",
+    "runStop": "Detener carrera automática",
+    "runTo": "Carrera automática: {to}",
+    "runBlocked": "Carrera automática detenida: algo bloquea aquí ({x}, {y}) el camino a {to}.",
+    "runNoWay": "Carrera automática detenida: desde aquí no hay ningún camino abierto a {to}.",
+    "runGateShut": "Carrera automática detenida: el camino a {map} no se abrió.",
+    "runDeclined": "Carrera automática detenida: no has continuado el viaje."
   }
 }

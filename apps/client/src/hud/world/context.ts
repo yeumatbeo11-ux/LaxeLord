@@ -67,6 +67,8 @@ export interface Exit extends Spot {
   to: number;
   kind: "gate" | "ship" | "portal";
   price: number;
+  /** Who takes the fee for the ship. */
+  npc?: number;
   out?: Spot;
 }
 
@@ -93,6 +95,10 @@ export interface Guiding {
   follow(questId: number): void;
   of(quest: QuestDef): Guide | null;
   hint(): string;
+  /** The quest auto-run walks for, or 0. */
+  readonly running: number;
+  /** Begins auto-run for the quest, or ends the one under way. */
+  run(questId: number): void;
 }
 
 export interface WorldActions {

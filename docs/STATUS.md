@@ -80,8 +80,36 @@ Still open (found by reading code, untested):
 - Dead players can still use shops, storage and quest NPCs.
 - Behind a reverse proxy all players share one IP for the login locks.
 
+## Auto config panel — done 2026-12-30 (not committed)
+
+Task 1 of `AUTO-CONFIG-QUEST-NAV-TASK.md`; client only, no protocol/DB change.
+Opened with `,` (Comma) or the gear after the effect icons. Settings per
+character in localStorage `laxelore.auto`; old quick bar marks move over once.
+
+- Loot radius 6/12/20 m (150/300/500 units), monster search 10/20/30 m
+  (30 m = as before). HP/MP potions: effects 11000/11001 and 11010/11011.
+- Buffs use a re-cast interval: the server takes the MP of self/ally skills but
+  applies no effect, so there is nothing to detect yet.
+- No rarity filter: item `grade` is the crafting tier, not a drop rarity.
+
+## Auto-run to quests — done 2026-12-30 (not committed)
+
+Task 2 of the same file; client only, no protocol/DB change. "Go" under the
+followed quest in the tracker and in the quest log; `host/auto-run.ts` walks
+the legs of `guide.ts`, `host/run-bar.ts` shows the destination.
+
+- The normal path search gives up on ways longer than 1.6 times the straight
+  line, too little for Wind Forest. Auto-run asks the same search without that
+  limit (`terrain.way(…, near, slack)`); clicks on the ground are unchanged.
+- Ship fees: the captain's window opens at the destination, the player clicks.
+- Space-Time Gates (message 310000) have no server handler, so the guide never
+  routes through them; that branch of auto-run has only unit tests. Ghost
+  Island cannot be reached, and auto-run says so.
+- Stuck for 4 s: one step aside, then it stops with the place.
+
 ## Next step
 
+- Owner: test the auto panel and auto-run in game, then commit.
 - Owner: answer `docs/proposals/`, restart the dev server, test in game,
   merge `roadmap` into `main`.
 

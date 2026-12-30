@@ -1,33 +1,46 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CAST_AGAIN_MS, LOOK_EVERY_MS } from "../../../client/src/app/auto-attack.js";
-import { markedSlots, toggleMark } from "../../../client/src/app/skill-marks.js";
+import { BUFF_AGAIN_MS, CAST_AGAIN_MS, LOOK_EVERY_MS } from "../../../client/src/app/auto-attack.js";
+import { parseAutoConfig, type AutoConfig } from "../../../client/src/app/auto-config.js";
 
 // Not a literal: its types lead to the whole client, which needs the browser's, and the server's type check has none.
 const controlsFile: string = "../../../client/src/app/controls.js";
 const { Controls } = await import(controlsFile);
 
 const SMASH = 2000;
+const CLEAVE = 2010;
+const SHIELD = 3000;
+const TARGETS: Record<number, string> = { [SMASH]: "enemy", [CLEAVE]: "area", [SHIELD]: "self" };
 
-function fighting(target: { kind: string; alive: boolean } = { kind: "monster", alive: true }) {
+function fighting(target: { kind: string; alive: boolean } = { kind: "monster", alive: true }, saved: unknown = { actives: [SMASH / 10] }) {
   const intents: string[] = [];
-  const state = { mayCast: true, swinging: false, busy: false };
-  const slot = { code: SMASH, name: "Smash", usable: true, cooldownFraction: 0, auto: true };
+  const casts: number[] = [];
+  const auto: AutoConfig = parseAutoConfig(saved);
+  const state = { mayCast: true, swinging: false, busy: false, idle: false, attacked: false, loot: false };
+  const cooldownEndsMs = new Map<number, number>();
   const deps = {
     sim: {
-      self: { id: 1, targetId: 7 },
-      idle: false,
+      self: { id: 1, targetId: 7, cooldownEndsMs, blocks: { curMp: 10 } },
+      me: { entity: {} },
+      timeMs: 0,
+      known: (_me: unknown, code: number) => ({ code, target: TARGETS[code], costMp: 5 }),
+      wields: () => true,
+      get idle() { return state.idle; },
+      get attacked() { return state.attacked; },
       get mayCast() { return state.mayCast; },
       get swinging() { return state.swinging; },
       reaches: () => true,
       entity: () => target,
-      intent: (i: { t: string }) => intents.push(i.t),
+      intent: (i: { t: string; code?: number }) => {
+        intents.push(i.t);
+        if (i.code) casts.push(i.code);
+      },
     },
-    data: { skill: () => ({ target: "enemy" }) },
-    host: { get busy() { return state.busy; }, quick: () => [null, slot], useQuick: () => SMASH, stopWork() {}, autoAttack() {}, duelOpponent: null },
+    data: {},
+    host: { get busy() { return state.busy; }, auto, autoLoot: () => state.loot, autoPotion() {}, useQuick: () => SMASH, stopWork() {}, autoAttack() {}, duelOpponent: null },
     camera: {},
   };
-  return { controls: new Controls(deps), intents, state };
+  return { controls: new Controls(deps), intents, casts, auto, state, cooldownEndsMs };
 }
 
 test("a refused skill is not cast again until later, says nothing, and stays marked", () => {
@@ -70,22 +83,48 @@ test("no skill while auto attack is off, the character is not free, or the targe
   }
 });
 
-test("marks are kept per character", () => {
-  const saved = new Map<string, string>();
-  const was = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
-  Object.defineProperty(globalThis, "localStorage", {
-    configurable: true,
-    value: { getItem: (k: string) => saved.get(k) ?? null, setItem: (k: string, v: string) => saved.set(k, v) },
-  });
-  try {
-    toggleMark(5, 0);
-    toggleMark(5, 12);
-    toggleMark(6, 3);
-    toggleMark(5, 0);
-    assert.deepEqual([markedSlots(5), markedSlots(6), markedSlots(7)], [[12], [3], []]);
-    assert.deepEqual(JSON.parse([...saved.values()][0]!), { 5: [12], 6: [3] });
-  } finally {
-    if (was) Object.defineProperty(globalThis, "localStorage", was);
-    else delete (globalThis as { localStorage?: unknown }).localStorage;
+test("skills go off in the order of the settings, read live", () => {
+  const { controls, casts, auto, cooldownEndsMs } = fighting(undefined, { actives: [CLEAVE / 10, SMASH / 10] });
+  const at = performance.now();
+  controls.autoAttack(true);
+  controls.fight(at);
+  cooldownEndsMs.set(CLEAVE, 1000);
+  controls.fight(at + LOOK_EVERY_MS);
+  auto.actives = [];
+  controls.fight(at + 2 * LOOK_EVERY_MS);
+  assert.deepEqual(casts, [CLEAVE, SMASH]);
+});
+
+test("a buff is cast again only after its seconds, and rests longer after a refusal", () => {
+  const { controls, casts, state } = fighting(undefined, { buffs: { [SHIELD / 10]: 30 } });
+  const at = performance.now();
+  controls.autoAttack(true);
+  state.mayCast = false;
+  controls.fight(at);
+  assert.deepEqual(casts, [], "a cast in progress was cut off");
+  state.mayCast = true;
+  controls.fight(at + LOOK_EVERY_MS);
+  controls.fight(at + 29_000);
+  assert.deepEqual(casts, [SHIELD]);
+  controls.fight(at + 31_000);
+  assert.deepEqual(casts, [SHIELD, SHIELD]);
+
+  const refused = fighting(undefined, { buffs: { [SHIELD / 10]: 5 } });
+  refused.controls.autoAttack(true);
+  refused.controls.fight(performance.now());
+  assert.equal(refused.controls.autoAttackFailed("skillRefused"), true);
+  refused.controls.fight(performance.now() + BUFF_AGAIN_MS - 1000);
+  assert.deepEqual(refused.casts, [SHIELD]);
+  refused.controls.fight(performance.now() + BUFF_AGAIN_MS + 1000);
+  assert.deepEqual(refused.casts, [SHIELD, SHIELD]);
+});
+
+test("loot comes before the next monster, but not while one strikes the player", () => {
+  for (const [attacked, picks] of [[false, []], [true, ["selectNearest"]]] as const) {
+    const { controls, intents, state } = fighting({ kind: "monster", alive: false });
+    Object.assign(state, { idle: true, loot: true, attacked });
+    controls.autoAttack(true);
+    controls.fight(performance.now());
+    assert.deepEqual(intents, picks);
   }
 });

@@ -31,6 +31,9 @@ export const SLOTS_OF_KIND: Record<number, number[]> = {
 
 export const isEquipment = (info: ItemInfo): boolean => info.type === 1;
 
+/** What the item card calls a quest item: neither worn nor used. */
+export const isQuestItem = (info: ItemInfo): boolean => info.type !== 1 && info.type !== 2 && !extraUsable.has(info.id);
+
 const DUAL_KIND_MAX = 4;
 
 export const isTwoHanded = (itemId: number): boolean => [112, 114, 116].includes(Math.floor(itemId / 10000));
@@ -135,6 +138,8 @@ export const USE_EFFECTS = new Set([13000, 11000, 11001, 11010, 11011, 11100, 13
 const SUMMON_COUNT_EFFECT = 17001;
 export const RESTORE_HP_EFFECT = 11000;
 export const RESTORE_MP_EFFECT = 11010;
+export const HP_OVER_TIME_EFFECT = 11001;
+export const MP_OVER_TIME_EFFECT = 11011;
 
 export const hasUseEffect = (info: ItemInfo, effectId: number): boolean =>
   info.type === 2 && info.effects.some((effect) => effect.id === effectId);

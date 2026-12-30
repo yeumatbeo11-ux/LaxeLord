@@ -6,7 +6,21 @@ import { setStaff } from "../ui/staff-list.js";
 import { switchRow } from "../ui/settings-widgets.js";
 import { quickBarLayout } from "../ui/quick-bar-layout.js";
 import { pickupHint } from "../ui/pickup-hint.js";
-import { markedSlots, toggleMark } from "../app/skill-marks.js";
+import { autoConfig, saveAutoConfig, skillUse, toggleSkill, wantedLoot, LOOT_WITHIN } from "../app/auto-config.js";
+import type { AutoConfig, SkillUse } from "../app/auto-config.js";
+import { isGaugeSkill } from "../game/gauge.js";
+import {
+  HP_OVER_TIME_EFFECT,
+  MP_OVER_TIME_EFFECT,
+  RESTORE_HP_EFFECT,
+  RESTORE_MP_EFFECT,
+  hasUseEffect,
+  isQuestItem,
+  unmetNeeds,
+} from "../panels/social/card/item-rules.js";
+import { isFood } from "../panels/social/card/item-tables.js";
+import type { Item, ItemInfo } from "../panels/social/card/types.js";
+import type { GroundItem } from "../panels/items/store.js";
 import { TIP_WINDOWS, tipActionOf } from "../app/tips.js";
 import { settingsText } from "../i18n/texts/settings.js";
 import { viewportSize } from "../ui/size.js";
@@ -36,12 +50,18 @@ import { labelQuickBarKeys, loadKeyboardLayout } from "../input/key-labels.js";
 import { createCryptOrb } from "../props/crypt/orb-loader.js";
 import { worldTexts } from "../hud/world/texts.js";
 import { releaseTargetMessage, WorldOpcode } from "../hud/world/protocol.js";
+import { guideText } from "../hud/world/guide.js";
 import { createWorld, loadWorldCore } from "../hud/world/world.js";
 import { taming, tameInbox } from "../fx/taming-state.js";
 import { UiSounds } from "../fx/ui-sounds.js";
 import { WindowStack } from "../hud/windows.js";
 import { buildActionBar, AttackSlot, createWindowButtons } from "./hud-bar.js";
 import { tMark, TargetOfTargetButton, MarkButton, CombatLog, KillStreak, FollowTarget } from "./combat.js";
+import { AutoRun } from "./auto-run.js";
+import type { Leg, RunEnd, RunGuide, RunWay } from "./auto-run.js";
+import { RunBar } from "./run-bar.js";
+import { AutoWindow } from "./auto-window.js";
+import type { AutoSkill } from "./auto-window.js";
 import { EffectsBar, protectionEffect, HoldLimit } from "./effects.js";
 import { Disguise } from "./disguise.js";
 import { Crypt, cryptMoments, cryptThings, cryptChestNearby, cryptChests } from "./crypt.js";
@@ -142,7 +162,7 @@ export interface HostGame {
     expForLevel(level: number): number;
     monster(id: number): { name: string; level: number } | undefined;
     mapName(id: number): string;
-    skill(code: number): { code: number; name: string; baseId: number; costMp: number; cooldownMs: number; passive: boolean } | undefined;
+    skill(code: number): { code: number; name: string; baseId: number; costMp: number; cooldownMs: number; passive: boolean; target: string } | undefined;
   };
   assets: { hasMap(id: number): boolean; icon(kind: string, id: number): unknown };
   scene: any;
@@ -161,6 +181,8 @@ export interface HostGame {
   hour?(): number | null;
   walkable?(x: number, y: number): boolean;
   beside?(from: Point, to: Point, range: number, within: number): Point | null | undefined;
+  /** The way on foot to within `near` tiles, however long: empty when already there, null when there is none. */
+  way?(from: Point, to: Point, near: number): Point[] | null;
   face?(id: number, facing: number): void;
   leave(): void;
 }
@@ -177,19 +199,27 @@ export type HostEvent =
   | { t: "things" }
   | { t: "cast"; id: number; seq: number; ms: number }
   | { t: "pose"; id: number; on: boolean; at?: Point }
-  | { t: "promoted"; id: number };
+  | { t: "promoted"; id: number }
+  | { t: "autoRun" };
 
 const BAR_SIZE = 30;
 const WALK_SHORT = 0.75;
 const WALK_GIVE_UP_MS = 3e4;
 const STUCK_MS = 700;
 const STRAIGHT_AFTER_MS = 200;
+const TILE = 25;
+const RUN_CORNER = 12;
 const TRADE_FAR = 350;
 const USE_REACH = 500;
 const GATHER_NEAR = 300;
 const PICK_WAIT_MS = 1200;
 const PICK_NEAR = 75;
 const HOLD_PICK_MS = 1500;
+const POTION_EVERY_MS = 3000;
+const HP_POTIONS = [RESTORE_HP_EFFECT, HP_OVER_TIME_EFFECT];
+const MP_POTIONS = [RESTORE_MP_EFFECT, MP_OVER_TIME_EFFECT];
+/** A potion the server did not take is left alone this long. */
+const POTION_AGAIN_MS = 15_000;
 const QUEST_DONE = /^Quest completed: /;
 const KIND_NPC = 3;
 const KIND_GROUND = 4;
@@ -243,6 +273,8 @@ interface WalkGoal {
   within: number;
   at: Point;
   range: number;
+  /** Auto-run walks: it finds out itself when it gets nowhere. */
+  run: boolean;
   until: number;
   straight: boolean;
   stoodAt: Point | null;
@@ -317,8 +349,37 @@ export class Host {
   #emotes: EmoteWindow;
   #rest: Rest;
   #castBar: CastBar;
+  #runBar = new RunBar(() => this.stopRun());
+  #run = new AutoRun({
+    guide: (questId) => {
+      const guide = this.#world?.guide as RunGuide | null | undefined;
+      return guide?.quest.id === questId ? guide : null;
+    },
+    mapId: () => this.#world?.model?.mapId ?? 0,
+    me: () => {
+      const me = this.me();
+      return me && { x: me.x / TILE, y: me.y / TILE };
+    },
+    money: () => this.#world?.model?.self.money ?? 0,
+    held: () => this.game.sim()?.self?.held === true,
+    walkable: (x, y) => this.game.walkable?.(x * TILE, y * TILE) ?? true,
+    path: (from, to, near) =>
+      this.game
+        .way?.({ x: from.x * TILE, y: from.y * TILE }, { x: to.x * TILE, y: to.y * TILE }, near)
+        ?.map((p) => ({ x: p.x / TILE, y: p.y / TILE })) ?? null,
+    walkTo: (at, then) => this.#walkTo({ x: at.x * TILE, y: at.y * TILE }, RUN_CORNER, then, undefined, undefined, true),
+    walking: () => this.#walk !== null,
+    halt: () => {
+      this.#walk = null;
+      this.game.intent({ t: "stop" });
+    },
+    offer: (way) => (way.kind === "ship" ? this.#world?.offerShip(way) === true : this.#gates?.offer(way.to) === true),
+    offered: (way) => (way.kind === "ship" ? this.#world?.shipOffered === true : this.#gates?.offered === true),
+    ended: (why, guide, leg) => this.#runEnded(why, guide, leg),
+  });
   #pace: PaceButton;
   #effects: EffectsBar;
+  #autoWindow: AutoWindow;
   #reset: ResetWindow;
   #attackSlot: AttackSlot;
   #disguise: Disguise;
@@ -344,6 +405,12 @@ export class Host {
     this.send = send;
     this.me = me;
     this.sounds = sounds;
+    this.#autoWindow = new AutoWindow({
+        config: () => this.auto,
+        save: () => saveAutoConfig(this.items.store.charId),
+        skills: (use) => this.#autoSkills(use),
+        toggle: (use, baseId) => this.#toggleAuto(use, baseId),
+    });
     sounds.bag = (slot: number) => items.store.bag[slot]?.id;
     this.#killStreak = new KillStreak({ serial: () => items.store.serial, sound: (id) => game.sound?.(id) });
     this.#duelClock = new DuelClock({
@@ -758,7 +825,7 @@ export class Host {
     root.querySelector(".lx-target")?.after(this.#disguise.remember);
     this.#markButton.mount(root);
     this.#aimButton.mount(root);
-    this.#effects.mount(root);
+    this.#effects.mount(root, this.#autoWindow.button);
     this.#quickBars.mount(root, () => !this.#shown || this.#modal);
     this.#linkCard.mount(root);
     this.#loot.mount(root);
@@ -868,6 +935,8 @@ export class Host {
       cameraYaw: () => this.game.cameraYaw?.() ?? Math.PI / 2,
       hour: () => this.game.hour?.() ?? null,
       walkable: (x: number, y: number) => this.game.walkable?.(x, y) ?? true,
+      running: () => this.#run.questId,
+      run: (questId: number) => (questId ? this.#startRun(questId) : this.stopRun()),
     } as never));
     const gates = (this.#gates = new Gates({
       game: this.game,
@@ -925,6 +994,8 @@ export class Host {
         );
       world.el.append(gates.view.sign, gates.view.bar, gates.view.window);
       world.el.append(this.#emotes.button, this.#emotes.el);
+      world.el.append(this.#autoWindow.el, this.#runBar.el);
+      this.#windows.add({ name: "auto", feature: "auto", el: this.#autoWindow.el, close: () => this.#autoWindow.close() });
       world.el.append(this.#crypt.window);
       this.#windows.add({ name: "crypt", feature: "dungeon", el: this.#crypt.window, close: () => this.#crypt.close() });
       this.#windows.add({ name: "emotes", feature: "emotes", el: this.#emotes.el, close: () => this.#emotes.close() });
@@ -965,13 +1036,15 @@ export class Host {
   }
   end(): void {
     this.show(false);
+    this.#run.stop();
     this.sounds.end();
     [this.#walk, this.#npcWindow] = [null, null];
     this.#help.close();
     this.#dead = false;
     this.#duelClock.leave();
     this.#emotes.close();
-    for (const feature of ["help", "world", "social", "gates", "emotes", "dungeon"]) this.#windows.drop(feature);
+    this.#autoWindow.close();
+    for (const feature of ["help", "world", "social", "gates", "emotes", "auto", "dungeon"]) this.#windows.drop(feature);
     this.#disguise.begin();
     this.#crypt.end();
     this.#taming.begin();
@@ -1177,9 +1250,11 @@ export class Host {
       } else if (now > walk.until || now - walk.stoodSince > STUCK_MS) {
         this.#walk = null;
         if (distance(pos, walk.at) <= walk.within) walk.then();
-        else this.game.ui.toast(hostText("noWay"));
+        else if (!walk.run) this.game.ui.toast(hostText("noWay"));
       }
     }
+    this.#run.frame(now);
+    this.#runBar.show(this.#runTo(), this.#world?.hint() ?? "");
     this.#pickFrame(now);
     this.#holdFrame(now);
     this.#killStreak.frame(now);
@@ -1244,6 +1319,7 @@ export class Host {
     }
     const kind = id % 10;
     if (kind !== KIND_NPC && kind !== KIND_GROUND && kind !== KIND_NODE) return false;
+    this.#run.stop();
     this.#follow.stop();
     this.#walk = null;
     if (this.#rest.sitting) this.game.intent({ t: "rest", on: false });
@@ -1282,19 +1358,173 @@ export class Host {
   }
   autoAttack(on: boolean, quiet: boolean): void {
     this.#autoAttacks = on;
+    if (on) this.stopRun();
+    if (!on && this.#lootFrom && this.#picking && this.#walk) {
+      this.#walk = null;
+      this.#stopPicking();
+      this.game.intent({ t: "stop" });
+    }
+    this.#lootFrom = null;
+    this.#toldFull = false;
+    this.#skipped.clear();
     if (!quiet) this.game.ui.toast(on ? this.#autoAttackText() : hostText("autoAttackOff"));
   }
   #autoAttackText(): string {
     const key = this.items.ui.touch ? "" : keyLabel("autoAttack");
     return key ? hostText("autoAttackOnKey", { key }) : hostText("autoAttackOn");
   }
+  /** The settings of the character in play. */
+  get auto(): AutoConfig {
+    const { charId } = this.items.store;
+    return autoConfig(charId, (slots) => {
+      if (this.game.sim()?.self?.id !== charId) return null;
+      const bar = this.#bar();
+      return slots.flatMap((at) => {
+        const entry = bar[at];
+        const skill = entry && this.#isSkill(entry, at) ? this.game.data.skill(entry.code) : undefined;
+        return skill && skillUse(skill.target) === "actives" ? [skill.baseId] : [];
+      });
+    });
+  }
+  #autoSkills(use: SkillUse): AutoSkill[] {
+    const { data } = this.game;
+    const { actives, buffs } = this.auto;
+    const chosen = use === "actives" ? actives : Object.keys(buffs).map(Number);
+    const learned = (this.game.sim()?.self?.skillBook ?? []).flatMap((code) => {
+      const skill = data.skill(code);
+      return skill && !skill.passive && skillUse(skill.target) === use ? [skill.baseId] : [];
+    });
+    const kept = chosen.filter((id) => learned.includes(id) || isGaugeSkill(id * 10));
+    // Buffs have no order, so they stay where they are when they are checked.
+    const ids = use === "actives" ? [...kept, ...learned] : [...learned, ...kept];
+    return [...new Set(ids)].map((baseId) => ({ baseId, name: data.skill(baseId * 10)?.name ?? "" }));
+  }
+  #toggleAuto(use: SkillUse, baseId: number): void {
+    const { store } = this.items;
+    const code = this.game.sim()?.self?.skillBook?.find((c) => Math.floor(c / 10) === baseId);
+    const effects: { durationMs: number }[] = store.tables.skillLevel(code ?? baseId * 10)?.effects ?? [];
+    toggleSkill(this.auto, use, baseId, Math.max(0, ...effects.map((e) => e.durationMs)) / 1e3);
+    saveAutoConfig(store.charId);
+    this.#autoWindow.draw();
+  }
+  #lootFrom: Point | null = null;
+  #toldFull = false;
+  /** Goes for the next loot the player wants; true while auto attack has to wait for it. */
+  autoLoot(): boolean {
+    const { loot } = this.auto;
+    const me = this.me();
+    if (!loot.on || !me || !this.#shown || this.#dead || this.#modal || this.busy || this.#castBar.running) return false;
+    if (this.#picking) return true;
+    const { store } = this.items;
+    // One round of loot stays around the place where it began.
+    if (!this.#lootFrom || distance(this.#lootFrom, me) > LOOT_WITHIN[loot.within]) this.#lootFrom = { x: me.x, y: me.y };
+    const ground = (store.ground() as GroundItem[])
+      .filter((g) => !this.#skipped.has(g.objectId))
+      .map((g) => {
+        const info = store.tables.item(g.itemId);
+        return { ...g, quest: info !== undefined && isQuestItem(info) };
+      });
+    const wanted = wantedLoot(ground, loot, this.#lootFrom, me);
+    const next = wanted.find((g) => store.fits(g.objectId));
+    if (store.bag.includes(null)) this.#toldFull = false;
+    if (next) {
+      this.#pick(next.objectId);
+      return true;
+    }
+    this.#lootFrom = null;
+    if (wanted.length && !this.#toldFull) {
+      this.#toldFull = true;
+      this.game.ui.toast(hostText("bagFull"));
+    }
+    return false;
+  }
+  #drunk = new Map<number[], { at: number; id: number; count: number; ms: number }>();
+  autoPotion(now: number): void {
+    const { hp, mp } = this.auto.potions;
+    const sim = this.game.sim();
+    const me = sim?.self ? sim.entity(sim.self.id) : undefined;
+    if (!me || !this.#shown || this.#dead || this.#rest.sitting || this.items.store.trade || this.#social?.model.trade) return;
+    if (me.hp * 100 < me.maxHp * hp) this.#drink(HP_POTIONS, now);
+    if (me.mp * 100 < me.maxMp * mp) this.#drink(MP_POTIONS, now);
+  }
+  /** The first potion in the bag that is ready and that the character may drink; one that works over time is given that time. */
+  #drink(effects: number[], now: number): void {
+    const { store } = this.items;
+    const last = this.#drunk.get(effects);
+    if (last && now < last.at + (store.countOf(last.id) === last.count ? POTION_AGAIN_MS : last.ms)) return;
+    const slot = (store.bag as (Item | null)[]).findIndex((item) => {
+      const info = store.info(item);
+      return info && effects.some((id) => hasUseEffect(info, id)) && !isFood(info.id) && store.cooldownFraction(info.id) === 0 && !unmetNeeds(info, store.stats).length;
+    });
+    if (slot < 0) return;
+    const info = store.info(store.bag[slot]) as ItemInfo;
+    const ms = Math.max(POTION_EVERY_MS, ...info.effects.filter((e) => effects.includes(e.id)).map((e) => e.durationMs));
+    this.#drunk.set(effects, { at: now, id: info.id, count: store.countOf(info.id), ms });
+    store.use(slot);
+  }
   stopWork(): void {
+    this.stopRun();
     this.#follow.stop();
     this.#speech.fought();
     this.#rest.fought();
     this.craft.store.stopGathering();
   }
+  stopRun(): void {
+    if (!this.#run.questId) return;
+    this.#run.stop();
+    this.#walk = null;
+    this.game.intent({ t: "stop" });
+  }
+  #startRun(questId: number): void {
+    if (!this.#shown || this.#dead) return;
+    this.walked();
+    this.#emit({ t: "autoRun" });
+    if (this.#rest.sitting) this.game.intent({ t: "rest", on: false });
+    this.#run.start(questId);
+  }
+  /** Where auto-run goes, in words; nothing while it is off. */
+  #runTo(guide = this.#run.questId ? (this.#world?.guide as RunGuide | null) : null): string {
+    const model = this.#world?.model;
+    if (!guide || !model) return "";
+    const { place, quest, aims } = guide;
+    const map: string = model.mapName(place.map);
+    if (place.kind === "npc") return tWorld("npcOnMap", { npc: model.data.npc(quest.end)?.name ?? "", map });
+    return (place.map === model.mapId && aims[0] && model.areaName(aims[0].x, aims[0].y)) || map;
+  }
+  #runEnded(why: RunEnd, guide: RunGuide, leg: Leg | null): void {
+    const world = this.#world;
+    if (why === "talk" && world?.talkToNpc(guide.quest.end)) return;
+    const text = this.#runEndText(why, guide, leg?.way ?? null);
+    this.#systemLine(text);
+    this.game.ui.toast(text);
+  }
+  #runEndText(why: RunEnd, guide: RunGuide, way: RunWay | null): string {
+    const to = this.#runTo(guide);
+    const map = this.#world?.model?.mapName(way?.to ?? guide.place.map) ?? "";
+    switch (why) {
+      case "there":
+        return guideText("rightPlace");
+      case "talk":
+      case "nobody":
+        return tWorld("nobodyThere");
+      case "blocked": {
+        const { x = 0, y = 0 } = this.me() ?? {};
+        return tWorld("runBlocked", { to, x: Math.floor(x / TILE), y: Math.floor(y / TILE) });
+      }
+      case "noGold": {
+        const line = guideText(way?.kind === "ship" ? "shipTo" : "gateTo", { map });
+        return `${guideText("withPrice", { line, gold: way?.price ?? 0 })}: ${tWorld("notEnoughGold")}`;
+      }
+      case "gateShut":
+        return tWorld("runGateShut", { map });
+      case "declined":
+        return tWorld("runDeclined");
+      case "noWay":
+        return (!way && this.#gates?.whyClosed(guide.place.map)) || tWorld("runNoWay", { to });
+    }
+  }
   walked(): void {
+    this.#run.stop();
     this.#follow.stop();
     this.#walk = null;
     this.#stopPicking();
@@ -1463,7 +1693,8 @@ export class Host {
     this.#disguise.targetChanged(id);
     this.#taming.targetChanged(id);
   }
-  #walkTo(at: Point, range: number, then: () => void, id?: number, within = range): void {
+  #walkTo(at: Point, range: number, then: () => void, id?: number, within = range, run = false): void {
+    if (!run) this.#run.stop();
     this.#follow.stop();
     const me = this.me();
     const far = me ? distance(me, at) : 0;
@@ -1475,6 +1706,7 @@ export class Host {
       within,
       at: { x: at.x, y: at.y },
       range,
+      run,
       until: performance.now() + WALK_GIVE_UP_MS,
       straight: false,
       stoodAt: null,
@@ -1567,8 +1799,9 @@ export class Host {
   quick(): (QuickSlotView | null)[] {
     const bar = this.#bar();
     this.#quickBars.things(bar as never);
-    const marked = markedSlots(this.items.store.charId);
-    const shown = marked.length === 0 ? bar : bar.map((entry, at) => (entry && marked.includes(at) && this.#isSkill(entry, at) ? { ...entry, auto: true } : entry));
+    const { actives, buffs } = this.auto;
+    const marked = (code: number): boolean => actives.includes(Math.floor(code / 10)) || Math.floor(code / 10) in buffs;
+    const shown = bar.map((entry, at) => (entry && this.#isSkill(entry, at) && marked(entry.code) ? { ...entry, auto: true } : entry));
     return quickBarLayout.shown(shown) as (QuickSlotView | null)[];
   }
   #isSkill(entry: { attack?: boolean }, at: number): boolean {
@@ -1576,8 +1809,9 @@ export class Host {
   }
   markSkill(slot: number): void {
     const entry = this.quick()[slot];
-    const at = quickBarLayout.first + slot;
-    if (entry && this.#isSkill(entry, at)) toggleMark(this.items.store.charId, at);
+    const skill = entry && this.#isSkill(entry, quickBarLayout.first + slot) ? this.game.data.skill(entry.code as number) : undefined;
+    const use = skill && skillUse(skill.target);
+    if (skill && use) this.#toggleAuto(use, skill.baseId);
   }
   #bar(): ReturnType<typeof buildActionBar> {
     this.#attackSlot.settle();
@@ -1604,6 +1838,7 @@ export class Host {
   #emote(id: number): void {
     if (!this.#shown || this.#dead) return;
     this.craft.store.stopGathering();
+    this.stopRun();
     this.#follow.stop();
     this.game.intent({ t: "emote", id });
     this.#tips.did("emote");
@@ -1638,7 +1873,10 @@ export class Host {
     if (social?.onTop) return social.cancel();
     if (ui.modal) return ui.cancel();
     if (world?.modal && world.cancel()) return true;
-    const walking = this.#walk !== null;
+    // While auto-run waits at a fee, the key says no to that window first.
+    const running = this.#run.questId !== 0 && !this.#run.asks;
+    const walking = this.#walk !== null || running;
+    if (running) this.stopRun();
     if (walking) {
       this.#walk = null;
       this.#stopPicking();
@@ -1736,6 +1974,7 @@ export class Host {
       if (action === "log" || action === "map" || action === "clearMap") this.#world?.toggle(action);
       else if (action === "emotes") this.#emotes.toggle();
       else if (action === "help") this.#help.toggle();
+      else if (action === "autoConfig") this.#autoWindow.toggle();
       else if (action === "rest") this.#toggleRest();
       else if (action === "pace") {
         if (!this.#dead) this.#pace.toggle();

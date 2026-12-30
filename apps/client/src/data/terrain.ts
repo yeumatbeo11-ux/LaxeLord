@@ -327,14 +327,14 @@ interface HeapNode {
   f: number;
 }
 
-function findPath(rules: CellRules, from: Cell, to: Cell): Cell[] | null {
-  const blockedGoal = !rules.free(...to);
+/** `near`: how many cells from the goal will do. */
+function findPath(rules: CellRules, from: Cell, to: Cell, near = rules.free(...to) ? 0 : 1, slack = SEARCH_SLACK): Cell[] | null {
   const dist = (x: number, y: number): number => {
     const ax = Math.abs(x - to[0]);
     const ay = Math.abs(y - to[1]);
     return Math.max(ax, ay) + (DIAGONAL - 1) * Math.min(ax, ay);
   };
-  const budget = dist(...from) * SEARCH_SLACK + SEARCH_EXTRA;
+  const budget = dist(...from) * slack + SEARCH_EXTRA;
   const key = (x: number, y: number): number => y * KEY + x;
   const costs = new Map<number, number>([[key(...from), 0]]);
   const parent = new Map<number, number>();
@@ -366,7 +366,6 @@ function findPath(rules: CellRules, from: Cell, to: Cell): Cell[] | null {
     heap[i] = last;
     return top;
   };
-  const goal = key(...to);
   while (heap.length) {
     const { at } = pop();
     if (closed.has(at)) continue;
@@ -374,7 +373,7 @@ function findPath(rules: CellRules, from: Cell, to: Cell): Cell[] | null {
     const x = at % KEY;
     const y = Math.floor(at / KEY);
     const stuck = !rules.free(x, y);
-    if (blockedGoal ? !stuck && Math.abs(x - to[0]) <= 1 && Math.abs(y - to[1]) <= 1 : at === goal) {
+    if (!stuck && Math.abs(x - to[0]) <= near && Math.abs(y - to[1]) <= near) {
       const path: Cell[] = [];
       for (let n: number | undefined = at; n !== undefined; n = parent.get(n)) path.push([n % KEY, Math.floor(n / KEY)]);
       return path.reverse();
@@ -408,7 +407,7 @@ export async function parseTerrain(
   bytes: Uint8Array,
   yieldTurn?: () => Promise<void> | undefined,
 ): Promise<GridTerrain> {
-  const stream = new Blob([bytes as BlobPart]).stream().pipeThrough(new DecompressionStream("gzip"));
+  const stream = new Blob([bytes as Uint8Array<ArrayBuffer>]).stream().pipeThrough(new DecompressionStream("gzip"));
   const raw = new Uint8Array(await new Response(stream).arrayBuffer());
   const view = new DataView(raw.buffer);
   if (view.getUint16(0, true) !== 2) throw Error(`terrain version ${view.getUint16(0, true)} is not known`);
@@ -562,14 +561,15 @@ export class GridTerrain {
     return ok ? { x: to.x, y: to.y } : { x: from.x, y: from.y };
   }
 
-  way(from: Point, to: Point): Point[] | null {
-    const cells = findPath(this.cells, cellOf(from), cellOf(to));
+  /** With `near` the way ends that many cells from `to`, and is empty when already there; `slack` is how much longer than the straight line it may be. */
+  way(from: Point, to: Point, near?: number, slack?: number): Point[] | null {
+    const cells = findPath(this.cells, cellOf(from), cellOf(to), near, slack);
     if (!cells) return null;
     const points = cells.map(([x, y]) => ({ x: (x + 0.5) * CELL, y: (y + 0.5) * CELL }));
     const out: Point[] = [];
     points[0] = { x: from.x, y: from.y };
-    if (this.walkable(to.x, to.y)) points[points.length - 1] = { x: to.x, y: to.y };
-    if (points.length === 1) return null;
+    if (near === undefined && this.walkable(to.x, to.y)) points[points.length - 1] = { x: to.x, y: to.y };
+    if (points.length === 1) return near === undefined ? null : [];
     const straight = (a: Point, b: Point): boolean => {
       const end = this.lastWalkable(a, b);
       return Math.hypot(end.x - b.x, end.y - b.y) < 1;

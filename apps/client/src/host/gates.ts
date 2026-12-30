@@ -414,6 +414,8 @@ const SIGN_UP = 120;
 const HEAR_RANGE = 900;
 const STAY_MARGIN = 0.7;
 const AFTER_FIGHT_MS = 5000;
+/** The server's word on a journey comes within this time. */
+const ANSWER_MS = 3000;
 
 interface GateScene {
   show(gate: Gate | null, shines: boolean): void;
@@ -463,6 +465,7 @@ export class Gates {
   #shown = false;
   #disposed = false;
   #trip: { to: string; since: number; ms: number } | null = null;
+  #asked = -Infinity;
   #arrivedHidden = false;
   #inside: boolean | null = null;
   #insideMap = 0;
@@ -478,7 +481,10 @@ export class Gates {
       other: () => ({ map: MAINLAND, name: o.world.model!.mapName(MAINLAND) }),
       self: () => this.#self,
       unlocked: () => this.model.state?.unlocked === true,
-      travel: (to) => o.send(travelMessage(to)),
+      travel: (to) => {
+        this.#asked = performance.now();
+        o.send(travelMessage(to));
+      },
       approach: () => this.use(),
       stop: () => o.send(travelMessage(0)),
     });
@@ -527,6 +533,27 @@ export class Gates {
       });
   }
 
+  /** Opens the window at this destination for auto-run; paying is left to the player. */
+  offer(to: number): boolean {
+    if (!this.near || !this.#shown) return false;
+    // Not opened by the gate itself, so a blow does not close it.
+    this.#auto = null;
+    this.view.open();
+    this.view.to = to;
+    this.view.changed();
+    return true;
+  }
+
+  get offered(): boolean {
+    return this.view.isOpen || this.#trip !== null || performance.now() - this.#asked < ANSWER_MS;
+  }
+
+  /** Why no gate leads to that map now, in the words of the gates. */
+  whyClosed(to: number): string {
+    const closed = this.model.ways(this.#mapId, this.#self).find((way) => way.gate.map === to)?.closed;
+    return closed ? gatesText(closed) : (closedGates as Way[]).some((gate) => gate.to === to) ? lockedText() : "";
+  }
+
   receive(frame: Frame, now = performance.now()): void {
     const news = decodeGates(frame);
     if (news) this.#handle(news, now);
@@ -564,6 +591,7 @@ export class Gates {
         this.#scene?.stop(news.who, now);
         if (mine) {
           this.#trip = null;
+          this.#asked = -Infinity;
           this.view.casting(null);
           const text = stopText(news.why);
           if (text) this.o.game.ui.toast(text);
@@ -584,6 +612,7 @@ export class Gates {
         else this.#arrive(news.who, now);
         break;
       case "refused":
+        this.#asked = -Infinity;
         this.o.game.ui.toast(refusedText(news.why));
         this.view.changed();
     }

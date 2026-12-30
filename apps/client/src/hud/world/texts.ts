@@ -133,6 +133,13 @@ export const worldTexts = {
   nextClass: "next class",
   risesHere: "{map}, you rise again here",
   none: "none",
+  run: "Go",
+  runStop: "Stop auto-run",
+  runTo: "Auto-run: {to}",
+  runBlocked: "Auto-run stopped: something blocks the way to {to} here ({x}, {y}).",
+  runNoWay: "Auto-run stopped: there is no open way to {to} from here.",
+  runGateShut: "Auto-run stopped: the way to {map} did not open.",
+  runDeclined: "Auto-run stopped: you did not travel on.",
 };
 
 export const worldText = namespace("world", worldTexts);

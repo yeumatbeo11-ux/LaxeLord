@@ -90,6 +90,7 @@ const hostKeys: Record<string, string> = {
   KeyX: "rest",
   KeyR: "pace",
   KeyY: "mark",
+  Comma: "autoConfig",
   Backquote: "weapons",
   F1: "self",
   F2: "member1",
@@ -135,7 +136,7 @@ export function actionName(action: string): string {
       : hostText(action as never);
 }
 
-const movingActions = ["forward", "back", "turnLeft", "turnRight", "stepLeft", "stepRight", "jump", "autoRun", "autoAttack", "pace"];
+const movingActions = ["forward", "back", "turnLeft", "turnRight", "stepLeft", "stepRight", "jump", "autoRun", "autoAttack", "autoConfig", "pace"];
 const chatActions = ["chat", "emotes"];
 const fightingActions = [
   "nextTarget",

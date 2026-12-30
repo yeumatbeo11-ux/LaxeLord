@@ -85,6 +85,7 @@ export function exitsOf({ model, hasMap, gates }: GuideContext, mapId: number): 
             to: d.portal.map,
             kind: "ship",
             price: d.fee,
+            npc: portal.npc,
             x: at[0],
             y: at[1],
             out: { x: d.portal.at[0], y: d.portal.at[1] },

@@ -1,4 +1,27 @@
 {
+  "auto": {
+    "actives": "攻击技能",
+    "activesHow": "自动攻击开启时，按从上到下的顺序施放勾选的技能。",
+    "buffs": "增益",
+    "buffsHow": "游戏不会提示增益何时结束。勾选的增益会在你设定的秒数后再次施放。",
+    "noSkills": "你还没有学会这类技能。",
+    "earlier": "{skill}：提前施放",
+    "later": "{skill}：延后施放",
+    "again": "{skill}：再次施放前的秒数",
+    "seconds": "秒",
+    "loot": "战利品",
+    "lootOn": "战斗间隙拾取战利品",
+    "lootWhat": "拾取",
+    "lootGold": "仅金币",
+    "lootQuest": "金币和任务道具",
+    "lootAll": "全部",
+    "lootWithin": "拾取战利品的最远距离",
+    "potions": "药水",
+    "hpBelow": "HP 低于 % 时喝药水（0：从不）",
+    "mpBelow": "MP 低于 % 时喝药水（0：从不）",
+    "targets": "怪物",
+    "range": "搜寻怪物的距离"
+  },
   "calm": {
     "warning": "恶灵之岛十分危险：那里的怪物很强。最好组队前往。",
     "hint": "（提示：恶灵之岛的怪物很强。最好组队前往。）",
@@ -829,6 +852,7 @@
     "autoAttackOn": "自动攻击已开启。",
     "autoAttackOnKey": "自动攻击已开启。按 {key} 停止。",
     "autoAttackOff": "自动攻击已关闭。",
+    "autoConfig": "自动攻击设置",
     "bothButtons": "左键 + 右键",
     "bothDoes": "朝视角方向走",
     "use": "拾取、交谈（按住可拾取全部战利品）",
@@ -2192,6 +2216,13 @@
     "promotion": "转职：{class}",
     "nextClass": "下一阶职业",
     "risesHere": "{map}，你会在这里复活",
-    "none": "无"
+    "none": "无",
+    "run": "前往",
+    "runStop": "停止自动寻路",
+    "runTo": "自动寻路：{to}",
+    "runBlocked": "自动寻路已停止：前往{to}的路在这里（{x}, {y}）被挡住了。",
+    "runNoWay": "自动寻路已停止：从这里没有通往{to}的路。",
+    "runGateShut": "自动寻路已停止：通往{map}的路没有打开。",
+    "runDeclined": "自动寻路已停止：你没有继续旅行。"
   }
 }

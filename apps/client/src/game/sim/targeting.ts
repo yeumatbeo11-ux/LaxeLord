@@ -16,6 +16,8 @@ export interface PickOptions {
   ours?: (id: number) => boolean;
   back?: boolean;
   passOver?: (id: number) => boolean;
+  /** Look no farther than this. */
+  within?: number;
 }
 
 interface Candidate {
@@ -28,7 +30,7 @@ interface Candidate {
 const MAX_RANGE = 750;
 const ROW_KEEP_MS = 3e3;
 const ROW_KEEP_TURN = 0.5;
-const FIGHT_MEMORY_MS = 1e4;
+export const FIGHT_MEMORY_MS = 1e4;
 
 export class NearestPicker {
   row: number[] = [];
@@ -98,12 +100,12 @@ export class NearestPicker {
   }
 }
 
-function candidates(now: number, list: Entity[], me: Entity, { sight, ours }: PickOptions): Candidate[] {
+function candidates(now: number, list: Entity[], me: Entity, { sight, ours, within = MAX_RANGE }: PickOptions): Candidate[] {
   const found: Candidate[] = [];
   for (const e of list) {
     const far = e.distanceTo(me.pos.x, me.pos.y);
     const fights = now - e.foughtMs < FIGHT_MEMORY_MS ? e.fights : 0;
-    if (far >= MAX_RANGE || (fights !== me.id && sight?.walled(e.pos))) continue;
+    if (far >= Math.min(MAX_RANGE, within) || (fights !== me.id && sight?.walled(e.pos))) continue;
     found.push({
       id: e.id,
       far,

@@ -1,4 +1,27 @@
 {
+  "auto": {
+    "actives": "Compétences d'attaque",
+    "activesHow": "Les compétences cochées sont lancées pendant l'attaque automatique, la première d'abord.",
+    "buffs": "Améliorations",
+    "buffsHow": "Le jeu n'indique pas la fin d'une amélioration. Chacune de celles cochées est relancée après les secondes choisies.",
+    "noSkills": "Vous n'en avez encore appris aucune.",
+    "earlier": "{skill} : lancer plus tôt",
+    "later": "{skill} : lancer plus tard",
+    "again": "{skill} : secondes avant de la relancer",
+    "seconds": "s",
+    "loot": "Butin",
+    "lootOn": "Ramasser le butin entre les combats",
+    "lootWhat": "Ramasser",
+    "lootGold": "Or seulement",
+    "lootQuest": "Or et objets de quête",
+    "lootAll": "Tout",
+    "lootWithin": "Distance maximale jusqu'au butin",
+    "potions": "Potions",
+    "hpBelow": "Potion de HP sous % (0 : jamais)",
+    "mpBelow": "Potion de MP sous % (0 : jamais)",
+    "targets": "Monstres",
+    "range": "Distance de recherche des monstres"
+  },
   "calm": {
     "warning": "L'Île des Fantômes est dangereuse : ses monstres sont forts. Mieux vaut y aller en groupe.",
     "hint": "(Conseil : les monstres de l'Île des Fantômes sont forts. Mieux vaut y aller en groupe.)",
@@ -816,6 +839,7 @@
     "autoAttackOn": "L'attaque automatique est activée.",
     "autoAttackOnKey": "L'attaque automatique est activée. Appuyez sur {key} pour l'arrêter.",
     "autoAttackOff": "L'attaque automatique est désactivée.",
+    "autoConfig": "Réglages de l'attaque automatique",
     "bothButtons": "Clic gauche + droit",
     "bothDoes": "Marcher là où vous regardez",
     "use": "Ramasser, parler (maintenir : tout le butin)",
@@ -2161,6 +2185,13 @@
     "promotion": "Promotion : {class}",
     "nextClass": "classe suivante",
     "risesHere": "{map}, votre point de retour",
-    "none": "aucune"
+    "none": "aucune",
+    "run": "Y aller",
+    "runStop": "Arrêter la course automatique",
+    "runTo": "Course automatique : {to}",
+    "runBlocked": "Course automatique arrêtée : quelque chose bloque ici ({x}, {y}) le chemin vers {to}.",
+    "runNoWay": "Course automatique arrêtée : aucun chemin ouvert ne mène d'ici à {to}.",
+    "runGateShut": "Course automatique arrêtée : le passage vers {map} ne s'est pas ouvert.",
+    "runDeclined": "Course automatique arrêtée : tu n'as pas poursuivi le voyage."
   }
 }

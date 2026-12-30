@@ -149,7 +149,15 @@ export class QuestLog {
         this.render();
       }),
     );
-    if (c.guiding.of(quest)) foot.append(button(worldText("showOnMap"), "", () => this.showOnMap(quest)));
+    if (c.guiding.of(quest)) {
+      foot.append(
+        button(worldText("showOnMap"), "", () => this.showOnMap(quest)),
+        button(worldText(c.guiding.running === quest.id ? "runStop" : "run"), "", () => {
+          this.close();
+          c.guiding.run(quest.id);
+        }),
+      );
+    }
     foot.append(
       button(worldText("abandon"), "is-danger", () => {
         this.asking = true;

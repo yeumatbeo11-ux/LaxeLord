@@ -1,4 +1,27 @@
 {
+  "auto": {
+    "actives": "Skill serangan",
+    "activesHow": "Skill yang dicentang dipakai selama serangan otomatis aktif, yang pertama lebih dulu.",
+    "buffs": "Buff",
+    "buffsHow": "Game tidak memberi tahu kapan buff berakhir. Setiap buff yang dicentang dipakai lagi setelah jumlah detik yang kamu atur.",
+    "noSkills": "Kamu belum mempelajari satu pun.",
+    "earlier": "{skill}: pakai lebih awal",
+    "later": "{skill}: pakai lebih akhir",
+    "again": "{skill}: detik sampai dipakai lagi",
+    "seconds": "dtk",
+    "loot": "Jarahan",
+    "lootOn": "Ambil jarahan di sela pertarungan",
+    "lootWhat": "Ambil",
+    "lootGold": "Hanya emas",
+    "lootQuest": "Emas dan item misi",
+    "lootAll": "Semuanya",
+    "lootWithin": "Sejauh apa berjalan ke jarahan",
+    "potions": "Ramuan",
+    "hpBelow": "Ramuan HP di bawah % (0: tidak pernah)",
+    "mpBelow": "Ramuan MP di bawah % (0: tidak pernah)",
+    "targets": "Monster",
+    "range": "Sejauh apa mencari monster"
+  },
   "calm": {
     "warning": "Pulau Hantu berbahaya: monsternya kuat. Sebaiknya pergi bersama party.",
     "hint": "(Petunjuk: monster di Pulau Hantu kuat. Sebaiknya pergi bersama party.)",
@@ -812,6 +835,7 @@
     "autoAttackOn": "Serang otomatis aktif.",
     "autoAttackOnKey": "Serang otomatis aktif. Tekan {key} untuk berhenti.",
     "autoAttackOff": "Serang otomatis mati.",
+    "autoConfig": "Pengaturan serangan otomatis",
     "bothButtons": "Tombol kiri + kanan",
     "bothDoes": "Jalan ke arah pandangan",
     "use": "Mengambil, berbicara (tahan: semua jarahan)",
@@ -2136,6 +2160,13 @@
     "promotion": "Kenaikan Kelas: {class}",
     "nextClass": "kelas berikutnya",
     "risesHere": "{map}, tempat kamu bangkit lagi",
-    "none": "tidak ada"
+    "none": "tidak ada",
+    "run": "Pergi",
+    "runStop": "Hentikan lari otomatis",
+    "runTo": "Lari otomatis: {to}",
+    "runBlocked": "Lari otomatis berhenti: ada yang menghalangi jalan ke {to} di sini ({x}, {y}).",
+    "runNoWay": "Lari otomatis berhenti: tidak ada jalan terbuka ke {to} dari sini.",
+    "runGateShut": "Lari otomatis berhenti: jalan ke {map} tidak terbuka.",
+    "runDeclined": "Lari otomatis berhenti: kamu tidak melanjutkan perjalanan."
   }
 }

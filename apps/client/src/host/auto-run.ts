@@ -1,0 +1,225 @@
+import { ALL_GATES, gateFront } from "../game/shift.js";
+
+interface Spot {
+  x: number;
+  y: number;
+}
+
+/** What auto-run uses of the guide in hud/world/context.ts. */
+export interface RunWay extends Spot {
+  map: number;
+  to: number;
+  kind: "gate" | "ship" | "portal";
+  price: number;
+}
+
+export interface RunGuide {
+  quest: { id: number; end: number };
+  done: boolean;
+  place: { map: number; kind: "npc" | "area" };
+  way: RunWay | null;
+  aims: (Spot & { r: number })[];
+}
+
+/** Places are in tiles, as in the guide. */
+export interface Leg {
+  kind: "npc" | "area" | RunWay["kind"];
+  map: number;
+  done: boolean;
+  at: Spot;
+  /** A place this many tiles from `at` will do. */
+  near: number;
+  way: RunWay | null;
+}
+
+export type RunEnd = "talk" | "there" | "blocked" | "noWay" | "gateShut" | "noGold" | "declined" | "nobody";
+
+export interface AutoRunDeps {
+  /** The guide of the quest, or null when the player no longer follows it. */
+  guide(questId: number): RunGuide | null;
+  mapId(): number;
+  me(): Spot | null;
+  money(): number;
+  /** The character cannot walk now, as when stunned. */
+  held(): boolean;
+  walkable(x: number, y: number): boolean;
+  /** Empty when already near; null when no way leads there. */
+  path(from: Spot, to: Spot, near: number): Spot[] | null;
+  walkTo(at: Spot, then: () => void): void;
+  walking(): boolean;
+  halt(): void;
+  /** Opens the window where the player pays for this way; false when nobody is there to take the fee. */
+  offer(way: RunWay): boolean;
+  /** That window is open, or the journey has begun. */
+  offered(way: RunWay): boolean;
+  ended(why: RunEnd, guide: RunGuide, leg: Leg | null): void;
+}
+
+const NPC_NEAR = 3;
+const NPC_MOVED = 3;
+const AREA_SHARE = 0.6;
+const PROGRESS_TILES = 2;
+const STUCK_MS = 4000;
+const GATE_AGAIN_MS = 500;
+/** The land behind a gate is loaded while the character waits in front of it. */
+const GATE_WAIT_MS = 45_000;
+const GATE_BEFORE = 2;
+const GATE_BEYOND = -18;
+
+const far = (a: Spot, b: Spot): number => Math.hypot(a.x - b.x, a.y - b.y);
+
+const gateOf = (way: RunWay) => ALL_GATES.find((gate) => gate.map === way.map && gate.to === way.to);
+
+export function nextLeg(guide: RunGuide, map: number, me: Spot): Leg | null {
+  const { way, place, done } = guide;
+  if (way) {
+    const gate = way.kind === "gate" ? gateOf(way) : undefined;
+    return { kind: way.kind, map, done, at: gate ? gateFront(gate, GATE_BEFORE) : way, near: way.kind === "gate" ? 1 : NPC_NEAR, way };
+  }
+  const gap = (aim: RunGuide["aims"][number]): number => far(me, aim) - aim.r;
+  const [first, ...others] = guide.aims;
+  if (!first) return null;
+  const at = others.reduce((best, aim) => (gap(aim) < gap(best) ? aim : best), first);
+  const near = place.kind === "npc" ? NPC_NEAR : Math.max(1, Math.floor(at.r * AREA_SHARE));
+  return { kind: place.kind, map, done, at, near, way: null };
+}
+
+/** The leg still leads where the guide points. Another way that became a little shorter is no reason to turn round. */
+export function stillLeads(leg: Leg, guide: RunGuide, map: number): boolean {
+  if (leg.map !== map || leg.done !== guide.done || !leg.way !== !guide.way) return false;
+  return leg.way !== null || guide.aims.some((aim) => far(aim, leg.at) < (leg.kind === "npc" ? NPC_MOVED : 1));
+}
+
+/** A walkable place to the side of the way ahead, from which to try again. */
+export function sidestep(me: Spot, ahead: Spot, walkable: (x: number, y: number) => boolean): Spot | null {
+  const angle = Math.atan2(ahead.y - me.y, ahead.x - me.x);
+  for (const tiles of [6, 3]) {
+    for (const turn of [90, -90, 45, -45, 135, -135, 180]) {
+      const a = angle + (turn * Math.PI) / 180;
+      const spot = { x: me.x + Math.cos(a) * tiles, y: me.y + Math.sin(a) * tiles };
+      if (walkable(spot.x, spot.y)) return spot;
+    }
+  }
+  return null;
+}
+
+/** Walks the way of the guide, leg by leg; paying is left to the player. */
+export class AutoRun {
+  questId = 0;
+  leg: Leg | null = null;
+  #phase: "walk" | "gate" | "offer" = "walk";
+  #path: Spot[] = [];
+  #sidestepped = false;
+  #aside = false;
+  #mark: { at: Spot; since: number } | null = null;
+  #gateSince = 0;
+  #gateTried = 0;
+
+  constructor(readonly deps: AutoRunDeps) {}
+
+  /** It waits for the player's answer in a window. */
+  get asks(): boolean {
+    return this.questId !== 0 && this.#phase === "offer";
+  }
+
+  start(questId: number): void {
+    this.questId = questId;
+    this.leg = null;
+  }
+
+  stop(): void {
+    this.questId = 0;
+    this.leg = null;
+    this.#path = [];
+  }
+
+  frame(now: number): void {
+    const { deps } = this;
+    const me = deps.me();
+    if (!this.questId || !me) return;
+    const guide = deps.guide(this.questId);
+    if (!guide) {
+      this.stop();
+      deps.halt();
+      return;
+    }
+    const map = deps.mapId();
+    if (!this.leg || !stillLeads(this.leg, guide, map)) {
+      const leg = nextLeg(guide, map, me);
+      if (!leg) return this.#end("noWay", guide);
+      this.leg = leg;
+      this.#phase = "walk";
+      this.#sidestepped = this.#aside = false;
+      this.#mark = null;
+      if (leg.way && leg.way.price > deps.money()) return this.#end("noGold", guide);
+      this.#setOut(me, guide, now);
+      return;
+    }
+    const { leg } = this;
+    if (this.#phase === "offer") {
+      // Too little gold is no sign here: the fee may just have been paid.
+      if (!deps.offered(leg.way!)) this.#end("declined", guide);
+    } else if (this.#phase === "gate") {
+      if (now - this.#gateSince > GATE_WAIT_MS) this.#end("gateShut", guide);
+      else if (now - this.#gateTried > GATE_AGAIN_MS && !deps.held()) {
+        this.#gateTried = now;
+        const gate = gateOf(leg.way!);
+        deps.walkTo(gate ? gateFront(gate, GATE_BEYOND) : leg.at, () => undefined);
+      }
+    } else if (deps.held() || !this.#mark || far(me, this.#mark.at) > PROGRESS_TILES) this.#mark = { at: me, since: now };
+    else if (now - this.#mark.since > STUCK_MS) {
+      const aside = this.#sidestepped ? null : sidestep(me, this.#path[0] ?? leg.at, deps.walkable);
+      if (!aside) return this.#end("blocked", guide);
+      this.#sidestepped = this.#aside = true;
+      this.#mark = null;
+      this.#path = [aside];
+      this.#walk();
+    } else if (!deps.walking()) {
+      if (this.#path.length) this.#walk();
+      else if (this.#aside) {
+        this.#aside = false;
+        this.#setOut(me, guide, now);
+      } else this.#arrive(guide, now);
+    }
+  }
+
+  #setOut(me: Spot, guide: RunGuide, now: number): void {
+    const { at, near } = this.leg!;
+    const path = this.deps.path(me, at, near);
+    if (!path) return this.#end("noWay", guide);
+    this.#path = path;
+    if (path.length) this.#walk();
+    else this.#arrive(guide, now);
+  }
+
+  #walk(): void {
+    const at = this.#path[0]!;
+    this.deps.walkTo(at, () => {
+      this.#path.shift();
+      if (this.#path.length) this.#walk();
+    });
+  }
+
+  #arrive(guide: RunGuide, now: number): void {
+    const { kind, way } = this.leg!;
+    if (kind === "npc") this.#end("talk", guide);
+    else if (kind === "area") this.#end("there", guide);
+    else if (kind === "gate") {
+      this.#phase = "gate";
+      this.#gateSince = now;
+      this.#gateTried = 0;
+    } else {
+      this.#phase = "offer";
+      this.deps.halt();
+      if (way!.price > this.deps.money()) this.#end("noGold", guide);
+      else if (!this.deps.offer(way!)) this.#end("nobody", guide);
+    }
+  }
+
+  #end(why: RunEnd, guide: RunGuide): void {
+    const { leg } = this;
+    this.stop();
+    this.deps.halt();
+    this.deps.ended(why, guide, leg);
+  }
+}

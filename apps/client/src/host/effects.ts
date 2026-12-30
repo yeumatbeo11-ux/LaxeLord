@@ -56,9 +56,12 @@ export class EffectsBar {
   constructor(o: EffectsOwner) {
     this.o = o;
   }
-  mount(root: HTMLElement): void {
+  /** `extra` stands after the player's own effects, also when there are none. */
+  mount(root: HTMLElement, extra: HTMLElement): void {
     const face = root.querySelector(".lx-face");
     this.#box = (face?.parentElement as HTMLElement | null) ?? root;
+    this.#own.el.append(extra);
+    this.#own.stays = true;
     face?.append(this.#own.el);
     (root.querySelector(".lx-target") ?? this.#box.firstElementChild)?.after(this.#target.el);
     this.#box.append(this.#card);
@@ -171,6 +174,7 @@ class EffectRow {
   show: (row: EffectRow, id: number | null | undefined) => void;
   el: HTMLDivElement;
   shown: ShownEffect[] = [];
+  stays = false;
   #icons = new Map<number, HTMLButtonElement>();
   constructor(
     className: string,
@@ -205,7 +209,7 @@ class EffectRow {
       const label = words(effect);
       if (icon.getAttribute("aria-label") !== label) icon.setAttribute("aria-label", label);
     }
-    const empty = !this.shown.length;
+    const empty = !this.shown.length && !this.stays;
     if (this.el.hidden !== empty) {
       this.el.hidden = empty;
       this.el.setAttribute("aria-label", this.label());

@@ -26,7 +26,7 @@ import { Attacks, arrivalMs, attackRate } from "./attacks.js";
 import { Entity, PLAIN_STYLE, onHeld, type EntityKind, type Look, type WalkGround } from "./entity.js";
 import { DelayedHits, type DelayedHit } from "./hits.js";
 import { Movement, fly, flightMove, inFlight, pushTo, startFlight } from "./movement.js";
-import { NearestPicker, type PickOptions } from "./targeting.js";
+import { FIGHT_MEMORY_MS, NearestPicker, type PickOptions } from "./targeting.js";
 
 interface XY {
   x: number;
@@ -368,6 +368,12 @@ export class Sim {
     const { entity: e, attacks } = me;
     const performs = e.anim === "skill" && this.timeMs < e.actionEndMs;
     return e.alive && e.form === 0 && !e.sitting && !inFlight(e) && !attacks.casting && !performs && e.holds.canAct(this.timeMs);
+  }
+
+  /** A living monster struck the player a moment ago. */
+  get attacked(): boolean {
+    const id = this.me?.state.id;
+    return this.all.some((e) => e.kind === "monster" && e.alive && e.fights === id && this.timeMs - e.foughtMs < FIGHT_MEMORY_MS);
   }
 
   /** Would this skill go off at the selected enemy from here, with this weapon? Unlike useSkill it tells the player nothing. */

@@ -106,6 +106,17 @@ export class QuestTracker {
       if (!done && !goals.length) row.append(el("span", "", {}, plainText(c, quest.goal)));
       if (isFollowed) row.append(this.wayLine);
       this.el.append(row);
+      if (isFollowed && c.guiding.guide) {
+        const running = c.guiding.running === quest.id;
+        this.el.append(
+          el(
+            "button",
+            "lw-track is-short is-run",
+            { type: "button", onclick: () => c.guiding.run(quest.id), attrs: { "aria-pressed": String(running) } },
+            el("strong", "", {}, worldText(running ? "runStop" : "run")),
+          ),
+        );
+      }
     }
     for (const quest of quests.slice(full, full + names)) {
       this.el.append(

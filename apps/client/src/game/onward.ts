@@ -317,8 +317,8 @@ export class JoinedTerrain extends TwoLands {
     }
   }
 
-  override way(from: XY, to: XY): XY[] | null {
-    return this.staying(to, () => super.way(from, to));
+  override way(from: XY, to: XY, near?: number, slack?: number): XY[] | null {
+    return this.staying(to, () => super.way(from, to, near, slack));
   }
 
   override beside(from: XY, target: XY, range: number, maxRange: number): XY | null {

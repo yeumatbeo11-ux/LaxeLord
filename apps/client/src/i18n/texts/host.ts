@@ -35,6 +35,7 @@ export const HOST_TEXTS = {
   autoAttackOn: "Auto attack is on.",
   autoAttackOnKey: "Auto attack is on. Press {key} to stop.",
   autoAttackOff: "Auto attack is off.",
+  autoConfig: "Auto attack settings",
   bothButtons: "Left + right button",
   bothDoes: "Walk where you look",
   use: "Pick up, talk (hold for all loot)",
