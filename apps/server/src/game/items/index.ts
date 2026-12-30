@@ -98,7 +98,8 @@ export function register(ctx: ServerContext): void {
       s.send(errorCode(c.id, ItemMessage.moveMoney, code));
       return true;
     };
-    const p = w.playerOf(s);
+    if (c.hp <= 0) return fail(Err.cannot);
+    const p = w.standing(s);
     const g = w.object(r.u32(18));
     if (!p || !(g instanceof GroundObject) || g.claimed || g.mapId !== p.mapId) return fail(Err.gone);
     const now = w.now();

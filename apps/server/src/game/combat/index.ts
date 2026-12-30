@@ -73,7 +73,7 @@ export function register(ctx: ServerContext): void {
 async function attack(combat: CombatService, s: GameSession, r: Reader, f: Frame, skill: boolean): Promise<boolean> {
   const c = s.char;
   const fighter = combat.fighter(s);
-  const p = combat.w.playerOf(s);
+  const p = combat.w.standing(s);
   if (!c || !fighter || !p || f.body.length < 60) return true;
   const now = combat.w.now();
   const refuse = (error: number): true => {
@@ -145,8 +145,9 @@ async function reply(
   return true;
 }
 
+/** Each one once: a target named again would be hit again. */
 const targetIds = (r: Reader): number[] =>
-  Array.from({ length: Math.min(r.u8(64), MAX_TARGETS) }, (_, i) => r.u32(65 + i * 20)).filter((id) => id !== 0);
+  [...new Set(Array.from({ length: Math.min(r.u8(64), MAX_TARGETS) }, (_, i) => r.u32(65 + i * 20)))].filter((id) => id !== 0);
 
 const echoTargets = (r: Reader): TargetResult[] =>
   targetIds(r).map((objectId) => ({ objectId, outcome: Outcome.none, value: 0, hp: 0, mp: 0 }));

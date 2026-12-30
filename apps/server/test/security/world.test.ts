@@ -4,10 +4,11 @@ import type { Frame } from "@laxelore/protocol/framing.js";
 import { ClientMessage } from "@laxelore/protocol/ids.js";
 import { GOLD_ITEM_ID, MoneyMove, encodeMoveMoney } from "@laxelore/protocol/item-codec.js";
 import { Reader } from "@laxelore/protocol/reader.js";
-import { encodeAttack, encodeMove, encodeWarp } from "@laxelore/protocol/wire.js";
+import { ProcessRequest, encodeAttack, encodeMove, encodeProcessRequest, encodeWarp } from "@laxelore/protocol/wire.js";
 import { Writer } from "@laxelore/protocol/writer.js";
 import { startTestServer, type TestServer } from "../helpers.js";
 import { combatOf } from "../../src/game/combat/index.js";
+import { npcOf } from "../../src/game/npc/index.js";
 import { MonsterObject, NpcObject, worldOf, type WorldService } from "../../src/game/world/index.js";
 import { CELL, MIODEN, POTION, TWILIGHT, ask, join, loaded, place, state, type Player } from "./player.js";
 
@@ -161,10 +162,7 @@ test("the ground: gold and items asked for twice, by two players at once, are gi
   b.c.close();
 });
 
-// The tests below show holes that are still open: they fail until the server is fixed, then the `todo` can go.
-
-// combat/index.ts targetIds() keeps repeated ids, and attack() hits once per id.
-test("one swing that names the same monster 32 times hits it once", { todo: "repeated targets are not dropped" }, async () => {
+test("one swing that names the same monster 32 times hits it once", async () => {
   const p = await join(server, "secswing", { at: [357, 450] });
   const combat = combatOf(server.app.ctx);
   const rng = combat.rng;
@@ -188,8 +186,7 @@ test("one swing that names the same monster 32 times hits it once", { todo: "rep
   }
 });
 
-// world/index.ts relayMove() and items/index.ts moveMoney do not look at hp.
-test("the dead neither walk nor pick things up", { todo: "movement and pick-up ignore death" }, async () => {
+test("the dead neither walk nor pick things up, nor cross or take a portal, until they rise", async () => {
   const p = await join(server, "secdead", { at: [300, 300] });
   try {
     combatOf(server.app.ctx).setVitals(p.s, 0, 0);
@@ -197,20 +194,49 @@ test("the dead neither walk nor pick things up", { todo: "movement and pick-up i
     const g = w.dropItem(MIODEN, start, GOLD_ITEM_ID, 500, 0)!;
     await ask(p.c, go(p, start.x + 100, start.y), pick(p, g.id));
     assert.deepEqual([where(p), p.s.char!.money], [start, 0]);
+    await ask(p.c, go(p, start.x + 100, start.y, ClientMessage.SetJump));
+    assert.deepEqual(where(p), start);
+
+    place(server, p, GATE.x, GATE.y);
+    const out = await ask(p.c, cross(p, TWILIGHT));
+    assert.deepEqual(out.filter((f) => f.id === CROSS).map((f) => new Reader(f).u32(20)), [1]);
+    p.s.char!.money = LEO.price;
+    place(server, p, LEO.x, LEO.y);
+    assert.equal(errors(await ask(p.c, warp(p, LEO.from, LEO.to))).length, 1);
+    assert.deepEqual([w.playerOf(p.s)!.mapId, w.viewer(p.s)!.travel, p.s.char!.money], [MIODEN, undefined, LEO.price]);
+
+    place(server, p, start.x, start.y);
+    await ask(p.c, { id: ClientMessage.ProcessRequest, body: encodeProcessRequest(p.id, ProcessRequest.reviveOnTheSpot) });
+    await ask(p.c, go(p, start.x + 50, start.y), pick(p, g.id));
+    assert.deepEqual([where(p), p.s.char!.money], [{ x: start.x + 50, y: start.y }, LEO.price + 500]);
   } finally {
     p.c.close();
   }
 });
 
-// NpcService.near() and items/index.ts moveMoney use the player's old place without looking at `viewer.travel`.
-test("a player between two maps picks nothing up at the place it left", { todo: "pick-up and NPCs ignore viewer.travel" }, async () => {
+test("a player between two maps picks nothing up, hits nothing and reaches no NPC at the place it left", async () => {
   const p = await join(server, "secghost", { at: [300, 300] });
+  const npcs = npcOf(server.app.ctx);
   try {
+    const npc = [...w.loaded(MIODEN)!.objects.values()].find((o) => o instanceof NpcObject)!;
+    const spot = npc.at(w.now());
+    place(server, p, spot.x, spot.y);
+    const reached = async (): Promise<boolean[]> => [!!(await npcs.near(p.s, npc.id)), npcs.nearTemplate(p.s, npc.templateId)];
+    assert.deepEqual(await reached(), [true, true]);
+    const m = (await w.spawnOnce(p.s, 10260)) as MonsterObject;
     const g = w.dropItem(MIODEN, where(p), GOLD_ITEM_ID, 500, 0)!;
     assert.ok(await w.teleport(p.s, TWILIGHT, { x: 583 * CELL, y: 60 * CELL }));
-    await ask(p.c, pick(p, g.id));
-    assert.equal(p.s.char!.money, 0);
+    combatOf(server.app.ctx).fighter(p.s)!.lastBasic = -Infinity;
+    const targets = [{ objectId: m.id, hp: 0, mp: 0 }];
+    const swing = { id: ClientMessage.UseItem, body: encodeAttack({ casterId: p.id, code: 0, hp: 0, mp: 0, position: { ...m.at(w.now()), z: 0 }, targets }) };
+    await ask(p.c, pick(p, g.id), swing);
+    assert.deepEqual([p.s.char!.money, m.hp], [0, m.maxHp]);
+    assert.deepEqual(await reached(), [false, false]);
+
     await ask(p.c, loaded());
+    const there = w.dropItem(TWILIGHT, where(p), GOLD_ITEM_ID, 500, 0)!;
+    await ask(p.c, pick(p, there.id));
+    assert.deepEqual([w.playerOf(p.s)!.mapId, p.s.char!.money], [TWILIGHT, 500], "arrived, it can again");
   } finally {
     p.c.close();
   }

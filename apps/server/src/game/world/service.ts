@@ -357,6 +357,12 @@ export class WorldService {
     return this.viewers.get(s)?.player;
   }
 
+  /** The player on its map; undefined between two maps, where `player` still has the place it left. */
+  standing(s: GameSession): PlayerObject | undefined {
+    const v = this.viewers.get(s);
+    return v?.travel ? undefined : v?.player;
+  }
+
   watchers(o: MapObject): GameSession[] {
     return [...this.viewers.values()].filter((v) => v.known.has(o.id)).map((v) => v.session);
   }

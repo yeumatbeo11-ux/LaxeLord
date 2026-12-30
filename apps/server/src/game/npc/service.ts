@@ -80,7 +80,7 @@ export class NpcService {
 
   async near(s: GameSession, objectId: number, reach = REACH): Promise<NearNpc | undefined> {
     const o = this.world.object(objectId);
-    const me = this.world.playerOf(s);
+    const me = this.world.standing(s);
     if (!(o instanceof NpcObject) || !me || o.mapId !== me.mapId) return undefined;
     const now = this.world.now();
     const a = o.at(now);
@@ -92,7 +92,7 @@ export class NpcService {
 
   /** For messages that name an NPC by template: is any of that kind in reach? */
   nearTemplate(s: GameSession, templateId: number, reach = REACH): boolean {
-    const me = this.world.playerOf(s);
+    const me = this.world.standing(s);
     const here = me && this.world.loaded(me.mapId);
     if (!here) return false;
     const now = this.world.now();

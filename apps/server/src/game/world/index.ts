@@ -31,10 +31,12 @@ export function register(ctx: ServerContext): void {
     return v && !v.travel ? v : undefined;
   };
 
+  const dead = (s: GameSession): boolean => (s.char?.hp ?? 0) <= 0;
+
   const relayMove = (s: GameSession, r: Reader, f: Frame): void => {
     const v = inWorld(s);
     const here = v && w.loaded(v.player.mapId);
-    if (!v || !here || f.body.length < 52) return;
+    if (!v || !here || f.body.length < 52 || dead(s)) return;
     const to = { x: r.f32(16), y: r.f32(20) };
     const at = { x: r.f32(32), y: r.f32(36) };
     if (![to.x, to.y, at.x, at.y].every(Number.isFinite) || !here.inside(at) || !here.inside(to)) return;
@@ -85,7 +87,7 @@ export function register(ctx: ServerContext): void {
     const spot = v.player.at(w.now());
     const place = gate && gatePlace(gate);
     const near = place && Math.hypot(spot.x - place.x, spot.y - place.y) <= GATE_REACH * CELL;
-    if (!shift || !near || !(await w.map(target))) {
+    if (!shift || !near || !(await w.map(target)) || dead(s)) {
       s.send(gateFrame(WorldMessage.cross, v.player.id, target, 1));
       return;
     }
@@ -124,7 +126,7 @@ async function portal(w: WorldService, s: GameSession, v: Viewer, fromId: number
   const at = v.player.at(now);
   const npc = [...here.objects.values()].find((o) => o instanceof NpcObject && o.templateId === src.npcId);
   const anchor: XY = npc ? npc.at(now) : { x: src.at[0]! * CELL, y: src.at[1]! * CELL };
-  if (Math.hypot(at.x - anchor.x, at.y - anchor.y) > PORTAL_REACH * CELL || c.money < price) return refuse();
+  if (Math.hypot(at.x - anchor.x, at.y - anchor.y) > PORTAL_REACH * CELL || c.money < price || c.hp <= 0) return refuse();
   c.money -= price;
   const to = { x: dst.at[0]! * CELL, y: dst.at[1]! * CELL };
   if (!(await w.teleport(s, dst.mapId, to, [moneyFrame(v.player.id, c.money)]))) {

@@ -66,20 +66,24 @@ proposal in `docs/proposals/`. No push.
 Final run: typecheck OK, build OK, server tests 99 pass / 0 fail / 4 todo,
 e2e pass.
 
-## Open security holes (the 4 `todo` tests; fix not applied, owner to approve)
+## Security holes — fixed 2026-12-30
 
-1. `game/combat/index.ts` `targetIds`: repeated target ids hit repeatedly
-   (32x damage). Fix: dedupe.
-2. `core/select.ts`: wrong login tokens are not counted; 32-bit tokens can be
-   guessed. Fix: count per IP with the login throttle.
-3. Dead players can still move and pick up. Fix: refuse when `hp <= 0`.
-4. A player mid-travel (never sends "loaded") can still pick up / trade at the
-   old place. Fix: treat travelling players as absent.
+Repeated target ids are deduped; wrong login tokens are counted per IP; dead
+players cannot move, cross, take a portal or pick up; players between maps
+cannot attack, pick up, shop, use storage or turn in quests. Typecheck OK,
+server tests 103/103, e2e 14/14.
+
+Still open (found by reading code, untested):
+
+- `game/npc/index.ts`: any UseSkill message advances "use skill" quests, even
+  a refused one.
+- Dead players can still use shops, storage and quest NPCs.
+- Behind a reverse proxy all players share one IP for the login locks.
 
 ## Next step
 
-- Owner: approve the 4 hole fixes, answer `docs/proposals/`, restart the dev
-  server, test in game, merge `roadmap` into `main`.
+- Owner: answer `docs/proposals/`, restart the dev server, test in game,
+  merge `roadmap` into `main`.
 
 ## Decisions
 

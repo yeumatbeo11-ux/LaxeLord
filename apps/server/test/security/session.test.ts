@@ -109,10 +109,9 @@ test("impossible and oversized frames end the connection; the character is saved
   assert.equal(alive.status, 200);
 });
 
-// core/select.ts GameServerLogin: fails open to guessing, a token is 32 bits and any live one opens its account.
-test("guessing login tokens is stopped", { todo: "wrong tokens are not counted" }, async () => {
+// A token is 32 bits and any live one opens its account.
+test("guessing login tokens is stopped", async () => {
   const { token, c: mine } = await select(server, "sectoken");
-  mine.close();
   const c = await RawClient.open(`${server.base}/game`);
   const login = (t: number): Frame => ({ id: ClientMessage.GameServerLogin, body: encodeGameServerLogin(t) });
   try {
@@ -120,7 +119,10 @@ test("guessing login tokens is stopped", { todo: "wrong tokens are not counted" 
     await ask(c, ...guesses).catch(() => {});
     const out = c.closed ? [] : await ask(c, login(token));
     assert.ok(!out.some((f) => f.id === ServerMessage.InitCharList && new Reader(f).u32(16) === 0), "still let in after 200 wrong tokens");
+    const [list] = await ask(mine, login(token));
+    assert.deepEqual([list!.id, new Reader(list!).u32(16)], [ServerMessage.InitCharList, 0], "a session keeps its own token");
   } finally {
+    mine.close();
     c.close();
   }
 });

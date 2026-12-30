@@ -14,6 +14,7 @@ import {
 } from "./characters.js";
 import { CreateError, MAX_CHARACTERS, checkName, checkStats, startKit, startPosition } from "./creation.js";
 import { LoginError, throttled } from "./login.js";
+import { PER_IP, countFailure, lockedOut } from "./login-throttle.js";
 import { verifyPassword } from "./password.js";
 import { accounts } from "./schema.js";
 import { characterList, deleteCharacterResult, logout, makeCharacterResult, openText, userLoginPos } from "./wire.js";
@@ -35,8 +36,15 @@ export function registerSelect(ctx: ServerContext): void {
       // Kicked while this was queued: taking the account back would make both logins wait on each other.
       if (!s.conn.isOpen) return;
       const token = r.u32(4);
+      // Counted apart from wrong passwords, so those do not keep out who has just logged in from the same address.
+      const guesses = `token ${s.conn.remote}`;
+      // A session's own token is no guess: the way back to the character list stays open.
+      if (!tokenOk(s, token) && lockedOut(guesses)) return s.send(characterList(0, LoginError.tooMany, [], ctx.enc));
       const owner = ctx.tokens.get(token) ?? (tokenOk(s, token) ? { accountId: s.accountId, account: s.account } : undefined);
-      if (!owner) return s.send(characterList(0, 1, [], ctx.enc));
+      if (!owner) {
+        countFailure(guesses, PER_IP);
+        return s.send(characterList(0, 1, [], ctx.enc));
+      }
       // Checked again after the login: the last place may have gone in between.
       if (ctx.seats.fullFor(owner.accountId, ctx.config.maxUsers)) return s.send(characterList(0, LoginError.failed, [], ctx.enc));
       const other = ctx.online.get(owner.accountId);
