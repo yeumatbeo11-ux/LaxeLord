@@ -15,7 +15,7 @@ import { tradesOf } from "../trade/service.js";
 import { CELL } from "../world/objects.js";
 import { worldOf } from "../world/service.js";
 import { spaceGatesOf } from "../world/space-gates.js";
-import type { XY } from "../world/wire.js";
+import { baseMap, type XY } from "../world/wire.js";
 import { AREA_CELLS, AWAY_MS, COUNTDOWN_MS, INFOS, LEVELS_APART, LIMIT_MS, MOST_ROUNDS, NO_DUELS, PAUSE_MS, TEXT } from "./data.js";
 import { duelRecords } from "./schema.js";
 import { endFrame, infoFrame, newsFrame, startFrame } from "./wire.js";
@@ -80,7 +80,7 @@ export class DuelService {
       s.send(announce(why, this.ctx.enc));
       return HandshakeResult.levelTooLow;
     };
-    if (NO_DUELS.has(p.mapId)) return refuse(TEXT.notHere);
+    if (NO_DUELS.has(baseMap(p.mapId))) return refuse(TEXT.notHere);
     if (stage === HandshakeStage.duelQuery) return HandshakeResult.none;
     if (bet > 0 || flags & DuelFlag.bet) return refuse(TEXT.noBets);
     if (decodeDuelFlags(flags)?.kind !== "practice" && Math.abs(s.char!.level - to.char!.level) > LEVELS_APART) return refuse(TEXT.levels);

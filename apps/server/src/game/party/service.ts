@@ -13,7 +13,7 @@ import type { ServerContext } from "../../core/context.js";
 import type { GameSession } from "../../core/session.js";
 import { CELL } from "../world/objects.js";
 import { worldOf, type WorldService } from "../world/service.js";
-import type { XY } from "../world/wire.js";
+import { baseMap, type XY } from "../world/wire.js";
 import { NEWS_MS, OFFLINE_KEEP_MS, SHARE_CELLS } from "./data.js";
 import { Invitations } from "./invites.js";
 import { infoFrame, memberFrame, requestFrame, targetFrame } from "./wire.js";
@@ -226,8 +226,10 @@ export class PartyService {
   private view(s: GameSession): PartyMember {
     const c = s.char!;
     const { maxHp, maxMp } = this.ctx.rules.deriveStats(c);
-    const { x, y } = this.w.standing(s)?.at(this.w.now()) ?? c;
-    const { id, name, mapId, level, classId } = c;
+    const p = this.w.standing(s);
+    const { x, y } = p?.at(this.w.now()) ?? c;
+    const mapId = p ? baseMap(p.mapId) : c.mapId;
+    const { id, name, level, classId } = c;
     const [hp, mp] = [Math.min(c.hp, maxHp), Math.min(c.mp, maxMp)];
     return { key: id, name, objectId: id, mapId, level, classId, state: hp > 0 ? "alive" : "dead", hp, maxHp, mp, maxMp, x, y };
   }

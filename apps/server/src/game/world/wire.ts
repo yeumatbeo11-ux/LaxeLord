@@ -175,10 +175,16 @@ export const besideFrame = (fromMap: number, inner: Frame): Frame =>
     new Writer(24 + inner.body.length).header(0).u32(16, fromMap).u32(20, inner.id).bytes(24, inner.body).body,
   );
 
+const COPY_STEP = 1_000_000;
+/** The id inside the server of the nth private copy of a map; the client and the DB only ever know the map itself. */
+export const copyOf = (mapId: number, n: number): number => mapId + n * COPY_STEP;
+export const isCopy = (mapId: number): boolean => mapId >= COPY_STEP;
+export const baseMap = (mapId: number): number => mapId % COPY_STEP;
+
 export const warpFrame = (charId: number, tileX: number, tileY: number, kind: number, mapId: number): Frame =>
   frame(
     WorldMessage.warp,
-    new Writer(30).header(charId).u32(16, charId).u16(22, tileX).u16(24, tileY).u16(26, kind).u16(28, mapId & 0xffff).body,
+    new Writer(30).header(charId).u32(16, charId).u16(22, tileX).u16(24, tileY).u16(26, kind).u16(28, baseMap(mapId) & 0xffff).body,
   );
 
 export const moneyFrame = (charId: number, total: number): Frame =>

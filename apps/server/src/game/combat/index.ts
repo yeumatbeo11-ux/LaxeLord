@@ -9,6 +9,7 @@ import { errorCode } from "../../core/wire.js";
 import type { Effect } from "../items/data.js";
 import { CELL, MonsterObject, PlayerObject } from "../world/objects.js";
 import { worldOf } from "../world/service.js";
+import { baseMap } from "../world/wire.js";
 import { amountOf, combatOf, untouched, Effects, GAUGE_MAX, GAUGE_STEP, REACH_SLACK, type CombatService, type Fighter } from "./service.js";
 import { LEAP_SKILLS } from "./data.js";
 import { installRules, loadBonus } from "./stats.js";
@@ -185,15 +186,18 @@ async function revive(combat: CombatService, s: GameSession, here: boolean, give
   const c = s.char;
   const p = combat.w.playerOf(s);
   if (!c || !p || c.hp > 0) return true;
+  const spot = given ? undefined : combat.riseAt(s);
+  if (spot === false) return true;
   const d = combat.derived(s);
   c.state = 0;
-  const share = here ? 0.3 : 1;
+  const share = here && !spot ? 0.3 : 1;
   const sum = (id: number, max: number): number => given!.reduce((n, e) => (e.id === id ? n + amountOf(e, max) : n), 0);
   const [hp, mp] = given ? [sum(Effects.restoreHp, d.maxHp), c.mp + sum(Effects.restoreMp, d.maxMp)] : [d.maxHp * share, d.maxMp * share];
   combat.setVitals(s, Math.max(1, hp), mp, false);
-  combat.w.emit(p, resurrectFrame(c.id, here ? 1 : 2, c.hp, c.mp, c.exp, p.mapId), { self: true });
+  combat.w.emit(p, resurrectFrame(c.id, here ? 1 : 2, c.hp, c.mp, c.exp, baseMap(p.mapId)), { self: true });
   const point = c.points[c.defaultPoint];
-  if (!here && point?.unlocked && point.mapId) {
+  if (spot) await combat.w.teleport(s, p.mapId, spot);
+  else if (!here && point?.unlocked && point.mapId) {
     await combat.w.teleport(s, point.mapId, { x: (point.tileX + 0.5) * CELL, y: (point.tileY + 0.5) * CELL });
   }
   combat.arrival(s);

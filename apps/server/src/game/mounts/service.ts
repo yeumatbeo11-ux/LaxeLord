@@ -6,7 +6,7 @@ import { combatOf, type CombatAct } from "../combat/service.js";
 import { duelsOf } from "../duels/service.js";
 import { CELL } from "../world/objects.js";
 import { worldOf } from "../world/service.js";
-import type { XY } from "../world/wire.js";
+import { baseMap, type XY } from "../world/wire.js";
 import { CAST_MS, FIGHT_MS, NO_RIDING, type Mount } from "./data.js";
 import { characterMounts } from "./schema.js";
 import { gotFrame, ownedFrame, rideFrame, type EndReason, type RideNews } from "./wire.js";
@@ -62,7 +62,7 @@ export class Mounts {
     const refuse = (why: (RideNews & { t: "refused" })["why"]): void => s.send(rideFrame({ t: "refused", why }));
     if (!owned) return refuse("none");
     if (!p || (s.char?.hp ?? 0) <= 0 || duelsOf(this.ctx).of(s)) return refuse("now");
-    if (NO_RIDING.has(p.mapId)) return refuse("inside");
+    if (NO_RIDING.has(baseMap(p.mapId))) return refuse("inside");
     if (now < (this.calm.get(s) ?? 0)) return refuse("fight");
     this.casts.set(s, { mount, mapId: p.mapId, at: p.at(now), until: now + CAST_MS });
     w.emit(p, rideFrame({ t: "cast", who: p.id, mount: mount.id, ms: CAST_MS }), { self: true });
@@ -110,7 +110,7 @@ export class Mounts {
     }
     for (const { s } of this.riding.values()) {
       const p = w.standing(s);
-      if (!p || !NO_RIDING.has(p.mapId)) continue;
+      if (!p || !NO_RIDING.has(baseMap(p.mapId))) continue;
       this.end(s, "busy");
       s.send(rideFrame({ t: "refused", why: "inside" }));
     }

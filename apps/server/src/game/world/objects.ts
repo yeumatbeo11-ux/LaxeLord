@@ -3,7 +3,7 @@ import type { TextCodec } from "@laxelore/protocol/text-codec.js";
 import type { Frame } from "@laxelore/protocol/framing.js";
 import type { GameSession } from "../../core/session.js";
 import type { Effect } from "../items/data.js";
-import type { LevelDrop } from "../monsters/index.js";
+import { customMonsters, type CustomMonster, type LevelDrop } from "../monsters/index.js";
 import type { Patrol } from "./data.js";
 import { groundFrame, monsterFrame, nodeFrame, npcFrame, playerFrame, type XY } from "./wire.js";
 
@@ -155,7 +155,13 @@ export interface SpawnPoint {
   once?: boolean;
   /** What it drops besides the drops of its kind. */
   loot?: readonly LevelDrop[];
+  /** What it is, instead of what its template says; as for the monsters of the crypt. */
+  own?: MonsterStats;
+  /** From how many cells away it attacks first, instead of what its template says. */
+  aggro?: number;
 }
+
+export type MonsterStats = Pick<CustomMonster, "level" | "hp" | "atk" | "def" | "exp" | "gold" | "drops">;
 
 export class MonsterObject extends MapObject {
   readonly kind = Kind.monster;
@@ -186,6 +192,8 @@ export class MonsterObject extends MapObject {
   calmUntil = 0;
   /** When it next compares who hurts it most. */
   nextTurn = 0;
+  /** Until then it neither walks nor hits, as while it casts. */
+  busyUntil = 0;
 
   constructor(id: number, home: SpawnPoint, at: XY, level: number, v: { hp: number; mp: number; moveSpeed: number; attackSpeed: number }) {
     super(id, at);
@@ -197,6 +205,11 @@ export class MonsterObject extends MapObject {
     this.moveSpeed = this.pace = v.moveSpeed;
     this.attackSpeed = v.attackSpeed;
     this.speed = unitsPerMs(v.moveSpeed);
+  }
+
+  /** Undefined for one whose numbers come from its level. */
+  get stats(): MonsterStats | undefined {
+    return this.home.own ?? customMonsters.get(this.templateId);
   }
 
   setMoveSpeed(moveSpeed: number, now: number): void {

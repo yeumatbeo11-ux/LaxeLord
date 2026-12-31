@@ -9,10 +9,11 @@ import { gateBetween, gatePlace, gateShift, applyShift } from "./gates.js";
 import { CELL, NpcObject } from "./objects.js";
 import { worldOf, type Viewer, type WorldService } from "./service.js";
 import { spaceGatesOf } from "./space-gates.js";
-import { WarpKind, WorldMessage, gateFrame, moneyFrame, warpFrame, type XY } from "./wire.js";
+import { WarpKind, WorldMessage, gateFrame, isCopy, moneyFrame, warpFrame, type XY } from "./wire.js";
 
 export { worldOf, WorldService } from "./service.js";
 export { spaceGatesOf } from "./space-gates.js";
+export { baseMap } from "./wire.js";
 export { customMaps } from "./custom-maps.js";
 export { mapAdditions } from "./map-additions.js";
 export { checkSpawnOverrides, withOverrides } from "./custom-spawns.js";
@@ -63,7 +64,7 @@ export function register(ctx: ServerContext): void {
     if (p.rooted(now)) return;
     if (!p.claim(to, now, at)) return w.putBack(v, at, now);
     here.resector(p, now);
-    if (s.char) Object.assign(s.char, { x: at.x, y: at.y });
+    if (s.char && !isCopy(p.mapId)) Object.assign(s.char, { x: at.x, y: at.y });
     const body = f.body.slice();
     new DataView(body.buffer).setUint32(4, p.id, true);
     w.emit(p, { id: f.id, body }, { except: s });

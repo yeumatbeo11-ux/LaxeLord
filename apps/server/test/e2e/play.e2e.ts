@@ -7,6 +7,8 @@ import { openDatabase, type Database } from "../../src/db/client.js";
 import { seedAccount, seedGameData } from "../../src/db/seed-data.js";
 import { loadConfig, REPO_ROOT } from "../../src/config.js";
 import { worldOf } from "../../src/game/world/index.js";
+import { combatOf } from "../../src/game/combat/service.js";
+import { cryptOf } from "../../src/game/crypt/index.js";
 import { npcOf } from "../../src/game/npc/service.js";
 import { book, quests } from "../../src/game/npc/quests.js";
 import { gmCommand } from "../../src/game/gm/service.js";
@@ -540,6 +542,59 @@ test("player script on our own server", { timeout: 900_000 }, async (t) => {
     await shown(MIODEN);
     await sleep(1500);
     assert.equal(putBacks, was, "honest play was put back");
+  });
+
+  await t.test("go into the crypt through its portal, open a chest, and leave by the exit", async () => {
+    const was = putBacks;
+    const w = worldOf(app.ctx);
+    const { session } = [...w.viewers.values()][0]!;
+    const shown = (map: number) => g.waitFor(`map ${map}`, (s) => s.mapId === map && s.phase === "play" && !!s.self, 60_000);
+    app.ctx.config.staff.push(NAME);
+    await gmCommand(app.ctx, session, "/level 40");
+    app.ctx.config.staff.pop();
+    assert.ok(session.char!.level >= 25);
+    await w.teleport(session, 40002, { x: 413 * 25, y: 850 * 25 });
+    await shown(40002);
+    // Who arrives inside the portal has to ask for its window.
+    await sleep(1500);
+    await page.keyboard.press("KeyF");
+    await page.click('.crypt-window [data-f="act"]', { timeout: 30_000 });
+    assert.ok(near(await shown(40004), 205, 266, 3));
+    const run = await until("the run", async () => cryptOf(app.ctx).runOf(session));
+    const inside = (): Promise<{ hud: boolean; named: string[] }> =>
+      page.evaluate(() => ({
+        hud: !(document.querySelector(".dg") as HTMLElement).hidden,
+        named: [...(globalThis as any).laxe.game.world.sim.byId.values()].filter((e: any) => e.kind === "monster").map((e: any) => e.name),
+      }));
+    // The first monsters stand around the corner.
+    await g.walkTo(214, 266, { near: 1, ms: 30_000 });
+    await until("the crypt's own monsters", async () => (await inside()).named.some(Boolean));
+    assert.ok((await inside()).hud);
+    const { boss, m } = run.fight!;
+    await combatOf(app.ctx).killed(session, m);
+    await w.teleport(session, run.map.id, { x: (boss.chest[0] - 2) * 25, y: boss.chest[1] * 25 });
+    await shown(40004);
+    const gold = session.char!.money;
+    await sleep(3000);
+    await page.keyboard.press("KeyF");
+    await until("the chest's gold", async () => session.char!.money > gold);
+    await w.teleport(session, run.map.id, { x: 205 * 25, y: 264 * 25 });
+    await until("at the exit", async () => near(await g.state(), 205, 264, 2));
+    await sleep(1500);
+    await g.walkTo(201, 263, { near: 1, ms: 30_000 });
+    // The first button is to stay.
+    const yes = page.locator(".dg .lx-row button:not(.is-main):visible");
+    await until("asked whether to leave", async () => {
+      await page.keyboard.press("KeyF");
+      await sleep(1000);
+      return yes.isVisible();
+    });
+    await yes.click();
+    await shown(40002);
+    await sleep(1500);
+    assert.equal(putBacks, was, "honest play was put back");
+    await w.teleport(session, MIODEN, { x: 413 * 25, y: 264 * 25 });
+    await shown(MIODEN);
   });
 
   await t.test("back to character select", async () => {

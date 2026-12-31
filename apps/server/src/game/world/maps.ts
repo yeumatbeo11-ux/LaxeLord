@@ -107,8 +107,9 @@ export class MapInstance {
   }
 
   spawn(home: SpawnPoint, now: number): MonsterObject {
-    const level = this.levels.get(home.templateId) ?? 1;
-    const m = new MonsterObject(this.nextId(Kind.monster), home, this.spawnAt(home), level, monsterVitals(home.templateId, level));
+    const level = home.own?.level ?? this.levels.get(home.templateId) ?? 1;
+    const vitals = monsterVitals(home.templateId, level);
+    const m = new MonsterObject(this.nextId(Kind.monster), home, this.spawnAt(home), level, { ...vitals, hp: home.own?.hp ?? vitals.hp });
     m.next = now + this.rng() * WANDER_PAUSE[1];
     this.add(m, now);
     return m;
@@ -199,7 +200,7 @@ export class MapInstance {
       if (now >= m.diedAt + this.timing.corpseMs && this.remove(m)) this.events.removed(m);
       return;
     }
-    if (m.stunned(now)) return;
+    if (m.stunned(now) || now < m.busyUntil) return;
     if (m.target) return this.tickChase(m, m.target, now);
     if (m.rooted(now)) return;
     if (m.anchor && !m.held && !m.moving(now)) {

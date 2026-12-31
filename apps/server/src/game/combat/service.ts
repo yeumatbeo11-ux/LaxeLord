@@ -6,11 +6,11 @@ import { announce, changeMotion, hpMp } from "../../core/wire.js";
 import { worldOf, type WorldService } from "../world/service.js";
 import { spaceGatesOf } from "../world/space-gates.js";
 import { CELL, HOLDS, MonsterObject, PlayerObject, type Buff, type MapObject } from "../world/objects.js";
-import { dieFrame } from "../world/wire.js";
+import { baseMap, dieFrame, type XY } from "../world/wire.js";
 import { GOLD, type Effect } from "../items/data.js";
 import { weightOf } from "../items/inventory.js";
 import { guildOf } from "../guild/index.js";
-import { BOSS_ATTACK, BOSS_TIMES, customMonsters, isBoss, levelDrops } from "../monsters/index.js";
+import { BOSS_ATTACK, BOSS_TIMES, customMonsters, isBoss, levelDrops, type CustomMonster } from "../monsters/index.js";
 import { EACH_PERCENT, partyOf } from "../party/index.js";
 import { LOOK_EVERY, TOO_STRONG, TURN_AT, TURN_EVERY, aggroCells } from "./aggro.js";
 import { Percent, bonusOf, buffsOf, isBuff, loadBonus, percentOf, raised } from "./stats.js";
@@ -104,6 +104,8 @@ export class CombatService {
   rng: () => number = Math.random;
   /** Whether `s` may hurt that player now; only a running duel says yes. */
   mayHurt: (s: GameSession, target: GameSession) => boolean = () => false;
+  /** Where one who rises without a skill does so with full HP; false when it may not now, undefined for the usual way. */
+  riseAt: (s: GameSession) => XY | false | undefined = () => undefined;
   readonly onAct: ((s: GameSession, act: CombatAct) => void)[] = [];
 
   constructor(ctx: ServerContext) {
@@ -362,7 +364,7 @@ export class CombatService {
       if (!f || !s.char) return;
       // The client asks its player and answers with the same message.
       f.riseOffer = { casterId, effects: info.effects };
-      return s.send(resurrectFrame(s.char.id, 3, 0, s.char.mp, s.char.exp, s.char.mapId, casterId));
+      return s.send(resurrectFrame(s.char.id, 3, 0, s.char.mp, s.char.exp, baseMap(this.w.playerOf(s)?.mapId ?? s.char.mapId), casterId));
     }
     for (const e of info.effects) {
       const cures = CURES[e.id];
@@ -428,7 +430,7 @@ export class CombatService {
     if (!(target instanceof MonsterObject) || target.dead) return untouched(target);
     const by = this.w.playerOf(s);
     if (by && this.chance(clumsiness(by, this.w.now()))) return { ...untouched(target), outcome: Outcome.miss };
-    const swing = this.swing(s, customMonsters.get(target.templateId)?.def ?? target.level - 1, extra, magic, basic);
+    const swing = this.swing(s, target.stats?.def ?? target.level - 1, extra, magic, basic);
     const value = this.wound(s, target, swing.value);
     return { objectId: target.id, outcome: swing.outcome, value, hp: target.hp, mp: target.mp };
   }
@@ -502,7 +504,7 @@ export class CombatService {
         if (worst && worst !== m.target && m.hurt.get(worst)! >= TURN_AT * present) this.w.chase(m, worst);
         continue;
       }
-      const cells = aggroCells(m.templateId);
+      const cells = m.home.aggro ?? aggroCells(m.templateId);
       // One with an anchor is on its way back from a chase.
       if (!cells || safe || m.held || m.anchor || f.s.char.level - m.level >= TOO_STRONG) continue;
       const q = m.at(now);
@@ -518,7 +520,7 @@ export class CombatService {
     const sharers = parties.sharers(s, m.mapId, at, now);
     this.w.killMonster(m, c.id, now);
     this.monsterNext.delete(m.id);
-    const custom = customMonsters.get(m.templateId);
+    const custom = m.stats;
     const { expRate, goldRate } = this.ctx.config;
     const share = (o: GameSession): Promise<void> => this.gainExp(o, rated(expShare(killExp(o.char!.level, m), sharers.length), expRate), true);
     // Not waited for: another member's slow or failed save must not hold up the killer's drops.
@@ -623,7 +625,7 @@ export class CombatService {
       return this.w.emit(m, monsterAttack(m.id, m.hp, m.mp, m.at(now), missed));
     }
     const d = this.derived(target.session);
-    const atk = customMonsters.get(m.templateId)?.atk ?? (4 + 3 * m.level) * (isBoss(m.templateId) ? BOSS_ATTACK : 1);
+    const atk = m.stats?.atk ?? (4 + 3 * m.level) * (isBoss(m.templateId) ? BOSS_ATTACK : 1);
     let value = Math.max(1, Math.round(atk * (0.85 + this.rng() * 0.2)) - Math.floor(d.defense / 2));
     const critical = this.rng() < 0.05 + amountNow(m, Status.critical, now) / 100;
     if (critical) value = Math.round(value * 1.45);
@@ -639,6 +641,20 @@ export class CombatService {
       spaceGatesOf(this.ctx).stop(target.session, "hit");
       this.struck(m, target, value, now);
     }
+  }
+
+  /** A blow that no dice decide, such as the signs of a crypt boss; it cannot be evaded, only taken less of. */
+  strike(s: GameSession, from: MonsterObject, amount: number, now: number): void {
+    const c = s.char;
+    const p = this.w.standing(s);
+    if (!c || !p || c.hp <= 0 || p.has(Status.invulnerable, now)) return;
+    const b = bonusOf(this.ctx, c.id);
+    const value = Math.min(c.hp, Math.max(1, raised(amount, -percentOf(b, Percent.damageReduction)) - (b?.damageReduction ?? 0)));
+    this.setVitals(s, c.hp - value, c.mp, false);
+    this.w.emit(p, injuryFrame(p.id, value, c.hp, c.mp), { self: true });
+    this.acted(s, "hurt");
+    if (c.hp === 0) this.die(s, from.id, now);
+    else this.end(p, now, (b) => b.effect.id === Status.sleep);
   }
 
   die(s: GameSession, killerId: number, now = this.w.now()): void {
@@ -657,9 +673,9 @@ export class CombatService {
 }
 
 /** What a player of that level gets alone: less for each level more than five above the monster. */
-export function killExp(level: number, m: Pick<MonsterObject, "level" | "templateId">): number {
+export function killExp(level: number, m: Pick<MonsterObject, "level" | "templateId"> & { stats?: Pick<CustomMonster, "exp"> }): number {
   const gap = level - m.level;
-  const base = customMonsters.get(m.templateId)?.exp ?? (10 + 5 * m.level + m.level ** 2) * (isBoss(m.templateId) ? BOSS_TIMES : 1);
+  const base = (m.stats ?? customMonsters.get(m.templateId))?.exp ?? (10 + 5 * m.level + m.level ** 2) * (isBoss(m.templateId) ? BOSS_TIMES : 1);
   return Math.max(1, Math.round(base * (gap > 5 ? Math.max(0.1, 1 - 0.1 * (gap - 5)) : 1)));
 }
 

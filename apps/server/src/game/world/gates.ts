@@ -30,7 +30,7 @@ export const gatePlace = (g: Gate): { x: number; y: number } => ({ x: g.at[0] * 
 export const gateBetween = (from: number, to: number): Gate | undefined =>
   GATES.find((g) => g.map === from && g.to === to);
 
-/** The crypt's map, which has no server part yet. */
+/** The crypt's map: only the crypt domain lets people in, each party into its own copy. */
 const NOT_OPEN = new Set([40004]);
 
 /** The gate of core.json or map-additions.json that is walked into here, in cells. Those of GATES are crossed instead, without loading. */

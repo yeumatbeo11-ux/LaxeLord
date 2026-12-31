@@ -441,3 +441,10 @@ Task 2 of `prompt/MAP-PORTAL-TASK.md`. All NEW content, not original game data.
   map-additions < custom-monsters < observed < custom-spawns.
 - AGENTS.md "Known missing features" is stale (owner to update).
 - M6 (custom monster roster) skipped: needs the owner's files and picks.
+
+### B1 crypt — done, smaller version
+- `game/crypt/`, Wind Forest portal, level 25+, private copy per party, 4
+  bosses; tables crypt_* (migration 0009). All numbers NEW, unbalanced.
+- Party limit keeps it at 6, not 8 (owner to decide). Not built: Soul Light,
+  title, interrupts, marks, candles, cages, cut scenes. Chest items are lost
+  when a copy closes. A Node/V8 crash appeared now and then in test runs.

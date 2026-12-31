@@ -1,15 +1,15 @@
 import type { Frame } from "@laxelore/protocol/framing.js";
 import type { ServerContext } from "../../core/context.js";
-import type { GameSession } from "../../core/session.js";
+import type { CharacterRow, GameSession } from "../../core/session.js";
 import { Container, bySlot, loadItems } from "../../core/characters.js";
 import { EQUIPMENT_SLOTS, hpMp } from "../../core/wire.js";
 import type { LevelDrop } from "../monsters/index.js";
 import { readSpawnOverrides, type SpawnOverrides } from "./custom-spawns.js";
-import { loadMap, loadMonsterLevels, loadPortals, type PortalData } from "./data.js";
+import { loadMap, loadMonsterLevels, loadPortals, type MapData, type PortalData } from "./data.js";
 import { applyShift, gateBetween, gateShift, stepGate } from "./gates.js";
 import { MapInstance, type Timing } from "./maps.js";
 import { CELL, GroundObject, Kind, MonsterObject, PlayerObject, unitsPerMs, type MapObject, type PlayerLook } from "./objects.js";
-import { WarpKind, besideFrame, destroyFrame, dieFrame, moveFrame, warpFrame, type XY } from "./wire.js";
+import { WarpKind, besideFrame, copyOf, destroyFrame, dieFrame, isCopy, moveFrame, warpFrame, type XY } from "./wire.js";
 
 interface Known {
   obj: MapObject;
@@ -42,6 +42,7 @@ export class WorldService {
   private portals: Promise<Map<number, PortalData>> | undefined;
   private levels: Promise<Map<number, number>> | undefined;
   private serial = FIRST_SERIAL;
+  private copies = 0;
   /** As the file was when the server started. */
   readonly spawnOverrides: SpawnOverrides;
   rng: () => number = Math.random;
@@ -63,6 +64,8 @@ export class WorldService {
 
 
   map(id: number): Promise<MapInstance | undefined> {
+    // A copy is there only between openCopy and closeCopy.
+    if (isCopy(id)) return Promise.resolve(this.ready.get(id));
     let p = this.loading.get(id);
     if (!p) {
       p = this.load(id);
@@ -77,7 +80,24 @@ export class WorldService {
 
   private async load(id: number): Promise<MapInstance | undefined> {
     const data = await loadMap(this.ctx.db, id, this.spawnOverrides);
-    if (!data) return undefined;
+    return data && this.start(data);
+  }
+
+  /** A private copy of a map, without its gates. Its `id` is its own, so nobody in it meets anybody or anything of the map or another copy. */
+  async openCopy(mapId: number): Promise<MapInstance | undefined> {
+    const data = await loadMap(this.ctx.db, mapId, this.spawnOverrides);
+    return data && this.start({ ...data, id: copyOf(mapId, ++this.copies), gates: [] });
+  }
+
+  /** Only when nobody is in it or on the way there any more. */
+  closeCopy(id: number): void {
+    const m = isCopy(id) ? this.ready.get(id) : undefined;
+    if (!m) return;
+    this.ready.delete(id);
+    for (const o of m.objects.values()) this.forget(o);
+  }
+
+  private async start(data: MapData): Promise<MapInstance> {
     const levels = await (this.levels ??= loadMonsterLevels(this.ctx.db));
     const m = new MapInstance(data, {
       levels,
@@ -95,7 +115,7 @@ export class WorldService {
       },
     });
     m.populate(this.now());
-    this.ready.set(id, m);
+    this.ready.set(data.id, m);
     return m;
   }
 
@@ -253,10 +273,12 @@ export class WorldService {
   savePosition(v: Viewer, now: number): void {
     const c = v.session.char;
     if (!c || v.travel) return;
-    const p = v.player.at(now);
-    c.mapId = v.player.mapId;
-    c.x = p.x;
-    c.y = p.y;
+    this.stay(c, v.player.mapId, v.player.at(now));
+  }
+
+  /** In a copy the character keeps the place it came from: the copy is gone when it logs in again. */
+  private stay(c: CharacterRow, mapId: number, { x, y }: XY): void {
+    if (!isCopy(mapId)) Object.assign(c, { mapId, x, y });
   }
 
   detach(p: PlayerObject): void {
@@ -271,7 +293,7 @@ export class WorldService {
     there.add(v.player, now);
     this.ctx.world.join(v.session, mapId);
     const c = v.session.char;
-    if (c) Object.assign(c, { mapId, x: at.x, y: at.y });
+    if (c) this.stay(c, mapId, at);
     return there;
   }
 
@@ -354,7 +376,7 @@ export class WorldService {
     v.known.clear();
     v.link = 0;
     v.travel = { mapId, x: at.x, y: at.y };
-    Object.assign(c, { mapId, x: at.x, y: at.y });
+    this.stay(c, mapId, at);
     this.ctx.saves.saveSoon(c);
     s.sendAll([...before, ...gone.map(destroyFrame), warpFrame(v.player.id, Math.floor(at.x / CELL), Math.floor(at.y / CELL), kind, mapId)]);
     return true;
@@ -391,6 +413,12 @@ export class WorldService {
   standing(s: GameSession): PlayerObject | undefined {
     const v = this.viewers.get(s);
     return v?.travel ? undefined : v?.player;
+  }
+
+  /** The map it is on or on its way to; undefined when it is not in the world. */
+  whereabouts(s: GameSession): number | undefined {
+    const v = this.viewers.get(s);
+    return v?.travel?.mapId ?? v?.player.mapId;
   }
 
   watchers(o: MapObject): GameSession[] {
