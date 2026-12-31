@@ -111,6 +111,11 @@ export class GuildService {
     return this.byMember.get(charId);
   }
 
+  /** Everybody of the guild who is online, `s` too; undefined without a guild. */
+  online(s: GameSession): GameSession[] | undefined {
+    return this.of(s.charId)?.members.flatMap((m) => m.session ?? []);
+  }
+
   /** Who reads what `s` says to its guild; undefined when it may not. */
   listeners(s: GameSession): GameSession[] | undefined {
     const guild = this.of(s.charId);

@@ -27,9 +27,13 @@ import { Reader } from "@laxelore/protocol/reader.js";
 import { ChatType, ProcessRequest, encodeChat, encodeDeleteCharacter, encodeProcessRequest, encodeSelectCharacter } from "@laxelore/protocol/wire.js";
 import { limitsUsed } from "../../src/core/rate.js";
 import { characters } from "../../src/core/schema.js";
+import type { GameSession } from "../../src/core/session.js";
+import { combatOf } from "../../src/game/combat/service.js";
 import { FIRST_RIGHTS, INVITE_MS, NEWS_MS } from "../../src/game/guild/data.js";
 import { guildOf } from "../../src/game/guild/index.js";
 import { guildMembers, guilds } from "../../src/game/guild/schema.js";
+import { levelDrops } from "../../src/game/monsters/index.js";
+import { partyOf } from "../../src/game/party/index.js";
 import { worldOf } from "../../src/game/world/index.js";
 import { PASSWORD, startTestServer, whileFailing, type TestServer } from "../helpers.js";
 import { CELL, MIODEN, TWILIGHT, ask, create, loaded, select, type Player } from "../security/player.js";
@@ -586,4 +590,20 @@ test("a second login, the character list and a change of map keep one place in t
   await once(second, "between two maps", TWILIGHT);
   for (const f of await ask(second.c, loaded())) second.store.receive(f);
   await once(second, "on the new map", TWILIGHT);
+});
+
+test("a rare drop is told to the owner, its party and its whole guild, and to nobody else", async (t) => {
+  const { ctx } = server.app;
+  const combat = combatOf(ctx);
+  const [a, b] = await guildOfSize(2);
+  const [friend, other] = await people2();
+  t.mock.method(partyOf(ctx), "online", (s: GameSession) => (s === a!.s ? [a!.s, friend.s] : undefined));
+  t.mock.method(combat, "rng", () => 0.00005);
+  const m = (await worldOf(ctx).spawnOnce(a!.s, 10001))!;
+  await combat.killed(a!.s, m);
+  await settle();
+  const told = (who: Member): string[] => said(who).filter((l) => l.startsWith("Rare drop"));
+  const lines = levelDrops(m.level).filter((d) => d.announce).map((d) => `Rare drop for ${a!.name}: ${d.name}`);
+  assert.ok(lines.length);
+  assert.deepEqual([a!, b!, friend, other].map(told), [lines, lines, lines, []]);
 });

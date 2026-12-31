@@ -192,6 +192,9 @@ test("fight, gold, skill, potion and items: same ids, order and layouts as the c
   const combat = combatOf(server.app.ctx);
   const session = [...combat.fighters.keys()].find((s) => s.charId === charId)!;
   const fighter = combat.fighter(session)!;
+  const { rng } = combat;
+  // Nothing but gold drops.
+  combat.rng = () => 0.5;
   try {
     const derived = decodeMyCharacter(reader(31021, init.body)).stats;
     const captured = decodeMyCharacter(reader(31021, b64(fixture.init[31021]!))).stats;
@@ -293,6 +296,7 @@ test("fight, gold, skill, potion and items: same ids, order and layouts as the c
     assert.equal(bag.find((r) => r.container === Container.equipment && r.slot === 8)?.itemId, 2113001);
     assert.equal(bag.find((r) => r.container === Container.bag && r.slot === 1)?.count, 18);
   } finally {
+    combat.rng = rng;
     game.close();
   }
   const end = Date.now() + 2000;

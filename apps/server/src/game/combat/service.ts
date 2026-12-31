@@ -2,14 +2,15 @@ import type { Frame } from "@laxelore/protocol/framing.js";
 import { rated } from "../../config.js";
 import type { ServerContext } from "../../core/context.js";
 import type { GameSession } from "../../core/session.js";
-import { changeMotion, hpMp } from "../../core/wire.js";
+import { announce, changeMotion, hpMp } from "../../core/wire.js";
 import { worldOf, type WorldService } from "../world/service.js";
 import { spaceGatesOf } from "../world/space-gates.js";
 import { CELL, MonsterObject, PlayerObject, type Buff, type MapObject } from "../world/objects.js";
 import { dieFrame } from "../world/wire.js";
 import { GOLD, type Effect } from "../items/data.js";
 import { weightOf } from "../items/inventory.js";
-import { customMonsters } from "../monsters/index.js";
+import { guildOf } from "../guild/index.js";
+import { BOSS_ATTACK, BOSS_TIMES, customMonsters, isBoss, levelDrops } from "../monsters/index.js";
 import { EACH_PERCENT, partyOf } from "../party/index.js";
 import { bonusOf, buffsOf, isBuff, loadBonus } from "./stats.js";
 import { combatData, type CombatData, type SkillInfo } from "./data.js";
@@ -40,6 +41,7 @@ const DEAD = 9;
 const REGEN_EVERY = 3000;
 const REGEN_SHARE = 0.05;
 const OVER_TIME_EVERY = 1000;
+const QUEST_ITEM_RATE = 0.4;
 const PASSIVE = new Set([10001, 10002]);
 /** Stat n of the client's message is entry n - 1. */
 const SPENDABLE = ["strength", "condition", "agility", "intelligence", "wisdom"] as const;
@@ -264,7 +266,7 @@ export class CombatService {
     const b = s.char ? bonusOf(this.ctx, s.char.id) : undefined;
     const [lo, hi] = magic ? d.magicAttack : d.meleeAttack;
     const roll = lo + Math.floor(this.rng() * (hi - lo + 1));
-    const defense = customMonsters.get(target.templateId)?.def ?? Math.max(0, target.level * 2 - 2);
+    const defense = customMonsters.get(target.templateId)?.def ?? target.level - 1;
     let value = Math.max(1, Math.round(roll * (0.83 + this.rng() * 0.23)) + extra + (b?.damage ?? 0) - defense);
     const critical = this.rng() < 0.1 + (b?.critical ?? 0) / 100;
     if (critical) value = Math.round(value * 1.45);
@@ -291,17 +293,31 @@ export class CombatService {
     // Not waited for: another member's slow or failed save must not hold up the killer's drops.
     for (const o of sharers) if (o !== s) share(o).catch((e: unknown) => console.error("[combat] party exp:", e));
     await share(s);
-    const drop = (itemId: number, count: number): void => {
+    const drop = (itemId: number, count: number): number => {
       const { ownerId, partyId } = parties.lootFor(s, sharers, itemId === GOLD);
       this.w.dropItem(m.mapId, at, itemId, count, ownerId, now, partyId);
+      return ownerId;
     };
-    const [least, most] = custom?.gold ?? [m.level * 5, m.level * 10];
+    const times = isBoss(m.templateId) ? BOSS_TIMES : 1;
+    const [least, most] = custom?.gold ?? [m.level * 5 * times, m.level * 10 * times];
     const gold = rated(Math.round(least + this.rng() * (most - least)), goldRate);
     if (gold > 0) drop(GOLD, gold);
-    const drops = custom?.drops ?? ((await this.data()).drops.get(m.templateId) ?? []).map((itemId) => ({ itemId, rate: 0.1 }));
+    const drops = custom?.drops ?? ((await this.data()).drops.get(m.templateId) ?? []).map((itemId) => ({ itemId, rate: QUEST_ITEM_RATE }));
     for (const { itemId, rate } of drops) {
       if (this.rng() < rate) drop(itemId, 1);
     }
+    if (custom) return;
+    for (const { itemId, rate, name, announce: rare } of levelDrops(m.level)) {
+      if (this.rng() >= rate * times) continue;
+      const ownerId = drop(itemId, 1);
+      if (rare) this.tellRareDrop(sharers.find((o) => o.charId === ownerId) ?? s, name);
+    }
+  }
+
+  private tellRareDrop(owner: GameSession, item: string): void {
+    if (!owner.char) return;
+    const f = announce(`Rare drop for ${owner.char.name}: ${item}`, this.ctx.enc);
+    for (const o of new Set([owner, ...(partyOf(this.ctx).online(owner) ?? []), ...(guildOf(this.ctx).online(owner) ?? [])])) o.send(f);
   }
 
   async gainExp(s: GameSession, amount: number, fromKill: boolean): Promise<void> {
@@ -370,7 +386,7 @@ export class CombatService {
     if (now < (this.monsterNext.get(m.id) ?? 0) || now < f.protectedUntil) return;
     this.monsterNext.set(m.id, now + m.attackSpeed);
     const d = this.derived(target.session);
-    const atk = customMonsters.get(m.templateId)?.atk ?? 4 + 3 * m.level;
+    const atk = customMonsters.get(m.templateId)?.atk ?? (4 + 3 * m.level) * (isBoss(m.templateId) ? BOSS_ATTACK : 1);
     let value = Math.max(1, Math.round(atk * (0.85 + this.rng() * 0.2)) - Math.floor(d.defense / 2));
     const critical = this.rng() < 0.05;
     if (critical) value = Math.round(value * 1.45);
@@ -401,7 +417,7 @@ export class CombatService {
 /** What a player of that level gets alone: less for each level more than five above the monster. */
 export function killExp(level: number, m: Pick<MonsterObject, "level" | "templateId">): number {
   const gap = level - m.level;
-  const base = customMonsters.get(m.templateId)?.exp ?? 10 + 6 * m.level;
+  const base = customMonsters.get(m.templateId)?.exp ?? (10 + 5 * m.level + m.level ** 2) * (isBoss(m.templateId) ? BOSS_TIMES : 1);
   return Math.max(1, Math.round(base * (gap > 5 ? Math.max(0.1, 1 - 0.1 * (gap - 5)) : 1)));
 }
 

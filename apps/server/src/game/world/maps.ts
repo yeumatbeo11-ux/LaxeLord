@@ -2,6 +2,7 @@ import type { MapData } from "./data.js";
 import { monsterVitals } from "./data.js";
 import {
   CELL,
+  GroundObject,
   Kind,
   MonsterObject,
   NodeObject,
@@ -37,6 +38,8 @@ export interface MapEvents {
 export interface Timing {
   corpseMs: number;
   respawnMs: number;
+  /** How long an item or gold lies on the ground. */
+  groundMs: number;
 }
 
 type Rng = () => number;
@@ -162,6 +165,8 @@ export class MapInstance {
     for (const o of this.objects.values()) {
       if (o instanceof MonsterObject) this.tickMonster(o, now);
       else if (o instanceof NpcObject && o.patrol) this.tickPatrol(o, now);
+      // A claimed one is being picked up; if that fails, it goes on the next tick.
+      else if (o instanceof GroundObject && !o.claimed && now >= o.droppedAt + this.timing.groundMs && this.remove(o)) this.events.removed(o);
       if (o.speed > 0 && this.objects.get(o.id) === o) this.resector(o, now);
     }
     for (let i = this.respawns.length - 1; i >= 0; i--) {

@@ -374,3 +374,10 @@ Task 2 of `prompt/MAP-PORTAL-TASK.md`. All NEW content, not original game data.
 - Repair now takes effect at once (`game/npc/shop.ts`).
 - Existing characters keep 0 until repaired at a shop.
 - Owner to decide: add slow wear (original had some), and restore old gear free.
+
+## Overnight run 2026-12-31 (owner approved proposed numbers; all NEW)
+### Q1 formulas and loot — done
+- Kill exp 10+5L+L^2, monster defense L-1, bosses (ids 2xxxx) HP x8, atk x1.5,
+  exp/gold x8, quest-item drop 40%, ground items vanish after 3 min.
+- Level-banded drops in `game/monsters/level-drops.json`; "Rare drop" announcement.
+- `.env` EXP_RATE/GOLD_RATE set to 1. No loot glow/sound (no client support).

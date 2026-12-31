@@ -449,6 +449,21 @@ test("scarecrow dies, corpse vanishes and another spawns at the same spot; item 
   await dropChars(accountId);
 });
 
+test("what nobody picks up is gone after three minutes, unless someone is just taking it", async () => {
+  const w = worldOf(server.app.ctx);
+  const charId = await makeChar(accountId, 40006, 357, 450);
+  const { game } = await enter(ACCOUNT, charId);
+  const now = w.now();
+  const drop = (age: number) => w.dropItem(40006, { x: 357 * CELL, y: 452 * CELL }, 70000, 6, charId, now - age)!;
+  const [old, claimed, fresh] = [drop(180_000), drop(180_000), drop(170_000)];
+  claimed.claimed = true;
+  await until(game, (f) => f.id === 33512 && reader(f).u32(16) === old.id);
+  assert.deepEqual([old, claimed, fresh].map((g) => w.object(g.id)), [undefined, claimed, fresh]);
+  for (const g of [claimed, fresh]) w.removeObject(g);
+  game.close();
+  await dropChars(accountId);
+});
+
 test("neighbor linked: 48270 = 1, NPCs from the other side in 48272; release = 2 and 33512", async () => {
   const charId = await makeChar(accountId, 40006, 495, 310);
   const { game } = await enter(ACCOUNT, charId);
@@ -484,7 +499,7 @@ test("monster chases the target, reports on arrival and gives up far from spawn"
   const map = new MapInstance(data, {
     levels: new Map(),
     nextId: (k) => ++serial * 10 + k,
-    timing: { corpseMs: 5000, respawnMs: 10000 },
+    timing: { corpseMs: 5000, respawnMs: 10000, groundMs: 180_000 },
     rng: () => 0.5,
     events: { moved: (o) => moved.push(o.id), removed: () => {}, reached: (m) => reached.push(m.id) },
   });
@@ -514,7 +529,7 @@ test("the leash counts from where the chase began, not from the middle of a wide
   const map = new MapInstance(data, {
     levels: new Map(),
     nextId: (k) => ++serial * 10 + k,
-    timing: { corpseMs: 5000, respawnMs: 10000 },
+    timing: { corpseMs: 5000, respawnMs: 10000, groundMs: 180_000 },
     rng: () => 0.5,
     events: { moved: () => {}, removed: () => {}, reached: () => void reached++ },
   });

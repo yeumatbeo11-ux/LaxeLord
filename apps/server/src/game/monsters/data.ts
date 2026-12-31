@@ -21,20 +21,38 @@ export interface CustomMonster {
   hp: number;
   /** Before the player's defense, and a hit always takes at least 1; other monsters have 4 + 3 * level. */
   atk: number;
-  /** Taken off every hit; other monsters have 2 * level - 2. */
+  /** Taken off every hit; other monsters have level - 1. */
   def: number;
   /** For a player up to 5 levels above; less beyond that. */
   exp: number;
   /** Least and most. */
   gold: [number, number];
   /** Rate is the chance per kill, 0 to 1. These replace the seeded drops. */
-  drops: { itemId: number; rate: number }[];
+  drops: Drop[];
   spawns: CustomSpawn[];
 }
+
+export interface Drop {
+  itemId: number;
+  rate: number;
+}
+
+export interface LevelDrop extends Drop {
+  name: string;
+  /** Its owner's party and guild are told. */
+  announce: boolean;
+}
+
+/** The template ids the original gives its bosses, such as Tanise (20180). */
+export const isBoss = (templateId: number): boolean => templateId >= 20_000 && templateId < 30_000;
+/** How much more HP, exp, gold and chance of a level drop a boss has: Tanise was seen with 8 times the HP of its level. */
+export const BOSS_TIMES = 8;
+export const BOSS_ATTACK = 1.5;
 
 type Json = Record<string, unknown>;
 
 const FILE = "custom-monsters.json";
+const LEVEL_FILE = "level-drops.json";
 const MAX_LEVEL = 32_767;
 const MAX_INT = 2 ** 31 - 1;
 /** The create and attack messages carry a monster's HP in 16 bits. */
@@ -62,6 +80,10 @@ function integer(value: unknown, where: string, min: number, max = MAX_INT): num
   return number(value, where, min, max);
 }
 
+function parseDrop(drop: Json, where: string): Drop {
+  return { itemId: integer(drop.itemId, `${where}.itemId`, 1), rate: number(drop.rate, `${where}.rate`, 0, 1) };
+}
+
 const FIELDS = ["templateId", "name", "level", "modelId", "hp", "atk", "def", "exp", "gold", "drops", "spawns"];
 
 function parseMonster(value: unknown, at: number): CustomMonster {
@@ -82,11 +104,8 @@ function parseMonster(value: unknown, at: number): CustomMonster {
     exp: integer(m.exp, `${where}.exp`, 1),
     gold: [least, integer(gold[1], `${where}.gold[1]`, least)],
     drops: list(m.drops, `${where}.drops`).map((d, i) => {
-      const drop = record(d, ["itemId", "rate"], `${where}.drops[${i}]`);
-      return {
-        itemId: integer(drop.itemId, `${where}.drops[${i}].itemId`, 1),
-        rate: number(drop.rate, `${where}.drops[${i}].rate`, 0, 1),
-      };
+      const at = `${where}.drops[${i}]`;
+      return parseDrop(record(d, ["itemId", "rate"], at), at);
     }),
     spawns: list(m.spawns, `${where}.spawns`).map((s, i) => {
       const spawn = record(s, ["mapId", "x", "y", "radius"], `${where}.spawns[${i}]`);
@@ -112,6 +131,37 @@ export function parseCustomMonsters(json: unknown): Map<number, CustomMonster> {
 
 /** Laid over the seeded monsters by whoever reads those, so a new seed never loses them. */
 export const customMonsters = parseCustomMonsters(JSON.parse(readFileSync(new URL(`./${FILE}`, import.meta.url), "utf8")));
+
+export interface LevelBand {
+  /** Lowest and highest monster level. */
+  levels: [number, number];
+  drops: LevelDrop[];
+}
+
+export function parseLevelDrops(json: unknown): LevelBand[] {
+  return list(json, LEVEL_FILE).map((value, i) => {
+    const where = `${LEVEL_FILE}[${i}]`;
+    const band = record(value, ["levels", "drops"], where);
+    const levels = list(band.levels, `${where}.levels`);
+    if (levels.length !== 2) throw new Error(`${where}.levels must be [lowest, highest]`);
+    const lowest = integer(levels[0], `${where}.levels[0]`, 1, MAX_LEVEL);
+    return {
+      levels: [lowest, integer(levels[1], `${where}.levels[1]`, lowest, MAX_LEVEL)],
+      drops: list(band.drops, `${where}.drops`).map((d, k) => {
+        const at = `${where}.drops[${k}]`;
+        const { name, announce = false, ...drop } = record(d, ["itemId", "name", "rate", "announce"], at);
+        if (typeof name !== "string" || !name.trim()) throw new Error(`${at}.name is missing`);
+        if (typeof announce !== "boolean") throw new Error(`${at}.announce must be true or false`);
+        return { ...parseDrop(drop, at), name, announce };
+      }),
+    };
+  });
+}
+
+const levelBands = parseLevelDrops(JSON.parse(readFileSync(new URL(`./${LEVEL_FILE}`, import.meta.url), "utf8")));
+
+/** Gear and potions that every monster of that level may drop besides its quest items; not a custom one, which has its own list. */
+export const levelDrops = (level: number): LevelDrop[] => levelBands.find(({ levels: [lowest, highest] }) => level >= lowest && level <= highest)?.drops ?? [];
 
 export const customSpawns = (mapId: number): (CustomSpawn & { monsterId: number })[] =>
   [...customMonsters.values()].flatMap((m) => m.spawns.filter((s) => s.mapId === mapId).map((s) => ({ ...s, monsterId: m.templateId })));

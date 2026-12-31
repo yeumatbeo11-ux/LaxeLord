@@ -3,7 +3,7 @@ import { asc, eq } from "drizzle-orm";
 import type { Db } from "../../db/client.js";
 import { mapGates, mapNpcs, mapSpawns, maps, portals } from "./schema.js";
 import { monsterTemplates } from "../combat/schema.js";
-import { customMonsters, customSpawns } from "../monsters/index.js";
+import { BOSS_TIMES, customMonsters, customSpawns, isBoss } from "../monsters/index.js";
 
 export interface Patrol {
   points: [number, number][];
@@ -93,5 +93,5 @@ export function monsterVitals(templateId: number, level: number): Vitals {
   if (custom) return { mp: 0, moveSpeed: 40, attackSpeed: 1200, ...seen, hp: custom.hp };
   if (seen) return seen;
   const hp = HP_BY_LEVEL[level] ?? Math.round(1.5 * level * level + 34.5 * level + 64);
-  return { hp, mp: 0, moveSpeed: 40, attackSpeed: 1200 };
+  return { hp: isBoss(templateId) ? hp * BOSS_TIMES : hp, mp: 0, moveSpeed: 40, attackSpeed: 1200 };
 }

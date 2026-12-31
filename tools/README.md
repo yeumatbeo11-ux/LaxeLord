@@ -60,3 +60,7 @@ does not start with a wrong one:
 
 An entry with the `templateId` of an original monster replaces its numbers and
 drops, and adds its spawns to the original ones.
+
+Every other monster drops its quest items and, by its level, what
+`level-drops.json` in the same folder lists: gear and potions with the same
+`rate`. `"announce": true` tells the owner's party and guild.

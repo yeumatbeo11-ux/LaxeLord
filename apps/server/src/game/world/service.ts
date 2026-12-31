@@ -33,7 +33,7 @@ const PUT_BACK_AGAIN_MS = 1000;
 
 export class WorldService {
   readonly ctx: ServerContext;
-  readonly timing: Timing = { corpseMs: 5000, respawnMs: 10000 };
+  readonly timing: Timing = { corpseMs: 5000, respawnMs: 10000, groundMs: 180_000 };
   readonly viewers = new Map<GameSession, Viewer>();
   private readonly loading = new Map<number, Promise<MapInstance | undefined>>();
   private readonly ready = new Map<number, MapInstance>();
