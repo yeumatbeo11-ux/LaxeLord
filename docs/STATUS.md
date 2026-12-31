@@ -412,3 +412,8 @@ Task 2 of `prompt/MAP-PORTAL-TASK.md`. All NEW content, not original game data.
   `characters.recipes` (migration 0005). Not tried in a browser.
 - Quality chances 5/1.5/0.4% (original capture had 20/4/1%). No multi-craft, so
   the Auto Craft scroll does nothing. Buy/dismantle/sell profit not checked.
+
+### M2 enhancing — done (needs re-seed)
+- `game/craft/enhance.ts`, tables `craft_stones`, `item_options` (migration
+  0006). Numbers from `craft.json`; damage-reduction-only items cannot be
+  enhanced. Open: Freedom War Scythe craft-and-sell gains ~16 gold.

@@ -21,11 +21,11 @@ class Refused extends Error {
   }
 }
 
-function demand(ok: unknown, code: number): asserts ok {
+export function demand(ok: unknown, code: number): asserts ok {
   if (!ok) throw new Refused(code);
 }
 
-function codeOf(e: unknown): number {
+export function codeOf(e: unknown): number {
   if (e instanceof Refused) return e.code;
   console.error("[craft]", e);
   return CraftError.data;
@@ -33,10 +33,10 @@ function codeOf(e: unknown): number {
 
 const knows = ({ c }: Op, { bit }: Learnable): boolean => c.recipes.includes(bit);
 
-const changed = (s: GameSession, op: number, changes: Change[]): Frame[] =>
+export const changed = (s: GameSession, op: number, changes: Change[]): Frame[] =>
   changes.map((ch) => itemUpdate(s.charId, op, undefined, own(s, Box.bag, ch)));
 
-async function pay(bag: Container, items: [number, number][]): Promise<Change[]> {
+export async function pay(bag: Container, items: [number, number][]): Promise<Change[]> {
   const out: Change[] = [];
   for (const [itemId, count] of items) {
     demand(bag.count(itemId) >= count, CraftError.materials);

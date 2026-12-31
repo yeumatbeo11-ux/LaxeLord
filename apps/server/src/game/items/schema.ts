@@ -45,6 +45,12 @@ export const itemRules = pgTable("item_rules", {
   effects: jsonb("effects").$type<number[][]>().notNull().default([]),
 });
 
+/** What an enhanced piece's option adds, in percent. The id is attribute * 256 + step. */
+export const itemOptions = pgTable("item_options", {
+  id: integer("id").primaryKey(),
+  value: smallint("value").notNull(),
+});
+
 export const itemDrops = pgTable("item_drops", {
   itemId: integer("item_id").primaryKey(),
   monsters: jsonb("monsters").$type<number[]>().notNull(),

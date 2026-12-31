@@ -1,7 +1,7 @@
 import type { Item } from "@laxelore/protocol/item-codec.js";
 import type { ServerContext } from "../../core/context.js";
 import type { CharacterRow } from "../../core/session.js";
-import { itemRules } from "./schema.js";
+import { itemOptions, itemRules } from "./schema.js";
 
 export type ItemRule = typeof itemRules.$inferSelect;
 
@@ -17,6 +17,8 @@ export const toEffect = ([id = 0, p0 = 0, p1 = 0, p2 = 0, ms = 0]: number[]): Ef
 
 export const ItemType = { equipment: 1, usable: 2 } as const;
 export const GOLD = 70000;
+/** The effects an enhancement's percentage raises, whatever its name: BONUS_EFFECTS of the client's item card. */
+export const ENHANCED_EFFECTS: ReadonlySet<number> = new Set([13120, 13130, 13140, 10060]);
 
 const SLOTS_OF_KIND: Record<number, number[]> = {
   9: [1, 3],
@@ -35,11 +37,14 @@ const baseClass = (classId: number): number => ((classId - 1) % 8) + 1;
 
 export class ItemData {
   readonly rules = new Map<number, ItemRule>();
+  /** Percent by option id. */
+  readonly options = new Map<number, number>();
 
   static async load(ctx: ServerContext): Promise<ItemData> {
     const d = new ItemData();
     try {
       for (const r of await ctx.db.select().from(itemRules)) d.rules.set(r.id, r);
+      for (const o of await ctx.db.select().from(itemOptions)) d.options.set(o.id, o.value);
     } catch (e) {
       console.warn("[items] no item_rules:", (e as Error).message);
     }
@@ -60,6 +65,11 @@ export class ItemData {
 
   effects(id: number): Effect[] {
     return (this.rules.get(id)?.effects ?? []).map(toEffect);
+  }
+
+  /** The first option counts alone, as on the client's item card. */
+  enhancedBy(options: number[]): number {
+    return options.map((id) => this.options.get(id)).find((v) => v !== undefined) ?? 0;
   }
 
   canWearAt(itemId: number, slot: number, equip: (Item | null)[]): boolean {

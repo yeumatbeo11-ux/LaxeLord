@@ -88,8 +88,8 @@ const SWORD_BIT = 5;
 
 test("the tables and frames are what the client's own files say", async () => {
   const file = json("craft", "craft.json") as { odds: Record<string, unknown>; skills: number[][]; recipes: [number, number, Pairs, number, Pairs, number][] };
-  const { craftHigh, craftGrades, craftFail, craftLow, apart, gather, gatherCount } = file.odds;
-  assert.deepEqual({ excellent: craftHigh, grades: craftGrades, apart, gather, gatherCount }, ODDS);
+  const { craftHigh, craftGrades, craftFail, craftLow, ...odds } = file.odds;
+  assert.deepEqual({ excellent: craftHigh, grades: craftGrades, ...odds }, ODDS);
   assert.deepEqual([craftFail, craftLow], [0, 0], "nothing rolls for these");
   assert.deepEqual(file.skills.map(([id, , , , fee, bit]) => [id, { fee, bit, learnItems: [] }]), [...SKILLS]);
 

@@ -3,7 +3,7 @@ import type { CharacterRow } from "../../core/session.js";
 import { deriveStats as coreDerive, type StatsSource } from "../../core/stats.js";
 import type { DerivedStats } from "../../core/wire.js";
 import { Container, loadItems } from "../../core/characters.js";
-import { itemData, type Effect } from "../items/data.js";
+import { ENHANCED_EFFECTS, itemData, type Effect } from "../items/data.js";
 import type { Buff } from "../world/objects.js";
 import { worldOf } from "../world/service.js";
 
@@ -111,7 +111,9 @@ const RANGED_KINDS = new Set([6, 7]);
 
 const EXCELLENT = 2;
 /** An excellent piece is 20% stronger, as the client's item card shows it (scaleBy). */
-const made = (v: number): number => Math.trunc((20 * 0.01 + 1) * v);
+const EXCELLENT_MAKE = 20;
+const scaled = (e: Effect, percent: number): Effect =>
+  percent ? { ...e, p1: Math.trunc((percent * 0.01 + 1) * e.p1), p2: Math.trunc((percent * 0.01 + 1) * e.p2) } : e;
 
 export async function loadBonus(ctx: ServerContext, c: CharacterRow): Promise<void> {
   const data = await itemData(ctx);
@@ -121,7 +123,9 @@ export async function loadBonus(ctx: ServerContext, c: CharacterRow): Promise<vo
     const rule = data.rule(row.itemId);
     if (!rule || OFF_SET.has(row.slot) || (rule.durability > 0 && row.durability === 0) || data.unmet(row.itemId, c)) continue;
     if (row.slot === MAIN_WEAPON) Object.assign(b, { attackMs: rule.attackMs, shoots: RANGED_KINDS.has(rule.kind) });
-    for (const e of data.effects(row.itemId)) add(b, row.quality === EXCELLENT ? { ...e, p1: made(e.p1), p2: made(e.p2) } : e);
+    const make = row.quality === EXCELLENT ? EXCELLENT_MAKE : 0;
+    const enhanced = make + data.enhancedBy(row.options);
+    for (const e of data.effects(row.itemId)) add(b, scaled(e, ENHANCED_EFFECTS.has(e.id) ? enhanced : make));
   }
   table(ctx).set(c.id, b);
 }

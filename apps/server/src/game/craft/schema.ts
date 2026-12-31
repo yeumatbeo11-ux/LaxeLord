@@ -1,4 +1,4 @@
-import { integer, jsonb, pgTable, smallint } from "drizzle-orm/pg-core";
+import { integer, jsonb, pgTable, primaryKey, smallint } from "drizzle-orm/pg-core";
 
 /** What a character has learned is `characters.recipes`. */
 export const craftRecipes = pgTable("craft_recipes", {
@@ -12,6 +12,18 @@ export const craftRecipes = pgTable("craft_recipes", {
   /** Better kinds that may come out instead: item id and grade, 1 to 3. */
   better: jsonb("better").$type<[number, number][]>().notNull(),
 });
+
+/** What enhancing to `level` takes, by the attribute it raises. */
+export const craftStones = pgTable(
+  "craft_stones",
+  {
+    level: smallint("level").notNull(),
+    attribute: smallint("attribute").notNull(),
+    stoneId: integer("stone_id").notNull(),
+    extra: jsonb("extra").$type<[number, number][]>().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.level, t.attribute] })],
+);
 
 export const craftNodes = pgTable("craft_nodes", {
   templateId: integer("template_id").primaryKey(),

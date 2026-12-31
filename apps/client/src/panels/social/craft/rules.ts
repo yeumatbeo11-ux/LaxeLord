@@ -1,4 +1,5 @@
 import { number } from "../../../i18n/i18n.js";
+import { BONUS_EFFECTS } from "../card/item-card.js";
 import type { ItemTables } from "../card/item-tables.js";
 import type { Item, ItemInfo } from "../card/types.js";
 import { CraftError } from "./protocol.js";
@@ -65,7 +66,9 @@ export const apartSkill = (info: ItemInfo): number =>
 export const powderFromApart = (info: ItemInfo, { apart: [base, perLevel] }: { apart: [number, number] }): number =>
   Math.max(1, Math.round(base + perLevel * info.needs.level));
 
-export const canEnhance = (info: ItemInfo): boolean => info.type === 1 && (info.kind < 15 || info.kind > 17);
+/** Not where the bonus would raise nothing: sashes, and shields that only reduce damage. */
+export const canEnhance = (info: ItemInfo): boolean =>
+  info.type === 1 && (info.kind < 15 || info.kind > 17) && info.effects.some((effect) => BONUS_EFFECTS.has(effect.id));
 
 export const stoneSuits = (info: ItemInfo, attribute: number): boolean =>
   info.kind === 8 ? attribute === 2 : info.kind <= 7 ? attribute === 1 : attribute > 2;

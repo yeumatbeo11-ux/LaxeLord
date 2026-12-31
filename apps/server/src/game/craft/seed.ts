@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Db } from "../../db/client.js";
 import { ItemType } from "../items/data.js";
-import { craftNodes, craftRecipes } from "./schema.js";
+import { craftNodes, craftRecipes, craftStones } from "./schema.js";
 
 type Pairs = [number, number][];
 /** Id, name, text, two icons, grade, type, kind, stack, durability, price, cooldown, attack time, weight, needs, effects. */
@@ -11,6 +11,7 @@ type ItemRow = [number, string, string, number, number, number, number, number, 
 interface CraftJson {
   recipes: [number, number, Pairs, number, Pairs, number][];
   nodes: [number, string, number, number, number, number][];
+  stones: [number, number, number, Pairs][];
 }
 
 /** The better kinds of a plain piece, by the rule the client shows them with (betterKinds in its panels/social/craft/rules.ts). */
@@ -41,9 +42,12 @@ export async function seedCraft(db: Db, cacheDir: string): Promise<Record<string
     better: betterKinds(items, productId),
   }));
   const nodes = craft.nodes.map(([templateId, , level, castMs, productId]) => ({ templateId, level, castMs, productId }));
+  const stones = craft.stones.map(([level, attribute, stoneId, extra]) => ({ level, attribute, stoneId, extra }));
   await db.delete(craftRecipes);
   await db.insert(craftRecipes).values(recipes);
   await db.delete(craftNodes);
   await db.insert(craftNodes).values(nodes);
-  return { craft_recipes: recipes.length, craft_nodes: nodes.length };
+  await db.delete(craftStones);
+  await db.insert(craftStones).values(stones);
+  return { craft_recipes: recipes.length, craft_nodes: nodes.length, craft_stones: stones.length };
 }
