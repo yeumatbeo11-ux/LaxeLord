@@ -1,6 +1,9 @@
 import type { Frame } from "@laxelore/protocol/framing.js";
 import type { ItemSlot } from "@laxelore/protocol/item-codec.js";
 import type { GameSession } from "../../core/session.js";
+import { loadBonus } from "../combat/stats.js";
+import { charUiFrame } from "../combat/wire.js";
+import { weightOf } from "../items/inventory.js";
 import { Box, type Container } from "./bag.js";
 import type { NpcInfo } from "./data.js";
 import { own, type NpcService } from "./service.js";
@@ -86,7 +89,8 @@ export async function buyBack(n: NpcService, s: GameSession, npcObject: number, 
 export async function repair(n: NpcService, s: GameSession, npcObject: number, spots: { box: number; slot: number }[] | "all"): Promise<Frame[]> {
   const npc = await n.near(s, npcObject);
   if (!npc || !hasShop(npc.info)) return [refuse(s, ItemError.cannotSell)];
-  return n.transact(s, async (op) => {
+  let repaired = false;
+  const frames = await n.transact(s, async (op) => {
     const { c, data } = op;
     const boxes = new Map<number, Container>([[Box.equipment, await n.open(op, Box.equipment)]]);
     const list = spots === "all" ? boxes.get(Box.equipment)!.slots.map((_, slot) => ({ box: Box.equipment, slot })) : spots;
@@ -114,9 +118,15 @@ export async function repair(n: NpcService, s: GameSession, npcObject: number, s
       out.push(itemUpdate(s.charId, ItemOp.repaired, undefined, own(s, w.box, done)));
     }
     c.money -= cost;
-    out.push(money(s.charId, c.money), await n.charUi(op));
+    out.push(money(s.charId, c.money));
+    repaired = true;
     return out;
   });
+  if (!repaired) return frames;
+  // Broken gear gives nothing, so what is whole again counts only once the bonus is read anew, after the commit.
+  const c = s.char!;
+  await loadBonus(n.ctx, c);
+  return [...frames, charUiFrame(c, n.ctx.rules.deriveStats(c), await weightOf(n.ctx, c.id))];
 }
 
 const hasShop = (info: NpcInfo): boolean => info.shopId > 0;

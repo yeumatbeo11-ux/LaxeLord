@@ -367,3 +367,10 @@ Task 2 of `prompt/MAP-PORTAL-TASK.md`. All NEW content, not original game data.
   only MP for now.
 - No effect yet: stun/slow/poison on area skills. Not tried in a browser: area
   skills and the resurrection prompt.
+
+## "Durability drops to zero" — fixed 2026-12-31 (uncommitted)
+- Cause: all classes but Fighter were created with starter gear at 0 durability
+  (`core/creation.ts`); nothing on the server ever wears gear down.
+- Repair now takes effect at once (`game/npc/shop.ts`).
+- Existing characters keep 0 until repaired at a shop.
+- Owner to decide: add slow wear (original had some), and restore old gear free.

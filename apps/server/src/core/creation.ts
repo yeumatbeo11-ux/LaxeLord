@@ -3,7 +3,7 @@ import type { TextCodec } from "@laxelore/protocol/text-codec.js";
 import type { Db } from "../db/client.js";
 import { mapNpcs } from "../game/world/schema.js";
 import { questTemplates } from "../game/npc/schema.js";
-import { itemTemplates } from "../game/items/schema.js";
+import { itemRules } from "../game/items/schema.js";
 import { Container, type ClassTemplate, type NewItemRow } from "./characters.js";
 
 export const CreateError = {
@@ -83,7 +83,7 @@ export async function startKit(db: Db, t: ClassTemplate): Promise<StartKit> {
   const ids = t.startEquip.filter((id) => id !== 0);
   const known = new Map<number, number | null>();
   for (const id of ids) {
-    const [row] = await db.select({ d: itemTemplates.durability }).from(itemTemplates).where(eq(itemTemplates.id, id)).limit(1);
+    const [row] = await db.select({ d: itemRules.durability }).from(itemRules).where(eq(itemRules.id, id)).limit(1);
     known.set(id, row?.d ?? null);
   }
   const items: NewItemRow[] = t.startEquip.flatMap((itemId, slot) =>

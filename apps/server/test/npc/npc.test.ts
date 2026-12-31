@@ -308,6 +308,24 @@ test("Pirro's shop: buy, sell, buy back and repair", async () => {
   await leave(c);
 });
 
+test("a broken weapon counts again as soon as it is repaired", async () => {
+  const init = fixture.enter.find((f) => f.id === 31021)!;
+  const equip = decodeInitCharacter(reader({ id: 31021, body: bytes(init) })).equipment;
+  equip[2] = { ...equip[2]!, durability: 0 };
+  await makeLxteste1({ equip, level: 3, money: 500, at: [349, 296] });
+  const c = await enter();
+  const pirro = besideNpc(41121);
+  const me = app.ctx.online.get(accountId)!.char!;
+  const attack = (): number => app.ctx.rules.deriveStats(me).meleeAttack[1];
+  const broken = attack();
+  c.send(ClientMessage.ProcessRequest, patch(encodeProcessRequest(CHAR, Process.repairAll), 48, 0, pirro));
+  const got = await ours(c, 3);
+  assert.ok(attack() > broken, `attack stayed ${broken}`);
+  const shown = got.find((f) => f.id === 34022)!;
+  assert.equal(reader(shown).u16(95 + 6), attack());
+  await leave(c);
+});
+
 test("Ruiz's shop: potions stack and the rest goes to the first free slot", async () => {
   const bag: (Item | null)[] = Array(60).fill(null);
   bag[0] = makeItem(5111001, 19);

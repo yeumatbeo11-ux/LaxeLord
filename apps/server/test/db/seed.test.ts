@@ -6,7 +6,9 @@ import { join } from "node:path";
 import { openDatabase, type Database } from "../../src/db/client.js";
 import { seedAll } from "../../src/db/seed-data.js";
 import { accounts, classTemplates, expLevels, skillEffects, skillTemplates } from "../../src/db/tables.js";
+import { startKit } from "../../src/core/creation.js";
 import { verifyPassword } from "../../src/core/password.js";
+import { itemRules } from "../../src/game/items/schema.js";
 import { whileFailing } from "../helpers.js";
 
 let database: Database;
@@ -69,4 +71,17 @@ test("missing gamedata.json seeds an empty database but never wipes a seeded one
   await seedAll(database, cacheDir, {});
   await assert.rejects(seedAll(database, missing, {}), /refusing to wipe/);
   assert.equal((await database.db.select().from(skillTemplates)).length, 1);
+});
+
+test("every class starts with its equipment at full durability", async () => {
+  const { db } = database;
+  await seedAll(database, cacheDir, {});
+  const classes = await db.select().from(classTemplates);
+  const worn = [...new Set(classes.flatMap((c) => c.startEquip.filter((id) => id !== 0)))];
+  await db.insert(itemRules).values(worn.map((id) => ({ id, durability: 33 })));
+  for (const c of classes) {
+    const equip = (await startKit(db, c)).items.filter((i) => i.container === 3);
+    assert.ok(equip.length > 0, c.name);
+    for (const i of equip) assert.equal(i.durability, 33, `${c.name}: item ${i.itemId}`);
+  }
 });
