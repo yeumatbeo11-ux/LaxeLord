@@ -133,7 +133,7 @@ async function attack(combat: CombatService, s: GameSession, r: Reader, f: Frame
       results.push(untouched(o));
       continue;
     }
-    const res = combat.hit(s, o, extra, magic);
+    const res = combat.hit(s, o, extra, magic, !skill);
     results.push(res);
     if (o instanceof MonsterObject && res.outcome !== Outcome.none) hits.push(o);
   }

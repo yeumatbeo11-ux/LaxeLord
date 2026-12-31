@@ -387,3 +387,8 @@ Task 2 of `prompt/MAP-PORTAL-TASK.md`. All NEW content, not original game data.
 - Walking gates work both ways incl. Ghost Island-Storm Forest; maps 40005,
   40009-40011, 50003, 50004 opened (`world/data/map-additions.json`). 40000 stays
   closed. Re-seed needed. Entrances have no 3D marker.
+
+### Q3 ranged weapons and item stats — done
+- Bow/spear basic attacks use ranged attack; evasion, damage reduction, combo,
+  attack speed, regen and percent bonuses now apply (how they apply is NEW).
+- Not done: passive skills, item-set bonuses, hit rate; evasion has no cap.

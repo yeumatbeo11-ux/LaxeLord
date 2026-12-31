@@ -11,7 +11,7 @@ const u64 = (w: Writer, a: number, v: number): Writer => w.u32(a, v >>> 0).u32(a
 
 export const CombatMessage = { gauge: 34051, skillBook: 34015 } as const;
 
-export const Outcome = { none: 0, hit: 0x200000, critical: 0x200002, miss: 0x10000 } as const;
+export const Outcome = { none: 0, hit: 0x200000, combo: 0x200001, critical: 0x200002, miss: 0x10000 } as const;
 
 export const ATTACK_SIZE = 705;
 export const MAX_TARGETS = 32;

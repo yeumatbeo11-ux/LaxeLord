@@ -23,7 +23,7 @@ import { ACCOUNT, PASSWORD, RawClient, startTestServer, whileFailing, type TestS
 import { Container, insertCharacter } from "../../src/core/characters.js";
 import { accounts, characters } from "../../src/core/schema.js";
 import * as tables from "../../src/db/tables.js";
-import { derive } from "../../src/game/combat/stats.js";
+import { derive, emptyBonus } from "../../src/game/combat/stats.js";
 import { combatOf } from "../../src/game/combat/service.js";
 
 interface FixtureFrame {
@@ -175,7 +175,7 @@ const ATTACK_MASK: [number, number][] = [[8, 12], [65, 81]];
 
 test("Fighter stats with gear: levels 1 and 3 as in the capture", () => {
   const base = { classId: 1, strength: 16, condition: 14, agility: 10, intelligence: 7, wisdom: 8 };
-  const gear = { stats: [0, 0, 0, 0, 0] as [number, number, number, number, number], melee: [1, 1] as [number, number], ranged: [0, 0] as [number, number], magic: [0, 0] as [number, number], magicAttack: 0, defense: 9, physicalDefense: 0, damage: 0, critical: 0, maxHp: 0, maxMp: 0, range: 0, weight: 0, moveSpeed: 0, attackMs: 1450 };
+  const gear = { ...emptyBonus(), melee: [1, 1] as [number, number], defense: 9, attackMs: 1450 };
   const one = derive({ ...base, level: 1 }, gear);
   assert.deepEqual([one.maxHp, one.maxMp, one.maxWeight, one.meleeAttack, one.defense, one.magicDefense], [188, 46, 385, [18, 18], 12, 12]);
   const three = derive({ ...base, level: 3 }, gear);

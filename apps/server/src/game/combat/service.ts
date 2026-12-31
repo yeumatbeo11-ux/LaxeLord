@@ -13,7 +13,7 @@ import { guildOf } from "../guild/index.js";
 import { BOSS_ATTACK, BOSS_TIMES, customMonsters, isBoss, levelDrops } from "../monsters/index.js";
 import { EACH_PERCENT, partyOf } from "../party/index.js";
 import { LOOK_EVERY, TOO_STRONG, TURN_AT, TURN_EVERY, aggroCells } from "./aggro.js";
-import { bonusOf, buffsOf, isBuff, loadBonus } from "./stats.js";
+import { Percent, bonusOf, buffsOf, isBuff, loadBonus, percentOf, raised } from "./stats.js";
 import { combatData, type CombatData, type SkillInfo } from "./data.js";
 import {
   EffectOp,
@@ -188,8 +188,9 @@ export class CombatService {
     this.setVitals(s, c.hp, c.mp, false);
     const d = this.derived(s);
     frames.push(hpMp(c.id, c.hp, c.mp, d.maxHp, d.maxMp));
-    if (d.moveSpeed !== p.look.moveSpeed) {
+    if (d.moveSpeed !== p.look.moveSpeed || d.attackSpeed !== p.look.attackSpeed) {
       p.setMoveSpeed(d.moveSpeed, now);
+      p.look.attackSpeed = d.attackSpeed;
       frames.push(changeMotion(c.id, SPEED_ONLY, d.moveSpeed, d.attackSpeed));
     }
     this.w.emit(p, frames, { self: true });
@@ -260,29 +261,41 @@ export class CombatService {
       if (now >= f.nextRegen) {
         f.nextRegen = now + REGEN_EVERY;
         const d = this.derived(f.s);
-        if (hp < d.maxHp) hp += Math.max(1, Math.round(d.maxHp * REGEN_SHARE));
-        if (mp < d.maxMp) mp += Math.max(1, Math.round(d.maxMp * REGEN_SHARE));
+        const b = bonusOf(this.ctx, c.id);
+        const regen = (max: number, percent: number, flat = 0): number => Math.max(1, raised(max * REGEN_SHARE, percent) + flat);
+        if (hp < d.maxHp) hp += regen(d.maxHp, percentOf(b, Percent.hpRegen), b?.hpRegen);
+        if (mp < d.maxMp) mp += regen(d.maxMp, percentOf(b, Percent.mpRegen), b?.mpRegen);
       }
       if (Math.round(hp) !== c.hp || Math.round(mp) !== c.mp) this.setVitals(f.s, hp, mp);
     }
   }
 
 
-  hit(s: GameSession, target: MapObject, extra: number, magic = false): TargetResult {
+  hit(s: GameSession, target: MapObject, extra: number, magic = false, basic = false): TargetResult {
     if (!(target instanceof MonsterObject) || target.dead) return untouched(target);
     const d = this.derived(s);
     const b = s.char ? bonusOf(this.ctx, s.char.id) : undefined;
-    const [lo, hi] = magic ? d.magicAttack : d.meleeAttack;
-    const roll = lo + Math.floor(this.rng() * (hi - lo + 1));
+    const [lo, hi] = magic ? d.magicAttack : basic && b?.shoots ? d.rangedAttack : d.meleeAttack;
     const defense = customMonsters.get(target.templateId)?.def ?? target.level - 1;
-    let value = Math.max(1, Math.round(roll * (0.83 + this.rng() * 0.23)) + extra + (b?.damage ?? 0) - defense);
+    const strike = (): number => {
+      const roll = lo + Math.floor(this.rng() * (hi - lo + 1));
+      return Math.max(1, raised(Math.round(roll * (0.83 + this.rng() * 0.23)) + extra + (b?.damage ?? 0) - defense, percentOf(b, Percent.damage)));
+    };
+    let value = strike();
+    // Two strikes in one answer: the client swings twice for it, after a basic attack only.
+    const combo = basic && this.chance(percentOf(b, Percent.combo));
+    if (combo) value += strike();
     const critical = this.rng() < 0.1 + (b?.critical ?? 0) / 100;
     if (critical) value = Math.round(value * 1.45);
     value = Math.min(value, target.hp);
     target.hp -= value;
     const by = this.w.playerOf(s);
     if (by) target.hurt.set(by, (target.hurt.get(by) ?? 0) + value);
-    return { objectId: target.id, outcome: critical ? Outcome.critical : Outcome.hit, value, hp: target.hp, mp: target.mp };
+    return { objectId: target.id, outcome: combo ? Outcome.combo : critical ? Outcome.critical : Outcome.hit, value, hp: target.hp, mp: target.mp };
+  }
+
+  private chance(percent: number): boolean {
+    return percent > 0 && this.rng() < percent / 100;
   }
 
   provoke(m: MonsterObject, by: PlayerObject): void {
@@ -428,11 +441,17 @@ export class CombatService {
     if (!f || !c || f.dead) return this.w.release(m, now);
     if (now < (this.monsterNext.get(m.id) ?? 0) || now < f.protectedUntil) return;
     this.monsterNext.set(m.id, now + m.attackSpeed);
+    const b = bonusOf(this.ctx, c.id);
+    if (this.chance(percentOf(b, Percent.evasion))) {
+      const missed = { objectId: target.id, outcome: Outcome.miss, value: 0, hp: c.hp, mp: c.mp };
+      return this.w.emit(m, monsterAttack(m.id, m.hp, m.mp, m.at(now), missed));
+    }
     const d = this.derived(target.session);
     const atk = customMonsters.get(m.templateId)?.atk ?? (4 + 3 * m.level) * (isBoss(m.templateId) ? BOSS_ATTACK : 1);
     let value = Math.max(1, Math.round(atk * (0.85 + this.rng() * 0.2)) - Math.floor(d.defense / 2));
     const critical = this.rng() < 0.05;
     if (critical) value = Math.round(value * 1.45);
+    value = Math.max(1, raised(value, -percentOf(b, Percent.damageReduction)) - (b?.damageReduction ?? 0));
     value = Math.min(value, c.hp);
     this.setVitals(target.session, c.hp - value, c.mp, false);
     const result = { objectId: target.id, outcome: critical ? Outcome.critical : Outcome.hit, value, hp: c.hp, mp: c.mp };

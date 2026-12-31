@@ -23,9 +23,36 @@ export interface Bonus {
   weight: number;
   moveSpeed: number;
   attackMs: number;
+  damageReduction: number;
+  hpRegen: number;
+  mpRegen: number;
+  /** A bow or spear is in hand: a basic attack is a ranged one. */
+  shoots: boolean;
+  /** Percentages by effect id. */
+  percent: Partial<Record<number, number>>;
 }
 
-const emptyBonus = (): Bonus => ({
+/** Effects that count as a percentage without a 1 in p0; what each does is in the client's effect texts. */
+export const Percent = {
+  magicAttack: 10054,
+  defense: 10060,
+  physicalDefense: 10061,
+  damage: 10070,
+  evasion: 10120,
+  damageReduction: 10150,
+  combo: 10151,
+  attackSpeed: 10160,
+  maxHp: 10190,
+  maxMp: 10200,
+  hpRegen: 10210,
+  mpRegen: 10220,
+} as const;
+const PERCENTS = new Set<number>(Object.values(Percent));
+
+export const percentOf = (b: Bonus | undefined, id: number): number => b?.percent[id] ?? 0;
+export const raised = (v: number, percent: number): number => Math.round((v * (100 + percent)) / 100);
+
+export const emptyBonus = (): Bonus => ({
   stats: [0, 0, 0, 0, 0],
   melee: [0, 0],
   ranged: [0, 0],
@@ -41,6 +68,11 @@ const emptyBonus = (): Bonus => ({
   weight: 0,
   moveSpeed: 0,
   attackMs: 0,
+  damageReduction: 0,
+  hpRegen: 0,
+  mpRegen: 0,
+  shoots: false,
+  percent: {},
 });
 
 const bonuses = new WeakMap<ServerContext, Map<number, Bonus>>();
@@ -74,6 +106,8 @@ export function bonusOf(ctx: ServerContext, charId: number): Bonus | undefined {
 
 const MAIN_WEAPON = 2;
 const OFF_SET = new Set([3, 4]);
+/** Spear and bow: their only attack value is the ranged one. */
+const RANGED_KINDS = new Set([6, 7]);
 
 export async function loadBonus(ctx: ServerContext, c: CharacterRow): Promise<void> {
   const data = await itemData(ctx);
@@ -82,7 +116,7 @@ export async function loadBonus(ctx: ServerContext, c: CharacterRow): Promise<vo
   for (const row of await loadItems(ctx.db, c.id, Container.equipment)) {
     const rule = data.rule(row.itemId);
     if (!rule || OFF_SET.has(row.slot) || (rule.durability > 0 && row.durability === 0) || data.unmet(row.itemId, c)) continue;
-    if (row.slot === MAIN_WEAPON) b.attackMs = rule.attackMs;
+    if (row.slot === MAIN_WEAPON) Object.assign(b, { attackMs: rule.attackMs, shoots: RANGED_KINDS.has(rule.kind) });
     for (const e of data.effects(row.itemId)) add(b, e);
   }
   table(ctx).set(c.id, b);
@@ -98,9 +132,13 @@ function add(b: Bonus, e: Effect): boolean {
     case 13140: b.magic = [b.magic[0] + e.p1, b.magic[1] + e.p2]; return true;
     case 10100: b.critical += e.p1; return true;
   }
-  // The others are percentages without a 1 here, which nothing counts yet.
-  if (e.p0 !== 1) return false;
   const v = e.p1;
+  if (e.p0 !== 1) {
+    if (!PERCENTS.has(e.id)) return false;
+    // Skills that quicken attacks say -30, rare claws +2: both are meant as faster.
+    b.percent[e.id] = percentOf(b, e.id) + (e.id === Percent.attackSpeed ? Math.abs(v) : v);
+    return true;
+  }
   switch (e.id) {
     case 10000: case 10010: case 10020: case 10030: case 10040: {
       const i = { 10000: 0, 10020: 1, 10010: 2, 10030: 3, 10040: 4 }[e.id]!;
@@ -118,6 +156,9 @@ function add(b: Bonus, e: Effect): boolean {
     case 10060: b.defense += v; return true;
     case 10061: b.physicalDefense += v; return true;
     case 10070: b.damage += v; return true;
+    case 10150: b.damageReduction += v; return true;
+    case 10210: b.hpRegen += v; return true;
+    case 10220: b.mpRegen += v; return true;
     case 10190: b.maxHp += v; return true;
     case 10200: b.maxMp += v; return true;
     case 10180: b.range += v; return true;
@@ -142,17 +183,19 @@ export function derive(c: StatsSource, b: Bonus): DerivedStats {
     number,
   ];
   const up = c.level - 1;
+  const more = (v: number, ...ids: number[]): number => raised(v, ids.reduce((n, id) => n + percentOf(b, id), 0));
+  const magic = int + 2 + up + b.magicAttack;
   return {
     maxWeight: str * 15 + con * 10 + 5 + up * 5 + b.weight,
     meleeAttack: [str + 1 + b.melee[0], str + 1 + b.melee[1]],
     rangedAttack: [agi + up + b.ranged[0], agi + up + b.ranged[1]],
-    magicAttack: [int + 2 + up + b.magic[0] + b.magicAttack, int + 2 + up + b.magic[1] + b.magicAttack],
-    defense: Math.floor(con / 4) + b.defense + b.physicalDefense,
-    magicDefense: Math.floor(wis * 0.4) + b.defense,
+    magicAttack: [more(magic + b.magic[0], Percent.magicAttack), more(magic + b.magic[1], Percent.magicAttack)],
+    defense: more(Math.floor(con / 4) + b.defense + b.physicalDefense, Percent.defense, Percent.physicalDefense),
+    magicDefense: more(Math.floor(wis * 0.4) + b.defense, Percent.defense),
     moveSpeed: 65 + b.moveSpeed,
-    attackSpeed: b.attackMs || 1450,
-    maxHp: con * 10 + str * 3 + up * 16 + b.maxHp,
-    maxMp: int * 2 + wis * 4 + up * 5 + b.maxMp,
+    attackSpeed: raised(b.attackMs || 1450, -percentOf(b, Percent.attackSpeed)),
+    maxHp: more(con * 10 + str * 3 + up * 16 + b.maxHp, Percent.maxHp),
+    maxMp: more(int * 2 + wis * 4 + up * 5 + b.maxMp, Percent.maxMp),
     weaponRange: 3 + b.range,
   };
 }
