@@ -9,5 +9,9 @@ export {
   levelDrops,
   parseCustomMonsters,
   parseLevelDrops,
+  parseWorldBosses,
+  worldBosses,
   type CustomMonster,
+  type LevelDrop,
+  type WorldBoss,
 } from "./data.js";

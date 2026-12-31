@@ -53,6 +53,7 @@ type Json = Record<string, unknown>;
 
 const FILE = "custom-monsters.json";
 const LEVEL_FILE = "level-drops.json";
+const BOSS_FILE = "world-bosses.json";
 const MAX_LEVEL = 32_767;
 const MAX_INT = 2 ** 31 - 1;
 /** The create and attack messages carry a monster's HP in 16 bits. */
@@ -138,6 +139,15 @@ export interface LevelBand {
   drops: LevelDrop[];
 }
 
+const parseNamedDrops = (value: unknown, where: string): LevelDrop[] =>
+  list(value, where).map((d, i) => {
+    const at = `${where}[${i}]`;
+    const { name, announce = false, ...drop } = record(d, ["itemId", "name", "rate", "announce"], at);
+    if (typeof name !== "string" || !name.trim()) throw new Error(`${at}.name is missing`);
+    if (typeof announce !== "boolean") throw new Error(`${at}.announce must be true or false`);
+    return { ...parseDrop(drop, at), name, announce };
+  });
+
 export function parseLevelDrops(json: unknown): LevelBand[] {
   return list(json, LEVEL_FILE).map((value, i) => {
     const where = `${LEVEL_FILE}[${i}]`;
@@ -147,13 +157,7 @@ export function parseLevelDrops(json: unknown): LevelBand[] {
     const lowest = integer(levels[0], `${where}.levels[0]`, 1, MAX_LEVEL);
     return {
       levels: [lowest, integer(levels[1], `${where}.levels[1]`, lowest, MAX_LEVEL)],
-      drops: list(band.drops, `${where}.drops`).map((d, k) => {
-        const at = `${where}.drops[${k}]`;
-        const { name, announce = false, ...drop } = record(d, ["itemId", "name", "rate", "announce"], at);
-        if (typeof name !== "string" || !name.trim()) throw new Error(`${at}.name is missing`);
-        if (typeof announce !== "boolean") throw new Error(`${at}.announce must be true or false`);
-        return { ...parseDrop(drop, at), name, announce };
-      }),
+      drops: parseNamedDrops(band.drops, `${where}.drops`),
     };
   });
 }
@@ -162,6 +166,36 @@ const levelBands = parseLevelDrops(JSON.parse(readFileSync(new URL(`./${LEVEL_FI
 
 /** Gear and potions that every monster of that level may drop besides its quest items; not a custom one, which has its own list. */
 export const levelDrops = (level: number): LevelDrop[] => levelBands.find(({ levels: [lowest, highest] }) => level >= lowest && level <= highest)?.drops ?? [];
+
+export interface WorldBoss {
+  monsterId: number;
+  name: string;
+  mapId: number;
+  /** In cells, like the seeded spawns. */
+  x: number;
+  y: number;
+  /** On top of what every monster of its kind and level drops; the rates are not multiplied. */
+  drops: LevelDrop[];
+}
+
+export function parseWorldBosses(json: unknown): WorldBoss[] {
+  return list(json, BOSS_FILE).map((value, i) => {
+    const where = `${BOSS_FILE}[${i}]`;
+    const b = record(value, ["monsterId", "name", "mapId", "x", "y", "drops"], where);
+    if (typeof b.name !== "string" || !b.name.trim()) throw new Error(`${where}.name is missing`);
+    return {
+      monsterId: integer(b.monsterId, `${where}.monsterId`, 1),
+      name: b.name,
+      mapId: integer(b.mapId, `${where}.mapId`, 1),
+      x: number(b.x, `${where}.x`, 0, 65_535),
+      y: number(b.y, `${where}.y`, 0, 65_535),
+      drops: parseNamedDrops(b.drops, `${where}.drops`),
+    };
+  });
+}
+
+/** One comes at a time, in this order. Places and rates are NEW, not original data. */
+export const worldBosses = parseWorldBosses(JSON.parse(readFileSync(new URL(`./${BOSS_FILE}`, import.meta.url), "utf8")));
 
 export const customSpawns = (mapId: number): (CustomSpawn & { monsterId: number })[] =>
   [...customMonsters.values()].flatMap((m) => m.spawns.filter((s) => s.mapId === mapId).map((s) => ({ ...s, monsterId: m.templateId })));

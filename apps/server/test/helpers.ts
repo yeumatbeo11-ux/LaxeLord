@@ -24,7 +24,7 @@ export async function startTestServer(config: Partial<Config> = {}): Promise<Tes
   await database.migrate();
   await seedGameData(database.db, loadConfig().cacheDir);
   await seedAccount(database.db, ACCOUNT, PASSWORD);
-  const app = await startApp({ database, config: { port: 0, host: "127.0.0.1", databaseUrl: undefined, ...config } });
+  const app = await startApp({ database, config: { port: 0, host: "127.0.0.1", databaseUrl: undefined, worldBossMinutes: 0, ...config } });
   return {
     app,
     base: `ws://127.0.0.1:${app.port}`,

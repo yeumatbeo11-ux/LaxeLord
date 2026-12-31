@@ -397,3 +397,7 @@ Task 2 of `prompt/MAP-PORTAL-TASK.md`. All NEW content, not original game data.
 - NPC Danvian (Mioden) offers 3 a day by level; reset 00:00 UTC; rewards in
   `npc/data/bounties.json`. New table `character_bounties` (migration 0003,
   approved by owner for this run). Not tried: hand-in in browser, midnight.
+
+### Q5 world boss — done
+- Every `WORLD_BOSS_MINUTES` (120, 0 = off), rotating 5 maps, leaves after 30
+  min; loot in `monsters/world-bosses.json`. Not seen in a browser.

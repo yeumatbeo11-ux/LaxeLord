@@ -3,6 +3,7 @@ import type { TextCodec } from "@laxelore/protocol/text-codec.js";
 import type { Frame } from "@laxelore/protocol/framing.js";
 import type { GameSession } from "../../core/session.js";
 import type { Effect } from "../items/data.js";
+import type { LevelDrop } from "../monsters/index.js";
 import type { Patrol } from "./data.js";
 import { groundFrame, monsterFrame, nodeFrame, npcFrame, playerFrame, type XY } from "./wire.js";
 
@@ -119,6 +120,8 @@ export interface SpawnPoint {
   fixed: boolean;
   /** Not spawned again after it dies. */
   once?: boolean;
+  /** What it drops besides the drops of its kind. */
+  loot?: readonly LevelDrop[];
 }
 
 export class MonsterObject extends MapObject {

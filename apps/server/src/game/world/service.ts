@@ -3,6 +3,7 @@ import type { ServerContext } from "../../core/context.js";
 import type { GameSession } from "../../core/session.js";
 import { Container, bySlot, loadItems } from "../../core/characters.js";
 import { EQUIPMENT_SLOTS, hpMp } from "../../core/wire.js";
+import type { LevelDrop } from "../monsters/index.js";
 import { loadMap, loadMonsterLevels, loadPortals, type PortalData } from "./data.js";
 import { applyShift, gateBetween, gateShift, stepGate } from "./gates.js";
 import { MapInstance, type Timing } from "./maps.js";
@@ -279,12 +280,16 @@ export class WorldService {
 
   /** One monster near the player that does not come back; undefined for an unknown template or a player on no map. */
   async spawnOnce(s: GameSession, templateId: number): Promise<MonsterObject | undefined> {
-    const levels = await (this.levels ??= loadMonsterLevels(this.ctx.db));
     const p = this.playerOf(s);
-    const here = p && this.ready.get(p.mapId);
+    return p && this.spawnOnceAt(p.mapId, p.at(this.now()), templateId);
+  }
+
+  /** The same at a place of any map; undefined for an unknown template or map. */
+  async spawnOnceAt(mapId: number, at: XY, templateId: number, loot?: readonly LevelDrop[]): Promise<MonsterObject | undefined> {
+    const here = await this.map(mapId);
+    const levels = await (this.levels ??= loadMonsterLevels(this.ctx.db));
     if (!here || !levels.has(templateId)) return undefined;
-    const now = this.now();
-    return here.spawn({ templateId, ...p.at(now), radius: 2 * CELL, fixed: false, once: true }, now);
+    return here.spawn({ templateId, x: at.x, y: at.y, radius: 2 * CELL, fixed: false, once: true, loot }, this.now());
   }
 
   dropItem(mapId: number, at: XY, itemId: number, count: number, ownerId: number, now = this.now(), partyId = 0): GroundObject | undefined {

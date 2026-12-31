@@ -367,9 +367,9 @@ export class CombatService {
     for (const { itemId, rate } of drops) {
       if (this.rng() < rate) drop(itemId, 1);
     }
-    if (custom) return;
-    for (const { itemId, rate, name, announce: rare } of levelDrops(m.level)) {
-      if (this.rng() >= rate * times) continue;
+    const usual = custom ? [] : levelDrops(m.level).map((d) => ({ ...d, rate: d.rate * times }));
+    for (const { itemId, rate, name, announce: rare } of [...usual, ...(m.home.loot ?? [])]) {
+      if (this.rng() >= rate) continue;
       const ownerId = drop(itemId, 1);
       if (rare) this.tellRareDrop(sharers.find((o) => o.charId === ownerId) ?? s, name);
     }

@@ -7,8 +7,9 @@ import * as party from "./party/index.js";
 import * as guild from "./guild/index.js";
 import * as chat from "./chat/index.js";
 import * as systems from "./systems/index.js";
+import * as worldBoss from "./world-boss/index.js";
 
-export const domains = [world, npc, combat, items, party, guild, chat, systems] as const;
+export const domains = [world, npc, combat, items, party, guild, chat, systems, worldBoss] as const;
 
 export function registerGame(ctx: ServerContext): void {
   for (const d of domains) d.register(ctx);

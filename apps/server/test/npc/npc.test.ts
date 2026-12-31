@@ -60,7 +60,7 @@ before(async () => {
   process.env.LOG_UNHANDLED = "0";
   database = await openDatabase({ dataDir: "memory" });
   await database.migrate();
-  app = await startApp({ database, config: { port: 0, host: "127.0.0.1", databaseUrl: undefined } });
+  app = await startApp({ database, config: { port: 0, host: "127.0.0.1", databaseUrl: undefined, worldBossMinutes: 0 } });
   base = `ws://127.0.0.1:${app.port}`;
   const cache = loadConfig().cacheDir;
   await seedGameData(database.db, cache);

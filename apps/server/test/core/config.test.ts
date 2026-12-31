@@ -13,6 +13,12 @@ test("EXP_RATE and GOLD_RATE: 1 when unset, any number from 0 up, and garbage st
   }
 });
 
+test("WORLD_BOSS_MINUTES: 120 when unset, 0 for none, and garbage stops the server", () => {
+  const minutes = (text?: string): number => loadConfig({ WORLD_BOSS_MINUTES: text }).worldBossMinutes;
+  assert.deepEqual([minutes(), minutes(""), minutes("0"), minutes("30")], [120, 120, 0, 30]);
+  assert.throws(() => minutes("2h"), /WORLD_BOSS_MINUTES must be a number from 0 up/);
+});
+
 test("a rated amount is whole and fits the 32 bits of the messages", () => {
   assert.deepEqual([rated(77, 1), rated(77, 2.5), rated(3, 0), rated(10, 1e300)], [77, 193, 0, 0xffffffff]);
 });
