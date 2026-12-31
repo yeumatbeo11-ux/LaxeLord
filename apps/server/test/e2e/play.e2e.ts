@@ -118,7 +118,7 @@ before(async () => {
   await database.migrate();
   await seedGameData(database.db, loadConfig().cacheDir);
   await seedAccount(database.db, ACCOUNT, PASSWORD);
-  app = await startApp({ database, config: { port: 0, host: "127.0.0.1", databaseUrl: undefined, worldBossMinutes: 0 } });
+  app = await startApp({ database, config: { port: 0, host: "127.0.0.1", databaseUrl: undefined, worldBossMinutes: 0, spawnFile: undefined } });
   await startVite(`ws://127.0.0.1:${app.port}`);
   process.env.LAXE_CLIENT = `http://localhost:${CLIENT_PORT}`;
   const { openGame } = await import("./drive/browser.ts");

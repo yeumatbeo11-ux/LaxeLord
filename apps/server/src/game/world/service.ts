@@ -4,6 +4,7 @@ import type { GameSession } from "../../core/session.js";
 import { Container, bySlot, loadItems } from "../../core/characters.js";
 import { EQUIPMENT_SLOTS, hpMp } from "../../core/wire.js";
 import type { LevelDrop } from "../monsters/index.js";
+import { readSpawnOverrides, type SpawnOverrides } from "./custom-spawns.js";
 import { loadMap, loadMonsterLevels, loadPortals, type PortalData } from "./data.js";
 import { applyShift, gateBetween, gateShift, stepGate } from "./gates.js";
 import { MapInstance, type Timing } from "./maps.js";
@@ -41,12 +42,15 @@ export class WorldService {
   private portals: Promise<Map<number, PortalData>> | undefined;
   private levels: Promise<Map<number, number>> | undefined;
   private serial = FIRST_SERIAL;
+  /** As the file was when the server started. */
+  readonly spawnOverrides: SpawnOverrides;
   rng: () => number = Math.random;
   readonly onReach: ((m: MonsterObject, target: MapObject, now: number) => void)[] = [];
   nextTarget: (m: MonsterObject) => PlayerObject | undefined = () => undefined;
 
   constructor(ctx: ServerContext) {
     this.ctx = ctx;
+    this.spawnOverrides = ctx.config.spawnFile ? readSpawnOverrides(ctx.config.spawnFile) : {};
   }
 
   nextId(kind: number): number {
@@ -72,7 +76,7 @@ export class WorldService {
   }
 
   private async load(id: number): Promise<MapInstance | undefined> {
-    const data = await loadMap(this.ctx.db, id);
+    const data = await loadMap(this.ctx.db, id, this.spawnOverrides);
     if (!data) return undefined;
     const levels = await (this.levels ??= loadMonsterLevels(this.ctx.db));
     const m = new MapInstance(data, {

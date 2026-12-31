@@ -16,8 +16,10 @@ export interface Opened {
   page: Page;
 }
 
+export const launch = (): Promise<Browser> => chromium.launch({ executablePath: CHROME, headless: true, args: ARGS });
+
 export async function openGame(viewport = { width: 1280, height: 800 }): Promise<Opened> {
-  const browser = await chromium.launch({ executablePath: CHROME, headless: true, args: ARGS });
+  const browser = await launch();
   const page = await browser.newPage({ viewport });
   page.on("pageerror", (e) => console.log(`[pageerror] ${e.message}`));
   page.on("console", (m) => {

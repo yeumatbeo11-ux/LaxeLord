@@ -9,7 +9,7 @@ import { gameClosed } from "./process.js";
 import { serveStatic } from "./static.js";
 import { handleRegister } from "./register.js";
 import { customMonsterLooks } from "../game/monsters/index.js";
-import { customMaps, mapAdditions } from "../game/world/index.js";
+import { SPAWN_EDITOR_PATH, customMaps, handleSpawnEditor, mapAdditions, withOverrides, worldOf } from "../game/world/index.js";
 
 const PATHS: Path[] = ["/login", "/game"];
 /** A client that does not answer the close is cut off after this, so that its character leaves the world. */
@@ -48,7 +48,15 @@ export function listen(ctx: ServerContext, port: number, host: string): Promise<
       return;
     }
     if (req.url === "/api/map-additions") {
-      res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(mapAdditions));
+      res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(withOverrides(mapAdditions, worldOf(ctx).spawnOverrides)));
+      return;
+    }
+    const { spawnEditorToken, spawnFile } = ctx.config;
+    if (spawnEditorToken && spawnFile && req.url?.startsWith(SPAWN_EDITOR_PATH)) {
+      handleSpawnEditor(ctx, spawnFile, spawnEditorToken, req, res).catch((error: unknown) => {
+        console.error("spawn editor", error);
+        if (!res.headersSent) res.writeHead(500, { "content-type": "application/json" }).end(JSON.stringify({ error: `Not done: ${String(error)}` }));
+      });
       return;
     }
     serveStatic(ctx.config, req, res);

@@ -41,6 +41,10 @@ export interface Config {
   maxConnectionsPerIp: number;
   /** A connection that answers no heartbeat for this long is closed. */
   idleMs: number;
+  /** Monster places laid over all others; undefined for none. */
+  spawnFile: string | undefined;
+  /** Opens the API that changes spawnFile, to this machine only; undefined keeps it off. */
+  spawnEditorToken: string | undefined;
 }
 
 function rate(env: NodeJS.ProcessEnv, name: string, unset = "1"): number {
@@ -48,6 +52,12 @@ function rate(env: NodeJS.ProcessEnv, name: string, unset = "1"): number {
   const n = Number(text);
   if (!Number.isFinite(n) || n < 0) throw new Error(`${name} must be a number from 0 up, not "${text}"`);
   return n;
+}
+
+function editorToken(text: string | undefined): string | undefined {
+  const token = text?.trim() || undefined;
+  if (token && token.length < 16) throw new Error("SPAWN_EDITOR_TOKEN must have at least 16 characters");
+  return token;
 }
 
 /** The amount times the rate, whole, and never more than the 32 bits gold on the ground has in its message. */
@@ -77,5 +87,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     maxBadFrames: Number(env.MAX_BAD_FRAMES) || 20,
     maxConnectionsPerIp: Number(env.MAX_CONNECTIONS_PER_IP) || 100,
     idleMs: (Number(env.IDLE_TIMEOUT) || 90) * 1000,
+    spawnFile: join(SERVER_ROOT, "src", "game", "world", "data", "custom-spawns.json"),
+    spawnEditorToken: editorToken(env.SPAWN_EDITOR_TOKEN),
   };
 }

@@ -15,6 +15,8 @@ export { worldOf, WorldService } from "./service.js";
 export { spaceGatesOf } from "./space-gates.js";
 export { customMaps } from "./custom-maps.js";
 export { mapAdditions } from "./map-additions.js";
+export { checkSpawnOverrides, withOverrides } from "./custom-spawns.js";
+export { SPAWN_EDITOR_PATH, handleSpawnEditor } from "./spawn-editor.js";
 export { Kind, MonsterObject, NpcObject, NodeObject, GroundObject, PlayerObject, MapObject } from "./objects.js";
 
 const LINKED = 1;

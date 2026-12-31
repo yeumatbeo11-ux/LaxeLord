@@ -67,6 +67,36 @@ straight back), `spawns` (only for maps without monsters) and `respawnMs`. The s
 and the client (`/api/map-additions`) take it from there: seed again after a change.
 `test/world/map-additions.test.ts` checks that all of it stands on walkable ground.
 
+## Moving monsters: the spawn editor
+
+A page for development that moves, adds and removes the monsters of any map. It is
+not in the build, and the server answers it only on its own machine.
+
+1. Put `SPAWN_EDITOR_TOKEN=<16 or more characters of your own>` in `apps/server/.env`
+   and restart the server.
+2. `pnpm dev`, open http://localhost:5173/editor.html, type the token.
+3. Drag flags, double-click to add the monster chosen in the list, Delete to remove,
+   Ctrl+Z and Ctrl+Y, Ctrl+S to save. The radius decides how many (as above); 0 is
+   one that stands still. A red flag is on ground nobody can walk on; only its middle
+   is checked.
+4. Restart the server. A save changes the file, never the running world, and the page
+   says so until the two are the same. No seed is needed.
+
+It writes `apps/server/src/game/world/data/custom-spawns.json`, which is in git:
+`{ "<map>": { "<monster>": [[x, y, radius], ...] } }`. An entry is ALL places of that
+monster on that map, `[]` is none; monsters without an entry stay as they are. The
+file before the last save is `custom-spawns.json.bak`.
+
+Where a monster stands is decided in this order, the later one wins:
+
+1. `core.json`; a map of `custom-maps.json` replaces the whole map (by the seed)
+2. `map-additions.json`, by monster (by the seed)
+3. `custom-monsters.json` adds its `spawns` to those (when the server starts)
+4. `observed.json`: exact places instead of the seeded circles, not of those of 3
+5. `custom-spawns.json`, by monster, instead of all of the above
+
+World bosses (`world-bosses.json`) and monsters of `/spawn` are apart from this.
+
 ## When something is missing
 
 - `[gates] ... is left out: its map does not exist`: the seed was not run.

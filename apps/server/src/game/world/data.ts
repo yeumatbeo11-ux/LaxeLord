@@ -3,6 +3,7 @@ import { asc, eq } from "drizzle-orm";
 import type { Db } from "../../db/client.js";
 import { mapGates, mapNpcs, mapSpawns, maps, portals } from "./schema.js";
 import { monsterTemplates } from "../combat/schema.js";
+import type { SpawnOverrides } from "./custom-spawns.js";
 import { mapAdditions } from "./map-additions.js";
 import { BOSS_TIMES, customMonsters, customSpawns, isBoss } from "../monsters/index.js";
 
@@ -47,12 +48,12 @@ export interface MapData {
   npcs: { npcId: number; x: number; y: number }[];
   gates: { rect: number[]; toMap: number; toX: number; toY: number }[];
   /** Custom ones are used as they are, even when the original places of that monster were observed. */
-  spawns: { monsterId: number; x: number; y: number; radius: number; custom?: boolean }[];
+  spawns: { monsterId: number; x: number; y: number; radius: number; custom?: boolean; fixed?: boolean }[];
   observed: ObservedMap | undefined;
   respawnMs?: number;
 }
 
-export async function loadMap(db: Db, id: number): Promise<MapData | undefined> {
+export async function loadMap(db: Db, id: number, overrides: SpawnOverrides = {}): Promise<MapData | undefined> {
   const [m] = await db.select().from(maps).where(eq(maps.id, id)).limit(1);
   if (!m) return undefined;
   const [npcs, gates, spawns] = await Promise.all([
@@ -60,6 +61,7 @@ export async function loadMap(db: Db, id: number): Promise<MapData | undefined> 
     db.select().from(mapGates).where(eq(mapGates.mapId, id)).orderBy(asc(mapGates.id)),
     db.select().from(mapSpawns).where(eq(mapSpawns.mapId, id)).orderBy(asc(mapSpawns.id)),
   ]);
+  const own = overrides[id] ?? {};
   return {
     id,
     name: m.name,
@@ -69,7 +71,9 @@ export async function loadMap(db: Db, id: number): Promise<MapData | undefined> 
     spawns: [
       ...spawns.map((s) => ({ monsterId: s.monsterId, x: s.x, y: s.y, radius: s.radius })),
       ...customSpawns(id).map((s) => ({ monsterId: s.monsterId, x: s.x, y: s.y, radius: s.radius, custom: true })),
-    ],
+    ]
+      .filter((s) => !own[s.monsterId])
+      .concat(Object.entries(own).flatMap(([monster, places]) => places.map(([x, y, radius]) => ({ monsterId: Number(monster), x, y, radius, custom: true, fixed: radius === 0 })))),
     observed: observed.maps[id],
     respawnMs: mapAdditions[id]?.respawnMs,
   };

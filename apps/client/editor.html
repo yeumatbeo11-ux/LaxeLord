@@ -1,0 +1,59 @@
+<!doctype html>
+<!-- Development only: vite.config.ts does not list this page for the build. See docs/NEW-MAP.md. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LaxeLore spawn editor</title>
+  <link rel="icon" href="data:,">
+  <style>
+    :root { color-scheme: dark; font: 14px system-ui, sans-serif; }
+    body { margin: 0; height: 100vh; display: grid; grid-template-columns: 290px 1fr; background: #10161f; color: #e4e9f0; }
+    aside { padding: 12px; display: flex; flex-direction: column; gap: 10px; overflow: auto; }
+    label { display: grid; gap: 3px; }
+    fieldset { border: 1px solid #3a475a; display: grid; gap: 6px; }
+    .row { display: flex; gap: 6px; }
+    .row > * { flex: 1; min-width: 0; }
+    input, select, button { font: inherit; box-sizing: border-box; width: 100%; }
+    #monsters { flex: 1; min-height: 160px; }
+    #restart { background: #6b4a00; padding: 8px; }
+    #message { min-height: 1.3em; }
+    #message.bad { color: #ff9d8f; }
+    p { margin: 0; }
+    canvas { width: 100%; height: 100%; display: block; touch-action: none; background: #05080c; }
+    main { min-width: 0; min-height: 0; overflow: hidden; }
+  </style>
+  <script type="module" src="/src/editor/main.ts"></script>
+</head>
+<body>
+  <aside>
+    <form id="open" class="row">
+      <input id="token" type="password" aria-label="SPAWN_EDITOR_TOKEN of the server" placeholder="SPAWN_EDITOR_TOKEN" autocomplete="off" required>
+      <button>Open</button>
+    </form>
+    <label>Map <select id="map" disabled></select></label>
+    <div class="row">
+      <button id="undo" disabled title="Ctrl+Z">Undo</button>
+      <button id="redo" disabled title="Ctrl+Y">Redo</button>
+      <button id="save" disabled title="Ctrl+S">Save</button>
+    </div>
+    <button id="original" disabled title="All monsters of this map as they are without the editor">Back to original</button>
+    <p id="message" role="status"></p>
+    <p id="restart" role="status" hidden>Saved places differ from those of the running server. Restart the server to see them in the game; no seed is needed.</p>
+    <fieldset id="flag" disabled>
+      <legend id="name">No flag selected</legend>
+      <div class="row">
+        <label>X <input id="x" type="number" step="any" min="0"></label>
+        <label>Y <input id="y" type="number" step="any" min="0"></label>
+        <label>Radius <input id="radius" type="number" step="any" min="0" max="1000"></label>
+      </div>
+      <p id="count"></p>
+      <button id="remove" title="Delete">Remove</button>
+    </fieldset>
+    <label>Find a monster <input id="search" type="search" placeholder="name, id or level"></label>
+    <select id="monsters" size="10" aria-label="Monster to place"></select>
+    <p>Double-click the map to place the chosen monster. Drag a flag to move it, drag the ground to pan, turn the wheel to zoom. White: flag selected. Red: nobody can walk there.</p>
+  </aside>
+  <main><canvas id="view" aria-label="Map with monster flags"></canvas></main>
+</body>
+</html>

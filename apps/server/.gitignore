@@ -1,2 +1,3 @@
 .data/
 .env
+src/game/world/data/custom-spawns.json.*

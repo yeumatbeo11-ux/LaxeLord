@@ -24,15 +24,17 @@ export async function startTestServer(config: Partial<Config> = {}): Promise<Tes
   await database.migrate();
   await seedGameData(database.db, loadConfig().cacheDir);
   await seedAccount(database.db, ACCOUNT, PASSWORD);
-  const app = await startApp({ database, config: { port: 0, host: "127.0.0.1", databaseUrl: undefined, worldBossMinutes: 0, ...config } });
-  return {
+  const app = await startApp({ database, config: { port: 0, host: "127.0.0.1", databaseUrl: undefined, worldBossMinutes: 0, spawnFile: undefined, spawnEditorToken: undefined, ...config } });
+  const server: TestServer = {
     app,
     base: `ws://127.0.0.1:${app.port}`,
     async stop() {
-      await app.stop();
+      // Not `app`: a test may have restarted it.
+      await server.app.stop();
       await database.close();
     },
   };
+  return server;
 }
 
 /** Every such write to the table fails inside the DB while `work` runs. */

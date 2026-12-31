@@ -10,7 +10,7 @@ const WINDOW_MS = 10 * 60_000;
 const PER_WINDOW = 5;
 const recent = new Map<string, number[]>();
 
-function reply(res: ServerResponse, status: number, body: object): void {
+export function reply(res: ServerResponse, status: number, body: object): void {
   res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" });
   res.end(JSON.stringify(body));
 }
@@ -22,13 +22,13 @@ function limited(ip: string): boolean {
   return times.length >= PER_WINDOW;
 }
 
-function readBody(req: IncomingMessage): Promise<string | null> {
+export function readBody(req: IncomingMessage, max = MAX_BODY): Promise<string | null> {
   return new Promise((resolve) => {
     let size = 0;
     const parts: Buffer[] = [];
     req.on("data", (chunk: Buffer) => {
       size += chunk.length;
-      if (size > MAX_BODY) {
+      if (size > max) {
         resolve(null);
         req.destroy();
       } else parts.push(chunk);

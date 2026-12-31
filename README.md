@@ -70,6 +70,7 @@ The server reads `apps/server/.env` (see `apps/server/.env.example`):
 | `EXP_RATE` | `1` | Times the exp from kills (party shares too) and quests; `2` is double, `0.5` half, `0` none |
 | `GOLD_RATE` | `1` | Times the gold monsters drop and quests give; selling is not changed |
 | `WORLD_BOSS_MINUTES` | `120` | Minutes from one world boss to the next (`120`: at 0:00, 2:00, 4:00 ... UTC); `0` turns them off. Everybody is told where it is; it leaves after 30 minutes. Maps, bosses and loot are in `apps/server/src/game/monsters/world-bosses.json` |
+| `SPAWN_EDITOR_TOKEN` | none | Turns on the spawn editor for this machine only; at least 16 characters. See [docs/NEW-MAP.md](docs/NEW-MAP.md#moving-monsters-the-spawn-editor). Leave it unset on a public server |
 | `STAFF` | none | Character names, separated by commas, that get the `[GM]` tag and the GM commands |
 
 ## GM commands
@@ -109,4 +110,4 @@ The end-to-end test opens the client in headless Chromium and plays a short sess
 
 ## What is missing
 
-Real damage formulas, drop rates and monster AI; spawns for maps other than Mioden and the Twilight Forest; trade and duels; market, crafting, cards, taming, mounts and the crypt; server-side validation and most GM tools.
+The original's own damage formulas, drop rates and monster AI (this server uses its own); monsters in the West Wing dungeon and a way to the Training Island; the market, cards, taming and the crypt; passive skills and item set bonuses; walls in the server's movement check; most GM tools.

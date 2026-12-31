@@ -434,3 +434,10 @@ Task 2 of `prompt/MAP-PORTAL-TASK.md`. All NEW content, not original game data.
   reflect, invulnerable and HP-cost skills (16150 read as flat HP, NEW). Bosses
   immune to hard control. Not seen in a browser. Not done: gauge skills,
   multi-hit, ignore-defense, life steal.
+
+### M5 spawn editor — done
+- `SPAWN_EDITOR_TOKEN` in `apps/server/.env`, `pnpm dev`, `/editor.html`; saves
+  to `world/data/custom-spawns.json`, restart to apply. Merge order: map data <
+  map-additions < custom-monsters < observed < custom-spawns.
+- AGENTS.md "Known missing features" is stale (owner to update).
+- M6 (custom monster roster) skipped: needs the owner's files and picks.

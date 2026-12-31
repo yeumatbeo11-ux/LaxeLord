@@ -93,7 +93,7 @@ export class MapInstance {
       }
       const count = Math.max(1, Math.min(16, Math.round(s.radius / 4)));
       for (let k = 0; k < count; k++) {
-        this.spawn({ templateId: s.monsterId, x: s.x * CELL, y: s.y * CELL, radius: s.radius * CELL, fixed: false }, now);
+        this.spawn({ templateId: s.monsterId, x: s.x * CELL, y: s.y * CELL, radius: s.radius * CELL, fixed: !!s.fixed }, now);
       }
     }
     for (const [tpl, x, y] of seen?.nodes ?? []) this.add(new NodeObject(this.nextId(Kind.node), tpl, { x: x * CELL, y: y * CELL }), now);

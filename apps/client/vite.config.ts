@@ -67,7 +67,8 @@ export default defineConfig({
     proxy: {
       "/login": { target: SERVER, ws: true },
       "/game": { target: SERVER, ws: true },
-      "/api": { target: SERVER.replace(/^ws/, "http") },
+      // xfwd: this proxy is on the server's own machine, and the spawn editor must know who really asks.
+      "/api": { target: SERVER.replace(/^ws/, "http"), xfwd: true },
     },
   },
 });
