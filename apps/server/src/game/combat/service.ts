@@ -1,4 +1,5 @@
 import type { Frame } from "@laxelore/protocol/framing.js";
+import { rated } from "../../config.js";
 import type { ServerContext } from "../../core/context.js";
 import type { GameSession } from "../../core/session.js";
 import { hpMp } from "../../core/wire.js";
@@ -204,7 +205,8 @@ export class CombatService {
     this.w.killMonster(m, c.id, now);
     this.monsterNext.delete(m.id);
     const custom = customMonsters.get(m.templateId);
-    const share = (o: GameSession): Promise<void> => this.gainExp(o, expShare(killExp(o.char!.level, m), sharers.length), true);
+    const { expRate, goldRate } = this.ctx.config;
+    const share = (o: GameSession): Promise<void> => this.gainExp(o, rated(expShare(killExp(o.char!.level, m), sharers.length), expRate), true);
     // Not waited for: another member's slow or failed save must not hold up the killer's drops.
     for (const o of sharers) if (o !== s) share(o).catch((e: unknown) => console.error("[combat] party exp:", e));
     await share(s);
@@ -213,7 +215,7 @@ export class CombatService {
       this.w.dropItem(m.mapId, at, itemId, count, ownerId, now, partyId);
     };
     const [least, most] = custom?.gold ?? [m.level * 5, m.level * 10];
-    const gold = Math.round(least + this.rng() * (most - least));
+    const gold = rated(Math.round(least + this.rng() * (most - least)), goldRate);
     if (gold > 0) drop(GOLD, gold);
     const drops = custom?.drops ?? ((await this.data()).drops.get(m.templateId) ?? []).map((itemId) => ({ itemId, rate: 0.1 }));
     for (const { itemId, rate } of drops) {

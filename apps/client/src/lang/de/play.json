@@ -2184,6 +2184,7 @@
     "runBlocked": "Automatisches Laufen beendet: Hier ({x}, {y}) ist der Weg zu {to} versperrt.",
     "runNoWay": "Automatisches Laufen beendet: Von hier führt kein offener Weg zu {to}.",
     "runGateShut": "Automatisches Laufen beendet: Der Weg nach {map} hat sich nicht geöffnet.",
-    "runDeclined": "Automatisches Laufen beendet: Du bist nicht weitergereist."
+    "runDeclined": "Automatisches Laufen beendet: Du bist nicht weitergereist.",
+    "runNoPrey": "Automatisches Laufen beendet: Hier gibt es kein Monster, das du für diese Quest bekämpfen kannst."
   }
 }

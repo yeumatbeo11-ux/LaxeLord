@@ -52,6 +52,8 @@ export class Controls {
   lookAtMs = 0;
   tried: number | null = null;
   passedOver = new Map<number, number>();
+  /** The kinds of monster auto-run is after for a quest. */
+  prey: readonly number[] | null = null;
   /** The skill auto attack cast last, until the player uses one. */
   autoCast: number | null = null;
   refusedCasts = new Map<number, number>();
@@ -254,6 +256,7 @@ export class Controls {
     host?.autoPotion(now);
     if (now < this.lookAtMs || sim.swinging) return;
     this.lookAtMs = now + LOOK_EVERY_MS;
+    this.prey = host?.prey?.monsters ?? null;
     for (const [id, until] of this.passedOver) if (now >= until) this.passedOver.delete(id);
     const step = (): ReturnType<typeof autoAttackStep> => {
       const id = sim.self?.targetId ?? null;
@@ -261,31 +264,39 @@ export class Controls {
         idle: sim.idle && host?.busy !== true,
         target: id === null ? undefined : sim.entity(id),
         enemy: this.hasEnemy(),
-        passedOver: id !== null && this.passedOver.has(id),
+        passedOver: id !== null && this.passes(id),
       });
     };
     let next = step();
     if (next === "next") {
       if (!sim.attacked && host?.autoLoot()) return;
-      this.selectNearest({ passOver: (id) => this.passedOver.has(id), ...(host && { within: ATTACK_WITHIN[host.auto.range] }) });
+      this.selectNearest({ passOver: (id) => this.passes(id), ...(host && { within: ATTACK_WITHIN[host.auto.range] }) });
       next = step();
     }
     if (this.castBuff(now) || this.castMarked(now)) return;
     if (next !== "attack") return;
-    this.attack();
+    this.attack(true);
     this.tried = sim.self!.targetId;
+  }
+
+  /** Left alone for now. During a hunt that is every monster of another kind that does not attack the player. */
+  passes(id: number): boolean {
+    if (this.passedOver.has(id)) return true;
+    const { sim } = this.deps;
+    const e = this.prey && sim.entity(id);
+    return e?.kind === "monster" && !this.prey!.includes(e.templateId) && !sim.struckBy(e);
   }
 
   castMarked(now: number): boolean {
     const { sim, host } = this.deps;
     const id = sim.self?.targetId ?? null;
-    if (!host || host.busy || !sim.mayCast || id === null || this.passedOver.has(id) || !this.hasEnemy() || !sim.entity(id)?.alive) return false;
+    if (!host || host.busy || !sim.mayCast || id === null || this.passes(id) || !this.hasEnemy() || !sim.entity(id)?.alive) return false;
     const skills = host.auto.actives.map((baseId) => this.learned(baseId));
     const at = autoSkillSlot(
       skills.map((skill) => skill && { target: skill.target, ...this.readiness(skill, now), reaches: sim.reaches(skill.code) }),
     );
     if (at < 0) return false;
-    this.cast(skills[at]!.code);
+    this.cast(skills[at]!.code, true);
     this.autoCast = skills[at]!.code;
     this.tried = id;
     return true;
@@ -305,7 +316,7 @@ export class Controls {
       if (skill.target === "ally" && otherChosen) continue;
       const { cooling, affordable, refused } = this.readiness(skill, now);
       if (cooling || !affordable || refused) continue;
-      this.cast(skill.code);
+      this.cast(skill.code, true);
       this.autoCast = skill.code;
       this.buffedAt.set(baseId, now);
       return true;
@@ -372,9 +383,9 @@ export class Controls {
     else this.cast(code as number);
   }
 
-  cast(code: number): void {
+  cast(code: number, auto = false): void {
     this.deps.mark?.hide();
-    this.deps.host?.stopWork();
+    this.deps.host?.stopWork(auto);
     this.tried = this.autoCast = null;
     this.deps.sim.intent({ t: "useSkill", code });
   }
@@ -384,12 +395,12 @@ export class Controls {
     return target != null && (this.deps.sim.entity(target)?.kind === "monster" || target === this.deps.host?.duelOpponent);
   }
 
-  attack(): void {
+  attack(auto = false): void {
     this.tried = null;
     if (!this.hasEnemy()) this.nextTarget();
     if (!this.hasEnemy()) return;
     this.deps.mark?.hide();
-    this.deps.host?.stopWork();
+    this.deps.host?.stopWork(auto);
     this.deps.sim.intent({ t: "attack" });
   }
 

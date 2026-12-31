@@ -12,11 +12,11 @@ const CLEAVE = 2010;
 const SHIELD = 3000;
 const TARGETS: Record<number, string> = { [SMASH]: "enemy", [CLEAVE]: "area", [SHIELD]: "self" };
 
-function fighting(target: { kind: string; alive: boolean } = { kind: "monster", alive: true }, saved: unknown = { actives: [SMASH / 10] }) {
+function fighting(target: { kind: string; alive: boolean; templateId?: number } = { kind: "monster", alive: true }, saved: unknown = { actives: [SMASH / 10] }) {
   const intents: string[] = [];
   const casts: number[] = [];
   const auto: AutoConfig = parseAutoConfig(saved);
-  const state = { mayCast: true, swinging: false, busy: false, idle: false, attacked: false, loot: false };
+  const state = { mayCast: true, swinging: false, busy: false, idle: false, attacked: false, loot: false, prey: null as { monsters: number[] } | null, stops: [] as boolean[] };
   const cooldownEndsMs = new Map<number, number>();
   const deps = {
     sim: {
@@ -30,6 +30,7 @@ function fighting(target: { kind: string; alive: boolean } = { kind: "monster", 
       get mayCast() { return state.mayCast; },
       get swinging() { return state.swinging; },
       reaches: () => true,
+      struckBy: () => state.attacked,
       entity: () => target,
       intent: (i: { t: string; code?: number }) => {
         intents.push(i.t);
@@ -37,7 +38,7 @@ function fighting(target: { kind: string; alive: boolean } = { kind: "monster", 
       },
     },
     data: {},
-    host: { get busy() { return state.busy; }, auto, autoLoot: () => state.loot, autoPotion() {}, useQuick: () => SMASH, stopWork() {}, autoAttack() {}, duelOpponent: null },
+    host: { get busy() { return state.busy; }, get prey() { return state.prey; }, auto, autoLoot: () => state.loot, autoPotion() {}, useQuick: () => SMASH, stopWork: (auto?: boolean) => void state.stops.push(auto === true), autoAttack() {}, duelOpponent: null },
     camera: {},
   };
   return { controls: new Controls(deps), intents, casts, auto, state, cooldownEndsMs };
@@ -127,4 +128,28 @@ test("loot comes before the next monster, but not while one strikes the player",
     controls.fight(performance.now());
     assert.deepEqual(intents, picks);
   }
+});
+
+test("a hunt for a quest leaves other monsters alone unless they attack, and only the player's own blow ends the run", () => {
+  const seen = (templateId: number, over = {}): string[] => {
+    const { controls, intents, state } = fighting({ kind: "monster", alive: true, templateId }, {});
+    Object.assign(state, { idle: true, prey: { monsters: [5] }, ...over });
+    controls.autoAttack(true);
+    controls.fight(performance.now());
+    return intents;
+  };
+  assert.deepEqual(seen(5), ["attack"]);
+  assert.deepEqual(seen(6), ["selectNearest"]);
+  assert.deepEqual(seen(6, { attacked: true }), ["attack"]);
+  assert.deepEqual(seen(6, { prey: null }), ["attack"]);
+
+  const { controls, state } = fighting({ kind: "monster", alive: true, templateId: 5 });
+  Object.assign(state, { idle: true, prey: { monsters: [5] } });
+  controls.autoAttack(true);
+  controls.fight(performance.now());
+  state.mayCast = false;
+  controls.fight(performance.now() + LOOK_EVERY_MS);
+  controls.quickSlot(1);
+  controls.attack();
+  assert.deepEqual(state.stops, [true, true, false, false]);
 });

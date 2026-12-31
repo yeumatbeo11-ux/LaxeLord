@@ -112,6 +112,13 @@ test("it spawns with its own numbers, fights with them and pays them out; others
   };
   assert.deepEqual(await paid(m), { exp: 77, ground: [[GOLD, 30], [POTION, 1]] });
   assert.deepEqual(await paid(scarecrow!), { exp: 16, ground: [[GOLD, 8]] });
+
+  const { expRate, goldRate } = ctx.config;
+  t.after(() => void Object.assign(ctx.config, { expRate, goldRate }));
+  Object.assign(ctx.config, { expRate: 2.5, goldRate: 3 });
+  assert.deepEqual(await paid(m), { exp: 193, ground: [[GOLD, 90], [POTION, 1]] });
+  Object.assign(ctx.config, { expRate: 0, goldRate: 0 });
+  assert.deepEqual(await paid(m), { exp: 0, ground: [[POTION, 1]] });
 });
 
 test("a new seed keeps it", async () => {

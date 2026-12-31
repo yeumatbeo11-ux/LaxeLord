@@ -2196,6 +2196,7 @@
     "runBlocked": "Course automatique arrêtée : quelque chose bloque ici ({x}, {y}) le chemin vers {to}.",
     "runNoWay": "Course automatique arrêtée : aucun chemin ouvert ne mène d'ici à {to}.",
     "runGateShut": "Course automatique arrêtée : le passage vers {map} ne s'est pas ouvert.",
-    "runDeclined": "Course automatique arrêtée : tu n'as pas poursuivi le voyage."
+    "runDeclined": "Course automatique arrêtée : tu n'as pas poursuivi le voyage.",
+    "runNoPrey": "Course automatique arrêtée : il n'y a ici aucun monstre à combattre pour cette quête."
   }
 }

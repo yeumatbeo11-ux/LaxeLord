@@ -70,4 +70,7 @@ test("auto goes only for the player's own loot, of the chosen kind, inside the r
   const ground = [loot(290), loot(301), loot(120), loot(90, { quest: true }), loot(60, { money: true }), loot(100, { mine: false, money: true })];
   const of = (what: "gold" | "quest" | "all") => wantedLoot(ground, { on: true, what, within: "normal" }, { x: 0, y: 0 }, me).map((g) => g.x);
   assert.deepEqual([of("gold"), of("quest"), of("all")], [[60], [90, 60], [90, 120, 60, 290]]);
+  const forQuest = [...ground, loot(490, { needed: true }), loot(501, { needed: true }), loot(110, { needed: true, mine: false })];
+  const off = wantedLoot(forQuest, { on: false, what: "all", within: "near" }, { x: 0, y: 0 }, me);
+  assert.deepEqual(off.map((g) => g.x), [490], "with looting off, only what auto-run needs");
 });

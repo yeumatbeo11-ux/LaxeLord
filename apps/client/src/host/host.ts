@@ -50,7 +50,7 @@ import { labelQuickBarKeys, loadKeyboardLayout } from "../input/key-labels.js";
 import { createCryptOrb } from "../props/crypt/orb-loader.js";
 import { worldTexts } from "../hud/world/texts.js";
 import { releaseTargetMessage, WorldOpcode } from "../hud/world/protocol.js";
-import { guideText } from "../hud/world/guide.js";
+import { guideText, questPrey } from "../hud/world/guide.js";
 import { createWorld, loadWorldCore } from "../hud/world/world.js";
 import { taming, tameInbox } from "../fx/taming-state.js";
 import { UiSounds } from "../fx/ui-sounds.js";
@@ -136,6 +136,7 @@ export interface HostSelf {
 export interface HostSim {
   timeMs: number;
   self: HostSelf | null | undefined;
+  idle?: boolean;
   entity(id: number): HostEntity | undefined;
   entities(): Iterable<HostEntity>;
   apply(event: unknown): void;
@@ -200,7 +201,8 @@ export type HostEvent =
   | { t: "cast"; id: number; seq: number; ms: number }
   | { t: "pose"; id: number; on: boolean; at?: Point }
   | { t: "promoted"; id: number }
-  | { t: "autoRun" };
+  | { t: "autoRun" }
+  | { t: "hunt"; on: boolean };
 
 const BAR_SIZE = 30;
 const WALK_SHORT = 0.75;
@@ -375,6 +377,23 @@ export class Host {
     },
     offer: (way) => (way.kind === "ship" ? this.#world?.offerShip(way) === true : this.#gates?.offer(way.to) === true),
     offered: (way) => (way.kind === "ship" ? this.#world?.shipOffered === true : this.#gates?.offered === true),
+    hunt: (on) => {
+      if (on && !this.prey?.monsters.length) return false;
+      // Auto attack leaves a chosen person alone, as the one who gave the quest may be; its last blow is not repeated.
+      this.game.intent(on ? { t: "select", id: null } : { t: "endAttack" });
+      this.#emit({ t: "hunt", on });
+      return true;
+    },
+    idle: () => this.game.sim()?.idle === true && !this.busy && !this.#picking,
+    prey: () => {
+      const me = this.me();
+      const kinds = this.prey?.monsters ?? [];
+      if (!me) return [];
+      return [...(this.game.sim()?.entities() ?? [])]
+        .filter((e) => e.kind === "monster" && !e.dead && kinds.includes(e.templateId ?? 0))
+        .sort((a, b) => distance(me, a.pos) - distance(me, b.pos))
+        .map(({ pos }) => ({ x: pos.x / TILE, y: pos.y / TILE }));
+    },
     ended: (why, guide, leg) => this.#runEnded(why, guide, leg),
   });
   #pace: PaceButton;
@@ -1301,6 +1320,7 @@ export class Host {
     this.#social?.addLine("system", text);
   }
   happened(event: SimEvent): void {
+    if (event.t === "damage" && event.casterId === this.game.sim()?.self?.id) this.#run.struck(performance.now());
     this.#effects.happened(event);
     if (event.t === "levelUp") queueMicrotask(() => this.#reset.level(event.level as number));
   }
@@ -1319,7 +1339,7 @@ export class Host {
     }
     const kind = id % 10;
     if (kind !== KIND_NPC && kind !== KIND_GROUND && kind !== KIND_NODE) return false;
-    this.#run.stop();
+    if (!this.#autoPicks) this.#run.stop();
     this.#follow.stop();
     this.#walk = null;
     if (this.#rest.sitting) this.game.intent({ t: "rest", on: false });
@@ -1358,7 +1378,7 @@ export class Host {
   }
   autoAttack(on: boolean, quiet: boolean): void {
     this.#autoAttacks = on;
-    if (on) this.stopRun();
+    if (on !== this.#run.hunting) this.stopRun();
     if (!on && this.#lootFrom && this.#picking && this.#walk) {
       this.#walk = null;
       this.#stopPicking();
@@ -1407,13 +1427,23 @@ export class Host {
     saveAutoConfig(store.charId);
     this.#autoWindow.draw();
   }
+  /** What auto-run fights for and gathers now. */
+  get prey(): ReturnType<typeof questPrey> {
+    const model = this.#world?.model;
+    const quest = this.#run.hunting && model?.data.quests.get(this.#run.questId);
+    // Everything done and the way back not planned yet: nothing more to fight.
+    return quest ? (questPrey(model, quest) ?? { monsters: [], items: [] }) : null;
+  }
   #lootFrom: Point | null = null;
+  /** Auto attack fetches something: no sign that the player ends auto-run. */
+  #autoPicks = false;
   #toldFull = false;
   /** Goes for the next loot the player wants; true while auto attack has to wait for it. */
   autoLoot(): boolean {
     const { loot } = this.auto;
+    const needed = this.prey?.items ?? [];
     const me = this.me();
-    if (!loot.on || !me || !this.#shown || this.#dead || this.#modal || this.busy || this.#castBar.running) return false;
+    if (!(loot.on || needed.length) || !me || !this.#shown || this.#dead || this.#modal || this.busy || this.#castBar.running) return false;
     if (this.#picking) return true;
     const { store } = this.items;
     // One round of loot stays around the place where it began.
@@ -1422,13 +1452,19 @@ export class Host {
       .filter((g) => !this.#skipped.has(g.objectId))
       .map((g) => {
         const info = store.tables.item(g.itemId);
-        return { ...g, quest: info !== undefined && isQuestItem(info) };
+        return { ...g, quest: info !== undefined && isQuestItem(info), needed: needed.includes(g.itemId) };
       });
     const wanted = wantedLoot(ground, loot, this.#lootFrom, me);
     const next = wanted.find((g) => store.fits(g.objectId));
     if (store.bag.includes(null)) this.#toldFull = false;
     if (next) {
+      this.#autoPicks = true;
       this.#pick(next.objectId);
+      this.#autoPicks = false;
+      return true;
+    }
+    if (wanted.some((g) => g.needed)) {
+      this.#run.full();
       return true;
     }
     this.#lootFrom = null;
@@ -1462,8 +1498,8 @@ export class Host {
     this.#drunk.set(effects, { at: now, id: info.id, count: store.countOf(info.id), ms });
     store.use(slot);
   }
-  stopWork(): void {
-    this.stopRun();
+  stopWork(auto = false): void {
+    if (!auto) this.stopRun();
     this.#follow.stop();
     this.#speech.fought();
     this.#rest.fought();
@@ -1504,6 +1540,10 @@ export class Host {
     switch (why) {
       case "there":
         return guideText("rightPlace");
+      case "noPrey":
+        return tWorld("runNoPrey");
+      case "bagFull":
+        return hostText("bagFull");
       case "talk":
       case "nobody":
         return tWorld("nobodyThere");
@@ -1694,7 +1734,7 @@ export class Host {
     this.#taming.targetChanged(id);
   }
   #walkTo(at: Point, range: number, then: () => void, id?: number, within = range, run = false): void {
-    if (!run) this.#run.stop();
+    if (!run && !this.#autoPicks) this.#run.stop();
     this.#follow.stop();
     const me = this.me();
     const far = me ? distance(me, at) : 0;

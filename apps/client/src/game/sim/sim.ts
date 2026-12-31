@@ -372,8 +372,11 @@ export class Sim {
 
   /** A living monster struck the player a moment ago. */
   get attacked(): boolean {
-    const id = this.me?.state.id;
-    return this.all.some((e) => e.kind === "monster" && e.alive && e.fights === id && this.timeMs - e.foughtMs < FIGHT_MEMORY_MS);
+    return this.all.some((e) => this.struckBy(e));
+  }
+
+  struckBy(e: Entity): boolean {
+    return e.kind === "monster" && e.alive && e.fights === this.me?.state.id && this.timeMs - e.foughtMs < FIGHT_MEMORY_MS;
   }
 
   /** Would this skill go off at the selected enemy from here, with this weapon? Unlike useSkill it tells the player nothing. */

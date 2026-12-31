@@ -12,6 +12,7 @@ import { isAttackCode } from "../combat/index.js";
 import { loadBonus } from "../combat/stats.js";
 import { partyOf } from "../party/index.js";
 import { charUiFrame, useItemReply } from "../combat/wire.js";
+import { bagChanged } from "../npc/index.js";
 import { GOLD, ItemType, itemData } from "./data.js";
 import { Box, Inventory, type Place } from "./inventory.js";
 import { EMPTY_SLOT, GROUND, ItemOp, MoneyKind, itemUpdate } from "./wire.js";
@@ -68,6 +69,7 @@ export function register(ctx: ServerContext): void {
     }
     s.sendAll(placed.map((pl) => itemUpdate(c.id, ItemOp.picked, 0, EMPTY_SLOT, slotOf(s, pl))));
     w.removeObject(g);
+    await bagChanged(ctx, s);
     return 0;
   };
 

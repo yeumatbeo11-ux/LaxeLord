@@ -2202,6 +2202,7 @@
     "runBlocked": "Carrera automática detenida: algo bloquea aquí ({x}, {y}) el camino a {to}.",
     "runNoWay": "Carrera automática detenida: desde aquí no hay ningún camino abierto a {to}.",
     "runGateShut": "Carrera automática detenida: el camino a {map} no se abrió.",
-    "runDeclined": "Carrera automática detenida: no has continuado el viaje."
+    "runDeclined": "Carrera automática detenida: no has continuado el viaje.",
+    "runNoPrey": "Carrera automática detenida: aquí no hay ningún monstruo que combatir para esta misión."
   }
 }

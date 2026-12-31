@@ -4,6 +4,7 @@ import { combatOf } from "../combat/index.js";
 import { GOLD } from "../items/data.js";
 import { Inventory, itemData } from "../items/index.js";
 import { EMPTY_SLOT, ItemOp, itemUpdate } from "../items/wire.js";
+import { bagChanged } from "../npc/index.js";
 import { CELL } from "../world/objects.js";
 import { worldOf } from "../world/index.js";
 import { moneyFrame } from "../world/wire.js";
@@ -84,6 +85,7 @@ async function give(ctx: ServerContext, s: GameSession, [itemId = 0, count = 1]:
   s.sendAll(
     placed.map((p) => itemUpdate(c.id, ItemOp.picked, 0, EMPTY_SLOT, { owner: c.id, container: p.box, slot: p.slot, item: p.item })),
   );
+  await bagChanged(ctx, s);
   return `Gave ${count} of item ${itemId}.`;
 }
 

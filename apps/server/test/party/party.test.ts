@@ -381,6 +381,13 @@ test("a kill is shared by who is near, alive and on the map, each by its own lev
   const each = (n: number): number => expShare(base, n);
 
   assert.deepEqual(await gains(await monster()), [each(3), each(3), each(3)]);
+  const { expRate } = ctx.config;
+  ctx.config.expRate = 1.5;
+  try {
+    assert.deepEqual(await gains(await monster()), Array(3).fill(Math.round(each(3) * 1.5)), "with EXP_RATE");
+  } finally {
+    ctx.config.expRate = expRate;
+  }
 
   let m = await monster();
   place(server, c!, spot.x + (SHARE_CELLS + 1) * CELL, spot.y);

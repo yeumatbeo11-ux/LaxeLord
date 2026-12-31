@@ -78,6 +78,7 @@ export async function buyBack(n: NpcService, s: GameSession, npcObject: number, 
       itemUpdate(s.charId, ItemOp.boughtBack, { owner: npcObject, container: Box.shop, slot: index, item: null }, own(s, Box.bag, placed)),
       money(s.charId, c.money),
       await n.charUi(op, bag),
+      ...(await recount(n, op, bag)),
     ];
   });
 }

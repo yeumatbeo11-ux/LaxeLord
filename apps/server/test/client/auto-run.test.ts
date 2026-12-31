@@ -19,7 +19,7 @@ const SHIP: RunWay = { map: MIODEN, to: ISLAND, kind: "ship", price: 30, x: 20, 
 
 /** A world where every step arrives on the next frame, unless `blocked`. */
 function stage(guides: Record<number, RunGuide | null>, money = 100) {
-  const s = { map: MIODEN, me: { x: 0, y: 0 }, money, now: 1000, blocked: false, held: false, open: false, nobody: false, noPath: false };
+  const s = { map: MIODEN, me: { x: 0, y: 0 }, money, now: 1000, blocked: false, held: false, open: false, nobody: false, noPath: false, fights: false, idle: true, prey: [] as { x: number; y: number }[] };
   const log: string[] = [];
   let walk: { at: { x: number; y: number }; then: () => void } | null = null;
   const run = new AutoRun({
@@ -41,6 +41,12 @@ function stage(guides: Record<number, RunGuide | null>, money = 100) {
       return (s.open = !s.nobody);
     },
     offered: () => s.open,
+    hunt: (on) => {
+      if (s.fights) log.push(on ? "fight" : "rest");
+      return s.fights;
+    },
+    idle: () => s.idle && walk === null,
+    prey: () => s.prey,
     ended: (why) => log.push(why),
   });
   const frames = (n: number, ms = 100): void => {
@@ -67,6 +73,64 @@ test("on the same map it walks the whole way and talks, or stops inside the area
   const area = stage({ [MIODEN]: toArea({ x: 200, y: 0, r: 30 }, { x: 60, y: 0, r: 10 }) });
   area.frames(6);
   assert.deepEqual(area.log, ["walk 30,0", "walk 60,0", "there"]);
+});
+
+test("a quest won by fighting: it fights in the area, goes back when everything is done, and talks", () => {
+  const guides = { [MIODEN]: toArea({ x: 60, y: 0, r: 10 }) as RunGuide };
+  const { s, run, log, frames } = stage(guides);
+  s.fights = true;
+  s.idle = false;
+  frames(6);
+  assert.deepEqual([log, run.hunting], [["walk 30,0", "walk 60,0", "fight"], true]);
+  guides[MIODEN] = toNpc(MIODEN, 40, 20);
+  frames(6);
+  assert.deepEqual([log.slice(3), run.questId, run.hunting], [["rest", "walk 20,10", "walk 40,20", "talk"], 0, false]);
+});
+
+test("a hunt goes to monsters out of reach, the next one when the nearest stays out of it, and ends without a blow", () => {
+  const { s, run, log, frames } = stage({ [MIODEN]: toArea({ x: 60, y: 0, r: 10 }) });
+  s.fights = true;
+  s.prey = [{ x: 80, y: 0 }, { x: 100, y: 0 }];
+  frames(6);
+  log.length = 0;
+  frames(25);
+  assert.deepEqual(log, []);
+  frames(8);
+  assert.deepEqual(log, ["walk 40,0", "walk 80,0"]);
+  frames(33);
+  assert.deepEqual(log.slice(2), ["walk 50,0", "walk 100,0"]);
+  run.struck(s.now);
+  s.prey = [];
+  log.length = 0;
+  frames(450);
+  assert.deepEqual([log, run.hunting], [[], true]);
+  frames(1);
+  assert.deepEqual([log, run.questId], [["rest", "noPrey"], 0]);
+});
+
+test("the player's stop, a full bag or a quest no longer followed end the fight with the run", () => {
+  const hunt = () => {
+    const guides: Record<number, RunGuide | null> = { [MIODEN]: toArea({ x: 60, y: 0, r: 10 }) };
+    const on = stage(guides);
+    on.s.fights = true;
+    on.frames(6);
+    assert.ok(on.run.hunting);
+    on.log.length = 0;
+    return { ...on, guides };
+  };
+  const stopped = hunt();
+  stopped.run.stop();
+  stopped.run.stop();
+  stopped.frames(100);
+  assert.deepEqual(stopped.log, ["rest"]);
+  const full = hunt();
+  full.run.full();
+  full.run.full();
+  assert.deepEqual([full.log, full.run.questId], [["rest", "bagFull"], 0]);
+  const dropped = hunt();
+  dropped.guides[MIODEN] = null;
+  dropped.frames(2);
+  assert.deepEqual([dropped.log, dropped.run.questId], [["rest"], 0]);
 });
 
 test("a gate is walked through once it opens, and the next map is planned anew", () => {

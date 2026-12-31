@@ -2171,6 +2171,7 @@
     "runBlocked": "Lari otomatis berhenti: ada yang menghalangi jalan ke {to} di sini ({x}, {y}).",
     "runNoWay": "Lari otomatis berhenti: tidak ada jalan terbuka ke {to} dari sini.",
     "runGateShut": "Lari otomatis berhenti: jalan ke {map} tidak terbuka.",
-    "runDeclined": "Lari otomatis berhenti: kamu tidak melanjutkan perjalanan."
+    "runDeclined": "Lari otomatis berhenti: kamu tidak melanjutkan perjalanan.",
+    "runNoPrey": "Lari otomatis berhenti: tidak ada monster untuk dilawan demi misi ini di sini."
   }
 }

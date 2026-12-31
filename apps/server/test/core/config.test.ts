@@ -1,0 +1,18 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { loadConfig, rated } from "../../src/config.js";
+
+test("EXP_RATE and GOLD_RATE: 1 when unset, any number from 0 up, and garbage stops the server", () => {
+  const rates = (env: NodeJS.ProcessEnv): number[] => [loadConfig(env).expRate, loadConfig(env).goldRate];
+  assert.deepEqual(rates({}), [1, 1]);
+  assert.deepEqual(rates({ EXP_RATE: "", GOLD_RATE: " " }), [1, 1]);
+  assert.deepEqual(rates({ EXP_RATE: "2.5", GOLD_RATE: "0" }), [2.5, 0]);
+  for (const bad of ["-1", "2x", "1,5", "NaN", "Infinity"]) {
+    assert.throws(() => loadConfig({ EXP_RATE: bad }), /EXP_RATE must be a number from 0 up/);
+    assert.throws(() => loadConfig({ GOLD_RATE: bad }), /GOLD_RATE must be a number from 0 up/);
+  }
+});
+
+test("a rated amount is whole and fits the 32 bits of the messages", () => {
+  assert.deepEqual([rated(77, 1), rated(77, 2.5), rated(3, 0), rated(10, 1e300)], [77, 193, 0, 0xffffffff]);
+});

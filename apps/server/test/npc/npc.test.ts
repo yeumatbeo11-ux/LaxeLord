@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { eq } from "drizzle-orm";
 import { Reader } from "@laxelore/protocol/reader.js";
 import type { Frame } from "@laxelore/protocol/framing.js";
-import { decodeInitCharacter, decodeInventory, makeItem, type Item } from "@laxelore/protocol/item-codec.js";
+import { decodeInitCharacter, decodeInventory, encodeMoveItem, makeItem, type Item, type ItemSlot } from "@laxelore/protocol/item-codec.js";
 import { ClientMessage } from "@laxelore/protocol/ids.js";
 import {
   ProcessRequest,
@@ -25,10 +25,12 @@ import { characters } from "../../src/core/schema.js";
 import { NpcObject, worldOf } from "../../src/game/world/index.js";
 import { combatOf } from "../../src/game/combat/index.js";
 import { npcOf, questKill } from "../../src/game/npc/index.js";
-import { Container } from "../../src/game/npc/bag.js";
+import { Box, Container } from "../../src/game/npc/bag.js";
+import { block } from "../../src/game/npc/quests.js";
 import { characterQuests, characterStorage } from "../../src/game/npc/schema.js";
-import { Process } from "../../src/game/npc/wire.js";
+import { Process, questProgress } from "../../src/game/npc/wire.js";
 import { characterItems } from "../../src/game/items/schema.js";
+import { GROUND } from "../../src/game/items/wire.js";
 
 interface FixtureFrame {
   line: number;
@@ -433,6 +435,28 @@ test("a quest turn-in that fails or has no room for every reward grants nothing"
   }
 });
 
+test("the rates multiply what a quest gives, and only that", async (t) => {
+  await makeLxteste1({ level: 1, exp: 0, money: 10, at: [357, 450] });
+  await app.ctx.db.insert(characterQuests).values({ characterId: CHAR, questId: 10010, state: 1, progress: [0, 0, 0, 0] });
+  const q = (await npcOf(app.ctx).tables()).quests.get(10010)!;
+  const [real, { expRate, goldRate }] = [{ ...q }, app.ctx.config];
+  t.after(() => {
+    Object.assign(q, real);
+    Object.assign(app.ctx.config, { expRate, goldRate });
+  });
+  Object.assign(q, { exp: 5, money: 7 });
+  Object.assign(app.ctx.config, { expRate: 2.5, goldRate: 1e12 });
+  const c = await enter();
+  besideNpc(41325);
+  const request = frameAt("nia", 7392);
+  c.send(request.id, bytes(request));
+  await drain(c, 300);
+  const { exp, money } = app.ctx.online.get(accountId)!.char!;
+  assert.deepEqual([exp, money], [13, 10 + 0xffffffff]);
+  await leave(c);
+  assert.equal((await stored()).money, 10 + 0xffffffff);
+});
+
 test("a level from a quest heals the living, and who is dead or dies meanwhile stays dead and can revive", async () => {
   await makeLxteste1({ level: 1, exp: 0, at: [357, 450] });
   await app.ctx.db.insert(characterQuests).values({ characterId: CHAR, questId: 10010, state: 1, progress: [0, 0, 0, 0] });
@@ -515,6 +539,39 @@ test("quests are neither accepted nor turned in far from their NPC", async () =>
   c.send(request.id, bytes(request));
   await ours(c, 4);
   assert.equal((await stored()).quests[0]!.state, 2);
+  await leave(c);
+});
+
+test("a collect quest counts its item as soon as it is picked up, and no longer once it is stored", async () => {
+  const [quest, item] = [10510, 6100041];
+  await makeLxteste1({ bag: Array(60).fill(null), level: 5, money: 262, at: [348, 248] });
+  await app.ctx.db.insert(characterQuests).values({ characterId: CHAR, questId: quest, state: 1, progress: [20, 0, 0, 7] });
+  const c = await enter();
+  const n = npcOf(app.ctx);
+  const s = app.ctx.online.get(accountId)!;
+  n.session(s).storageNpc = besideNpc(41180);
+  const w = worldOf(app.ctx);
+  const q = (await n.tables()).quests.get(quest)!;
+  const slot = (owner: number, container: number, id?: number): ItemSlot => ({ owner, container, slot: 0, item: id ? makeItem(id) : null });
+  const pick = (itemId: number): void => {
+    const g = w.dropItem(MIODEN, w.playerOf(s)!.at(w.now()), itemId, 1, 0)!;
+    const { id, body } = encodeMoveItem(CHAR, slot(g.id, GROUND, itemId), slot(CHAR, Box.bag));
+    c.send(id, body);
+  };
+  const counted = async (left: number): Promise<void> => {
+    let [got] = await ours(c, 1);
+    while (got!.id !== 34031) [got] = await ours(c, 1);
+    assert.deepEqual(got, questProgress(CHAR, quest, block(q, { state: 1, progress: [left, 0, 0, 7] })));
+  };
+  pick(item);
+  await counted(19);
+  assert.deepEqual((await stored()).quests[0]!.progress, [19, 0, 0, 7]);
+  const { id, body } = encodeMoveItem(CHAR, slot(CHAR, Box.bag, item), slot(CHAR, Box.storage));
+  c.send(id, body);
+  await counted(20);
+  pick(5111002);
+  assert.deepEqual((await ours(c, 1)).map((f) => f.id), [34034]);
+  await assert.rejects(ours(c, 1), /no frame in time/, "nothing changed for the quest");
   await leave(c);
 });
 

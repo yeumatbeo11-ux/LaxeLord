@@ -67,6 +67,8 @@ The server reads `apps/server/.env` (see `apps/server/.env.example`):
 | `IDLE_TIMEOUT` | `90` | Seconds without any answer after which a connection is closed; the browser answers by itself, so a player who only stands around stays |
 | `ANNOUNCE` | `Welcome to LaxeLore!` | Chat line shown on entering the world |
 | `GUILD_COST` | `0` | Gold that founding a guild costs |
+| `EXP_RATE` | `1` | Times the exp from kills (party shares too) and quests; `2` is double, `0.5` half, `0` none |
+| `GOLD_RATE` | `1` | Times the gold monsters drop and quests give; selling is not changed |
 | `STAFF` | none | Character names, separated by commas, that get the `[GM]` tag and the GM commands |
 
 ## GM commands

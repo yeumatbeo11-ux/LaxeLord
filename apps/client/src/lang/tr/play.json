@@ -2208,6 +2208,7 @@
     "runBlocked": "Otomatik koşu durdu: {to} yolu burada ({x}, {y}) kapalı.",
     "runNoWay": "Otomatik koşu durdu: buradan {to} hedefine açık bir yol yok.",
     "runGateShut": "Otomatik koşu durdu: {map} yolu açılmadı.",
-    "runDeclined": "Otomatik koşu durdu: yolculuğa devam etmedin."
+    "runDeclined": "Otomatik koşu durdu: yolculuğa devam etmedin.",
+    "runNoPrey": "Otomatik koşu durdu: burada bu görev için savaşılacak canavar yok."
   }
 }

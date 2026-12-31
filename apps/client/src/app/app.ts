@@ -75,7 +75,10 @@ export interface AppHost {
   autoPotion(now: number): void;
   inParty?(id: number): boolean;
   targetChanged(id: number | null): void;
-  stopWork(): void;
+  /** `auto`: for auto attack, which goes on with auto-run to a quest. */
+  stopWork(auto?: boolean): void;
+  /** What auto-run fights for now. */
+  readonly prey?: { monsters: number[] } | null;
   interact(held: boolean, standing: boolean): void;
   walked(): void;
   /** The player steers: auto-run to a quest ends. */
@@ -287,7 +290,7 @@ export class App {
         else if (e.t === "autoRun") {
           this.controls?.autoAttack(false);
           this.controls?.stand();
-        }
+        } else if (e.t === "hunt") this.controls?.autoAttack(e.on as boolean, !e.on);
       });
     } catch (e) {
       console.error(e);

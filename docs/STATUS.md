@@ -323,3 +323,15 @@ Open items
   `GATES` table lacks the walking gate). Auto-run may offer a paid gate where a
   free walk is longer. `p.look.level` is not updated after a quest level-up.
 - Next: owner tests the gates in game, then Task 2 (new map).
+
+## Quest hunt auto-run and reward rates — done 2026-12-31 (uncommitted)
+- Quest Go on a kill or collect goal now fights (Z auto) and loots at the area,
+  then returns to the NPC; turn-in is still confirmed by the player.
+- Fixed: picking up a quest item did not update collect progress.
+- The guide points only at the exact monster id of a kill quest.
+- `EXP_RATE` / `GOLD_RATE` (`apps/server/.env`, default 1): monster kills and
+  quest rewards. The quest window still shows the unmultiplied reward.
+- No protocol or DB change. e2e 18/18 (coder's run).
+- Not tried: a long collect quest at the real drop rate; bag-full and 45 s idle
+  stops in the real client; the 14 `runNoPrey` translations are unreviewed.
+- Owner to decide: should same-named monsters count for kill quests?

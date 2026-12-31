@@ -34,16 +34,27 @@ export function mergeAreas(areas: Aim[]): Aim[] {
   return out;
 }
 
+const missing = (model: WorldModel, quest: QuestDef): number[] =>
+  model.goals(quest).filter((goal) => goal.have < goal.need).map((goal) => goal.target);
+
+/** The server counts the kills of the very monster only, not of others with its name, which hunted() names too. */
+const preyFor = ({ data }: WorldModel, { what }: QuestDef, id: number): number[] =>
+  what === QuestWhat.kill || what === QuestWhat.killAll ? [id] : data.hunted(what!, id);
+
+/** What to fight for the rest of the quest, and what to take from it; null when fighting does not win it. */
+export function questPrey(model: WorldModel, quest: QuestDef): { monsters: number[]; items: number[] } | null {
+  const collects = quest.what === QuestWhat.collect;
+  if (!collects && quest.what !== QuestWhat.kill && quest.what !== QuestWhat.killAll) return null;
+  const targets = missing(model, quest);
+  const monsters = targets.flatMap((id) => preyFor(model, quest, id));
+  return monsters.length ? { monsters, items: collects ? targets : [] } : null;
+}
+
 export function questPlaces(model: WorldModel, quest: QuestDef): GuidePlace[] {
   const { data } = model;
   const places: GuidePlace[] = [];
   const toNpc = model.done(quest) || quest.what === undefined || quest.what === QuestWhat.talk || quest.what === QuestWhat.tame;
-  const targets = toNpc
-    ? []
-    : model
-        .goals(quest)
-        .filter((goal) => goal.have < goal.need)
-        .flatMap((goal) => [...data.hunted(quest.what!, goal.target)]);
+  const targets = toNpc ? [] : missing(model, quest).flatMap((id) => preyFor(model, quest, id));
   for (const mapId of data.mapIds) {
     const map = data.map(mapId)!;
     if (toNpc) {

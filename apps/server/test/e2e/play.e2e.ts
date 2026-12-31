@@ -23,6 +23,9 @@ const PIRRO = { name: "Pirro", at: [347, 299] as const };
 const CRIST = { at: [205, 294] as const };
 /** "The Art Left by the Elves": Pirro sends the player to Crist. */
 const TO_CRIST = 10370;
+/** "Nia's Test": five Scarecrows, which stand beside her. */
+const NIAS_TEST = 10080;
+const NIA = { at: [357, 450] as const };
 const BOOTS = 2123001;
 const POTIONS = [5111001, 5112001];
 
@@ -416,6 +419,40 @@ test("player script on our own server", { timeout: 900_000 }, async (t) => {
     await page.keyboard.press("Escape");
     all.delete(TO_CRIST);
     session!.send(book(await npcs.tables(), session!, all));
+  });
+
+  await t.test("auto-run to a kill quest: it fights, goes back when done and talks; Z ends it all", async () => {
+    const [session] = [...worldOf(app.ctx).viewers.keys()];
+    const npcs = npcOf(app.ctx);
+    const all = await quests(npcs, session!, app.ctx.db);
+    all.set(NIAS_TEST, { state: 1, progress: [3, 0, 0, 0] });
+    session!.send(book(await npcs.tables(), session!, all));
+    const go = page.locator(".lw-track.is-run");
+    const bar = page.locator(".rn-bar");
+    const fights = (): Promise<boolean> => page.evaluate(() => (globalThis as any).laxe.game.controls.autoAttacks);
+    const row = page.locator(".lw-track:not(.is-run)").first();
+    await row.waitFor();
+    if ((await row.getAttribute("aria-pressed")) !== "true") await row.click();
+    await go.click();
+    await until("the fight", fights, 120_000);
+    assert.ok(await bar.isVisible());
+    await g.key("KeyZ");
+    await until("no bar", async () => !(await bar.isVisible()));
+    assert.equal(await fights(), false);
+
+    await g.startTracker();
+    await g.drainTracker();
+    await go.click();
+    await until("the fight again", fights, 60_000);
+    await until("a talk with Nia", () => page.locator(".lw-dialogue").isVisible(), 120_000);
+    assert.deepEqual([await bar.isVisible(), await fights()], [false, false]);
+    assert.deepEqual(all.get(NIAS_TEST)?.state, 1, "handing in is left to the player");
+    assert.deepEqual((await quests(npcs, session!, app.ctx.db)).get(NIAS_TEST)?.progress.slice(0, 3), [0, 0, 0]);
+    assert.ok(near(await g.state(), ...NIA.at, 6));
+    await page.keyboard.press("Escape");
+    const now = await quests(npcs, session!, app.ctx.db);
+    now.delete(NIAS_TEST);
+    session!.send(book(await npcs.tables(), session!, now));
   });
 
   await t.test("go to the neighboring map and back", async () => {

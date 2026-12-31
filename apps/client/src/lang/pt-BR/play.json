@@ -2188,6 +2188,7 @@
     "runBlocked": "Corrida automática interrompida: algo bloqueia aqui ({x}, {y}) o caminho até {to}.",
     "runNoWay": "Corrida automática interrompida: não há caminho aberto daqui até {to}.",
     "runGateShut": "Corrida automática interrompida: o caminho para {map} não se abriu.",
-    "runDeclined": "Corrida automática interrompida: você não seguiu viagem."
+    "runDeclined": "Corrida automática interrompida: você não seguiu viagem.",
+    "runNoPrey": "Corrida automática interrompida: não há aqui nenhum monstro para enfrentar nesta missão."
   }
 }

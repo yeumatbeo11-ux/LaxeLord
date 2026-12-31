@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import type { Frame } from "@laxelore/protocol/framing.js";
 import type { Reader } from "@laxelore/protocol/reader.js";
 import type { Db } from "../../db/client.js";
+import { rated } from "../../config.js";
 import type { CharacterRow, GameSession } from "../../core/session.js";
 import { announce, questBook } from "../../core/wire.js";
 import { characterQuests } from "./schema.js";
@@ -150,8 +151,9 @@ async function completeQuest(n: NpcService, op: Op, r: Reader): Promise<Frame[]>
   for (const [itemId, count] of taken) changes.push(...(await bag.take(itemId, count)));
   out.push(...added(s, changes));
   if (changes.length) out.push(await n.charUi(op, bag));
-  c.money += q.money;
-  out.push(money(s.charId, c.money), ...(await n.gainExp(op, q.exp)));
+  const { expRate, goldRate } = n.ctx.config;
+  c.money += rated(q.money, goldRate);
+  out.push(money(s.charId, c.money), ...(await n.gainExp(op, rated(q.exp, expRate))));
   st.state = DONE;
   st.progress = [];
   await save(op, q.id, st);
@@ -204,6 +206,13 @@ async function count(n: NpcService, op: Op, tracked: (questId: number, st: Quest
     out.push(questProgress(op.s.charId, questId, block(q, st)));
   }
   return out;
+}
+
+export async function questItems(n: NpcService, s: GameSession): Promise<Frame[]> {
+  const data = await n.tables();
+  // Runs on every pick-up: no transaction without a quest to count for.
+  const collects = [...(await quests(n, s, n.ctx.db))].some(([id, st]) => st.state === ACTIVE && data.quests.get(id)?.what === QuestWhat.collect);
+  return collects ? n.transact(s, (op) => recount(n, op)) : [];
 }
 
 export async function recount(n: NpcService, op: Op, bag?: Container): Promise<Frame[]> {

@@ -140,6 +140,7 @@ export const worldTexts = {
   runNoWay: "Auto-run stopped: there is no open way to {to} from here.",
   runGateShut: "Auto-run stopped: the way to {map} did not open.",
   runDeclined: "Auto-run stopped: you did not travel on.",
+  runNoPrey: "Auto-run stopped: there is no monster to fight for this quest here.",
 };
 
 export const worldText = namespace("world", worldTexts);

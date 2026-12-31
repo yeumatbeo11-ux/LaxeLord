@@ -129,15 +129,17 @@ interface XY {
 export interface Loot {
   money: boolean;
   quest: boolean;
+  /** Auto-run fetches it for the quest: taken whatever the settings say, and from farther away. */
+  needed?: boolean;
   /** The player may pick it up. */
   mine: boolean;
   position: XY;
 }
 
 /** The loot auto goes for, the nearest to the player first; nothing beyond the radius around `from`. */
-export function wantedLoot<T extends Loot>(ground: T[], { what, within }: AutoConfig["loot"], from: XY, me: XY): T[] {
+export function wantedLoot<T extends Loot>(ground: T[], { on, what, within }: AutoConfig["loot"], from: XY, me: XY): T[] {
   const far = (at: XY, { position: p }: T): number => Math.hypot(p.x - at.x, p.y - at.y);
   return ground
-    .filter((g) => g.mine && (g.money || what === "all" || (what === "quest" && g.quest)) && far(from, g) <= LOOT_WITHIN[within])
+    .filter((g) => g.mine && (g.needed || (on && (g.money || what === "all" || (what === "quest" && g.quest)))) && far(from, g) <= LOOT_WITHIN[g.needed ? "far" : within])
     .sort((a, b) => far(me, a) - far(me, b));
 }

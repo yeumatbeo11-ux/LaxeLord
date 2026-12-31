@@ -2177,6 +2177,7 @@
     "runBlocked": "Automatisch lopen gestopt: iets blokkeert hier ({x}, {y}) de weg naar {to}.",
     "runNoWay": "Automatisch lopen gestopt: er is vanaf hier geen open weg naar {to}.",
     "runGateShut": "Automatisch lopen gestopt: de weg naar {map} ging niet open.",
-    "runDeclined": "Automatisch lopen gestopt: je bent niet verder gereisd."
+    "runDeclined": "Automatisch lopen gestopt: je bent niet verder gereisd.",
+    "runNoPrey": "Automatisch lopen gestopt: er is hier geen monster om voor deze quest te bevechten."
   }
 }

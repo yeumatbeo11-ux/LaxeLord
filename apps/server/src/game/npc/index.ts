@@ -5,7 +5,7 @@ import type { GameSession } from "../../core/session.js";
 import type { MonsterObject } from "../world/index.js";
 import { Box } from "./bag.js";
 import { QuestWhat } from "./data.js";
-import { REFUSED, abandon, accept, advance, complete, quests, recount, book } from "./quests.js";
+import { REFUSED, abandon, accept, advance, complete, questItems, quests, book } from "./quests.js";
 import { npcOf, type NpcService } from "./service.js";
 import { ItemError, buy, buyBack, refuse, repair, sell } from "./shop.js";
 import { SkillError, learn } from "./skills.js";
@@ -61,13 +61,15 @@ export function register(ctx: ServerContext): void {
     if (!s.char) return false;
     const refusedItem = () => refuse(s, ItemError.cannotSell);
     const refusedQuest = () => processEcho(s.charId, r.frame.body, REFUSED);
+    // Handing over or getting items for one quest may change the count of another.
+    const quest = async (work: () => Promise<Frame[]>): Promise<true> => (await reply(s, work, refusedQuest)) && bagChanged(ctx, s);
     switch (r.u32(20)) {
       case Process.accept:
-        return reply(s, () => accept(n, s, r), refusedQuest);
+        return quest(() => accept(n, s, r));
       case Process.complete:
-        return reply(s, () => complete(n, s, r), refusedQuest);
+        return quest(() => complete(n, s, r));
       case Process.abandon:
-        return reply(s, () => abandon(n, s, r), refusedQuest);
+        return quest(() => abandon(n, s, r));
       case Process.buyBack:
         return reply(s, () => buyBack(n, s, r.u32(48), r.u32(88), r.u32(92)), refusedItem);
       case Process.repairAll:
@@ -118,4 +120,5 @@ function watchKills(n: NpcService): void {
 export const questKill = (n: NpcService, s: GameSession, monsterId: number): Promise<Frame[]> =>
   advance(n, s, [QuestWhat.kill, QuestWhat.killAll], monsterId);
 
-export const questItems = (n: NpcService, s: GameSession): Promise<Frame[]> => n.transact(s, (op) => recount(n, op));
+/** To call after the bag changed outside this domain. The change itself is done, so a failure here is only logged. */
+export const bagChanged = (ctx: ServerContext, s: GameSession): Promise<true> => reply(s, () => questItems(npcOf(ctx), s));

@@ -32,7 +32,7 @@ export interface Leg {
   way: RunWay | null;
 }
 
-export type RunEnd = "talk" | "there" | "blocked" | "noWay" | "gateShut" | "noGold" | "declined" | "nobody";
+export type RunEnd = "talk" | "there" | "noPrey" | "bagFull" | "blocked" | "noWay" | "gateShut" | "noGold" | "declined" | "nobody";
 
 export interface AutoRunDeps {
   /** The guide of the quest, or null when the player no longer follows it. */
@@ -52,6 +52,12 @@ export interface AutoRunDeps {
   offer(way: RunWay): boolean;
   /** That window is open, or the journey has begun. */
   offered(way: RunWay): boolean;
+  /** Turns auto attack for the quest on or off; false when fighting does not win the quest. */
+  hunt(on: boolean): boolean;
+  /** Auto attack has nothing in hand. */
+  idle(): boolean;
+  /** Where the living monsters for the quest are, the nearest first. */
+  prey(): Spot[];
   ended(why: RunEnd, guide: RunGuide, leg: Leg | null): void;
 }
 
@@ -65,6 +71,11 @@ const GATE_AGAIN_MS = 500;
 const GATE_WAIT_MS = 45_000;
 const GATE_BEFORE = 2;
 const GATE_BEYOND = -18;
+/** Idle for this long, it goes to a monster that auto attack does not reach from here. */
+const PREY_AFTER_MS = 3000;
+const PREY_NEAR = 6;
+/** Without a blow of the player for this long the hunt ends. Fallen monsters are back sooner. */
+const NO_PREY_MS = 45_000;
 
 const far = (a: Spot, b: Spot): number => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -103,23 +114,43 @@ export function sidestep(me: Spot, ahead: Spot, walkable: (x: number, y: number)
   return null;
 }
 
-/** Walks the way of the guide, leg by leg; paying is left to the player. */
+/** Walks the way of the guide, leg by leg, and fights where the quest asks for it; paying is left to the player. */
 export class AutoRun {
   questId = 0;
   leg: Leg | null = null;
-  #phase: "walk" | "gate" | "offer" = "walk";
+  #phase: "walk" | "gate" | "offer" | "hunt" = "walk";
   #path: Spot[] = [];
   #sidestepped = false;
   #aside = false;
   #mark: { at: Spot; since: number } | null = null;
   #gateSince = 0;
   #gateTried = 0;
+  #struck = 0;
+  #idleSince = 0;
+  #preyTried = 0;
 
   constructor(readonly deps: AutoRunDeps) {}
 
   /** It waits for the player's answer in a window. */
   get asks(): boolean {
     return this.questId !== 0 && this.#phase === "offer";
+  }
+
+  /** Auto attack fights for the quest. */
+  get hunting(): boolean {
+    return this.questId !== 0 && this.#phase === "hunt";
+  }
+
+  /** The player hit something. */
+  struck(now: number): void {
+    this.#struck = now;
+    this.#preyTried = 0;
+  }
+
+  /** The bag has no room for what the quest asks for. */
+  full(): void {
+    const guide = this.deps.guide(this.questId);
+    if (guide && this.hunting) this.#end("bagFull", guide);
   }
 
   start(questId: number): void {
@@ -131,6 +162,14 @@ export class AutoRun {
     this.questId = 0;
     this.leg = null;
     this.#path = [];
+    this.#calm();
+  }
+
+  /** The phase changes first: auto attack that ends during a hunt ends the run. */
+  #calm(): void {
+    if (this.#phase !== "hunt") return;
+    this.#phase = "walk";
+    this.deps.hunt(false);
   }
 
   frame(now: number): void {
@@ -148,6 +187,7 @@ export class AutoRun {
       const leg = nextLeg(guide, map, me);
       if (!leg) return this.#end("noWay", guide);
       this.leg = leg;
+      this.#calm();
       this.#phase = "walk";
       this.#sidestepped = this.#aside = false;
       this.#mark = null;
@@ -166,7 +206,8 @@ export class AutoRun {
         const gate = gateOf(leg.way!);
         deps.walkTo(gate ? gateFront(gate, GATE_BEYOND) : leg.at, () => undefined);
       }
-    } else if (deps.held() || !this.#mark || far(me, this.#mark.at) > PROGRESS_TILES) this.#mark = { at: me, since: now };
+    } else if (this.#phase === "hunt") this.#hunt(me, guide, now);
+    else if (deps.held() || !this.#mark || far(me, this.#mark.at) > PROGRESS_TILES) this.#mark = { at: me, since: now };
     else if (now - this.#mark.since > STUCK_MS) {
       const aside = this.#sidestepped ? null : sidestep(me, this.#path[0] ?? leg.at, deps.walkable);
       if (!aside) return this.#end("blocked", guide);
@@ -181,6 +222,19 @@ export class AutoRun {
         this.#setOut(me, guide, now);
       } else this.#arrive(guide, now);
     }
+  }
+
+  #hunt(me: Spot, guide: RunGuide, now: number): void {
+    const { deps } = this;
+    if (now - this.#struck > NO_PREY_MS) return this.#end("noPrey", guide);
+    if (!deps.idle()) this.#idleSince = now;
+    if (now - this.#idleSince < PREY_AFTER_MS) return;
+    this.#idleSince = now;
+    const prey = deps.prey();
+    // The nearest may be out of reach: the next try is for the one behind it.
+    const at = prey[this.#preyTried++ % prey.length];
+    this.#path = (at && deps.path(me, at, PREY_NEAR)) ?? [];
+    if (this.#path.length) this.#walk();
   }
 
   #setOut(me: Spot, guide: RunGuide, now: number): void {
@@ -203,8 +257,14 @@ export class AutoRun {
   #arrive(guide: RunGuide, now: number): void {
     const { kind, way } = this.leg!;
     if (kind === "npc") this.#end("talk", guide);
-    else if (kind === "area") this.#end("there", guide);
-    else if (kind === "gate") {
+    else if (kind === "area") {
+      this.#phase = "hunt";
+      this.#struck = this.#idleSince = now;
+      this.#preyTried = 0;
+      if (this.deps.hunt(true)) return;
+      this.#phase = "walk";
+      this.#end("there", guide);
+    } else if (kind === "gate") {
       this.#phase = "gate";
       this.#gateSince = now;
       this.#gateTried = 0;

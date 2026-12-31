@@ -4,6 +4,7 @@ import type { ItemSlot } from "@laxelore/protocol/item-codec.js";
 import type { Db } from "../../db/client.js";
 import type { GameSession } from "../../core/session.js";
 import { Box, type Container } from "./bag.js";
+import { recount } from "./quests.js";
 import { characterStorage } from "./schema.js";
 import { own, type NpcService } from "./service.js";
 import { ItemError, refuse } from "./shop.js";
@@ -57,7 +58,9 @@ export async function moveStored(n: NpcService, s: GameSession, from: ItemSlot, 
       c.money -= fee;
       out.push(money(s.charId, c.money));
     }
-    out.push(await n.charUi(op, from.container === Box.bag ? src : to.container === Box.bag ? dst : undefined));
+    const bag = from.container === Box.bag ? src : to.container === Box.bag ? dst : undefined;
+    out.push(await n.charUi(op, bag));
+    if (bag) out.push(...(await recount(n, op, bag)));
     return out;
   });
 }
