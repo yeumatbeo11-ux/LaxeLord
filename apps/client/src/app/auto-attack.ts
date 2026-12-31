@@ -24,6 +24,12 @@ export const CAST_AGAIN_MS = 3_000;
 /** The same for a buff: no other target will make it work. */
 export const BUFF_AGAIN_MS = 15_000;
 
+/** Purification and Recovery by their base id, and the effects each takes away: CURES of the server's combat/status.ts. */
+export const CURES: Readonly<Record<number, readonly number[]>> = {
+  905: [16040, 16050, 16060, 16090, 16100],
+  906: [16030, 16070, 16080, 16110],
+};
+
 export interface MarkedSkill {
   /** The skill's kind of target in the game data; only skills against enemies are cast. */
   target: string | undefined;

@@ -428,3 +428,9 @@ Task 2 of `prompt/MAP-PORTAL-TASK.md`. All NEW content, not original game data.
 - `game/duels/`, table `duel_records` (migration 0008); no bets; guild cap stays
   10. New JSON type "tag" inside message 48211. Outsiders can still heal a
   duellist. Not seen in a browser.
+
+### M4 status effects — done
+- `game/combat/status.ts`: stun, slow, poison, stealth, barriers, cleanse,
+  reflect, invulnerable and HP-cost skills (16150 read as flat HP, NEW). Bosses
+  immune to hard control. Not seen in a browser. Not done: gauge skills,
+  multi-hit, ignore-defense, life steal.

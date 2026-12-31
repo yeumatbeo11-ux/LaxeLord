@@ -224,6 +224,7 @@ export class DuelService {
 
   private setVitals(s: GameSession, hp: number, mp: number): void {
     const combat = combatOf(this.ctx);
+    combat.cleanse(s);
     combat.setVitals(s, hp, mp);
     const p = worldOf(this.ctx).playerOf(s);
     const c = s.char!;

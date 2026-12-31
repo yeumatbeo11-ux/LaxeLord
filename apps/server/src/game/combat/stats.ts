@@ -6,6 +6,7 @@ import { Container, loadItems } from "../../core/characters.js";
 import { ENHANCED_EFFECTS, itemData, type Effect } from "../items/data.js";
 import type { Buff } from "../world/objects.js";
 import { worldOf } from "../world/service.js";
+import { STATUSES } from "./status.js";
 
 export interface Bonus {
   stats: [number, number, number, number, number];
@@ -42,6 +43,7 @@ export const Percent = {
   damageReduction: 10150,
   combo: 10151,
   attackSpeed: 10160,
+  moveSpeed: 10170,
   maxHp: 10190,
   maxMp: 10200,
   hpRegen: 10210,
@@ -84,7 +86,7 @@ const table = (ctx: ServerContext): Map<number, Bonus> => {
 
 const buffs = new WeakMap<ServerContext, Map<number, Map<number, Buff>>>();
 
-/** The character's timed stat effects by effect id. Kept while it is offline, where nothing removes the ones that end. */
+/** The character's timed stat effects and statuses by effect id. Kept while it is offline, where nothing removes the ones that end. */
 export function buffsOf(ctx: ServerContext, charId: number): Map<number, Buff> {
   let all = buffs.get(ctx);
   if (!all) buffs.set(ctx, (all = new Map()));
@@ -176,7 +178,7 @@ function add(b: Bonus, e: Effect): boolean {
   }
 }
 
-export const isBuff = (e: Effect): boolean => e.ms > 0 && add(emptyBonus(), e);
+export const isBuff = (e: Effect): boolean => e.ms > 0 && (STATUSES.has(e.id) || add(emptyBonus(), e));
 
 export function dropBonus(ctx: ServerContext, charId: number): void {
   table(ctx).delete(charId);
@@ -200,7 +202,7 @@ export function derive(c: StatsSource, b: Bonus): DerivedStats {
     magicAttack: [more(magic + b.magic[0], Percent.magicAttack), more(magic + b.magic[1], Percent.magicAttack)],
     defense: more(Math.floor(con / 4) + b.defense + b.physicalDefense, Percent.defense, Percent.physicalDefense),
     magicDefense: more(Math.floor(wis * 0.4) + b.defense, Percent.defense),
-    moveSpeed: 65 + b.moveSpeed,
+    moveSpeed: more(65 + b.moveSpeed, Percent.moveSpeed),
     attackSpeed: raised(b.attackMs || 1450, -percentOf(b, Percent.attackSpeed)),
     maxHp: more(con * 10 + str * 3 + up * 16 + b.maxHp, Percent.maxHp),
     maxMp: more(int * 2 + wis * 4 + up * 5 + b.maxMp, Percent.maxMp),

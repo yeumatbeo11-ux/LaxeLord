@@ -57,6 +57,8 @@ export function register(ctx: ServerContext): void {
     if (![to.x, to.y, at.x, at.y].every(Number.isFinite) || !here.inside(at) || !here.inside(to)) return;
     const now = w.now();
     const p = v.player;
+    // Its client stands still by itself; what it walked before it knew is within the slack afterwards.
+    if (p.rooted(now)) return;
     if (!p.claim(to, now, at)) return w.putBack(v, at, now);
     here.resector(p, now);
     if (s.char) Object.assign(s.char, { x: at.x, y: at.y });

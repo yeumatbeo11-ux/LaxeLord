@@ -245,9 +245,22 @@ test("haste: client and server take the new speed at once", async () => {
   assert.equal(body.speed, (6.5 * CELL) / 1000);
 });
 
-test("a skill paid for with HP gives nothing while that price has no rule", async () => {
+test("Ill Omen costs its HP and is refused without it; Bloodthirsty Roar drains HP while it lasts, but not the last", async () => {
   const p = await player(HP_TO_MP, RAGE);
-  const was = stats(p);
-  for (const code of [HP_TO_MP, RAGE]) assert.deepEqual(effects(await cast(p, code, p.id)), []);
-  assert.deepEqual([stats(p), p.s.char!.hp], [was, 188]);
+  combat().setVitals(p.s, 188, 46);
+  await cast(p, HP_TO_MP, p.id);
+  assert.deepEqual([p.s.char!.hp, p.s.char!.mp], [128, 46]);
+  combat().setVitals(p.s, 60, 0);
+  assert.equal(errorOf(await cast(p, HP_TO_MP, p.id)), 125);
+  assert.equal(p.s.char!.hp, 60);
+
+  const { meleeAttack } = stats(p);
+  assert.equal(effects(await cast(p, RAGE, p.id)).length, 3);
+  assert.equal(stats(p).meleeAttack[0], meleeAttack[0] + 10);
+  combat().fighter(p.s)!.nextRegen = Infinity;
+  combat().tick(world().now() + 5000);
+  assert.equal(p.s.char!.hp, 50);
+  combat().tick(world().now() + MINUTE);
+  assert.equal(p.s.char!.hp, 1);
+  assert.equal(stats(p).meleeAttack[0], meleeAttack[0]);
 });

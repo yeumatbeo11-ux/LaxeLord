@@ -321,6 +321,12 @@ export class WorldService {
     this.emitMove(o, now);
   }
 
+  halt(o: MapObject, now: number): void {
+    if (!o.moving(now)) return;
+    o.moveTo(o.at(now), now);
+    this.emitMove(o, now);
+  }
+
   chase(m: MonsterObject, target: MapObject, reach = 1.5 * CELL): void {
     if (m.dead || m.mapId !== target.mapId) return;
     m.target = target;

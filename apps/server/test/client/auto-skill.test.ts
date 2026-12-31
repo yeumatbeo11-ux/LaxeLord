@@ -10,7 +10,8 @@ const { Controls } = await import(controlsFile);
 const SMASH = 2000;
 const CLEAVE = 2010;
 const SHIELD = 3000;
-const TARGETS: Record<number, string> = { [SMASH]: "enemy", [CLEAVE]: "area", [SHIELD]: "self" };
+const PURIFY = 9050;
+const TARGETS: Record<number, string> = { [SMASH]: "enemy", [CLEAVE]: "area", [SHIELD]: "self", [PURIFY]: "ally" };
 
 function fighting(target: { kind: string; alive: boolean; templateId?: number } = { kind: "monster", alive: true }, saved: unknown = { actives: [SMASH / 10] }) {
   const intents: string[] = [];
@@ -20,7 +21,7 @@ function fighting(target: { kind: string; alive: boolean; templateId?: number } 
   const cooldownEndsMs = new Map<number, number>();
   const deps = {
     sim: {
-      self: { id: 1, targetId: 7, cooldownEndsMs, blocks: { curMp: 10 } },
+      self: { id: 1, targetId: 7, cooldownEndsMs, blocks: { curMp: 10 }, effects: [] as { id: number }[] },
       me: { entity: {} },
       timeMs: 0,
       known: (_me: unknown, code: number) => ({ code, target: TARGETS[code], costMp: 5 }),
@@ -41,7 +42,7 @@ function fighting(target: { kind: string; alive: boolean; templateId?: number } 
     host: { get busy() { return state.busy; }, get prey() { return state.prey; }, auto, autoLoot: () => state.loot, autoPotion() {}, useQuick: () => SMASH, stopWork: (auto?: boolean) => void state.stops.push(auto === true), autoAttack() {}, duelOpponent: null },
     camera: {},
   };
-  return { controls: new Controls(deps), intents, casts, auto, state, cooldownEndsMs };
+  return { controls: new Controls(deps), intents, casts, auto, state, cooldownEndsMs, effects: deps.sim.self.effects };
 }
 
 test("a refused skill is not cast again until later, says nothing, and stays marked", () => {
@@ -118,6 +119,20 @@ test("a buff is cast again only after its seconds, and rests longer after a refu
   assert.deepEqual(refused.casts, [SHIELD]);
   refused.controls.fight(performance.now() + BUFF_AGAIN_MS + 1000);
   assert.deepEqual(refused.casts, [SHIELD, SHIELD]);
+});
+
+test("a cure is cast only against what it cures, and then without waiting for its seconds", () => {
+  const { controls, casts, effects } = fighting({ kind: "npc", alive: true }, { buffs: { [PURIFY / 10]: 600 } });
+  const at = performance.now();
+  controls.autoAttack(true);
+  controls.fight(at);
+  effects.push({ id: 16080 });
+  controls.fight(at + LOOK_EVERY_MS);
+  assert.deepEqual(casts, [], "Recovery is for a stun");
+  effects.push({ id: 16040 });
+  controls.fight(at + 2 * LOOK_EVERY_MS);
+  controls.fight(at + 3 * LOOK_EVERY_MS);
+  assert.deepEqual(casts, [PURIFY, PURIFY]);
 });
 
 test("loot comes before the next monster, but not while one strikes the player", () => {

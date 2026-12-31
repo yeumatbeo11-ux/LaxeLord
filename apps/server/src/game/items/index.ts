@@ -125,6 +125,7 @@ export function register(ctx: ServerContext): void {
     };
     const fighter = combat.fighter(s);
     if (!fighter || fighter.dead) return reply(Err.cannot);
+    if (w.playerOf(s)?.stunned(w.now())) return reply(Err.notNow);
     const inv = await open(s);
     const slot = Math.round(r.f32(32));
     const item = inv.valid(Box.bag, slot) ? inv.item(Box.bag, slot) : null;

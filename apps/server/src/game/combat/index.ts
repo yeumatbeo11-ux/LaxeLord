@@ -7,7 +7,7 @@ import type { ServerContext } from "../../core/context.js";
 import type { GameSession } from "../../core/session.js";
 import { errorCode } from "../../core/wire.js";
 import type { Effect } from "../items/data.js";
-import { CELL, MonsterObject } from "../world/objects.js";
+import { CELL, MonsterObject, PlayerObject } from "../world/objects.js";
 import { worldOf } from "../world/service.js";
 import { amountOf, combatOf, untouched, Effects, GAUGE_MAX, GAUGE_STEP, REACH_SLACK, type CombatService, type Fighter } from "./service.js";
 import { LEAP_SKILLS } from "./data.js";
@@ -91,12 +91,14 @@ async function attack(combat: CombatService, s: GameSession, r: Reader, f: Frame
     return true;
   };
   if (fighter.dead) return refuse(Err.cannot);
+  if (p.stunned(now)) return refuse(Err.notNow);
   const d = combat.derived(s);
   const code = r.u32(16);
   let extra = 0;
   let rangeCells = d.weaponRange;
   let magic = false;
   let harmless = false;
+  let effects: Effect[] = [];
   if (skill) {
     const info = (await combat.data()).skills.get(code);
     if (!info || info.passive || !c.skills.includes(code)) return refuse(Err.cannot);
@@ -113,6 +115,7 @@ async function attack(combat: CombatService, s: GameSession, r: Reader, f: Frame
     // An area is around the caster, as the client picks its targets.
     if (info.target === "area") rangeCells = info.areaCells;
     else if (info.rangeCells > 0) rangeCells = info.rangeCells;
+    effects = info.effects;
     const [lo, hi] = combat.weaponAttack(s);
     for (const e of info.effects) if (DAMAGE_EFFECTS.has(e.id)) extra += e.p0 === 1 ? e.p1 : Math.round((((lo + hi) / 2) * e.p1) / 100);
     magic = c.classId % 8 === 7 || c.classId % 8 === 0;
@@ -127,21 +130,25 @@ async function attack(combat: CombatService, s: GameSession, r: Reader, f: Frame
   const reach = (Math.max(rangeCells, 1) + REACH_SLACK) * CELL;
   const results: TargetResult[] = [];
   const hits: MonsterObject[] = [];
+  const landed: [MonsterObject | PlayerObject, number][] = [];
   for (const id of targetIds(r)) {
     const o = combat.w.object(id);
     if (!o || o.mapId !== p.mapId) continue;
     const at = o.at(now);
-    if (harmless || Math.hypot(at.x - here.x, at.y - here.y) > reach) {
+    if (Math.hypot(at.x - here.x, at.y - here.y) > reach) {
       results.push(untouched(o));
       continue;
     }
-    const res = combat.hit(s, o, extra, magic, !skill);
+    const res = harmless ? untouched(o) : combat.hit(s, o, extra, magic, !skill);
     results.push(res);
-    if (o instanceof MonsterObject && res.outcome !== Outcome.none) hits.push(o);
+    if (o instanceof MonsterObject && !o.dead && (harmless || res.outcome !== Outcome.none)) hits.push(o);
+    if ((o instanceof MonsterObject || o instanceof PlayerObject) && (harmless || res.value > 0)) landed.push([o, res.value]);
   }
   if (!results.length && targetIds(r).length) return refuse(Err.gone);
   if (skill && results.length && LEAP_SKILLS.has(Math.floor(code / 10))) p.allowLeap(rangeCells * CELL, now + LEAP_MS);
-  return reply(combat, s, f, results, fighter, hits.length > 0, hits);
+  return reply(combat, s, f, results, fighter, hits.length > 0, hits, () => {
+    for (const [o, value] of landed) combat.landed(s, o, value, effects, now);
+  });
 }
 
 async function reply(
@@ -152,13 +159,16 @@ async function reply(
   fighter: Fighter,
   landed: boolean,
   hits: MonsterObject[] = [],
+  told: () => void = () => {},
 ): Promise<true> {
   const c = s.char!;
   const p = combat.w.playerOf(s)!;
   combat.w.emit(p, attackReply(f, 0, c.hp, c.mp, results), { self: true });
+  const killed = hits.filter((m) => m.hp <= 0);
+  told();
   for (const m of hits) if (m.hp > 0) combat.provoke(m, p);
   // All at once: one that waited for the others' exp and drops could be killed, and paid for, again.
-  await Promise.all(hits.filter((m) => m.hp <= 0).map((m) => combat.killed(s, m)));
+  await Promise.all(killed.map((m) => combat.killed(s, m)));
   if (landed && fighter.gauge < GAUGE_MAX) {
     fighter.gauge = Math.min(GAUGE_MAX, fighter.gauge + GAUGE_STEP);
     s.send(gaugeFrame(c.id, fighter.gauge));

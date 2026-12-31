@@ -5,7 +5,7 @@ import type { GameSession } from "../../core/session.js";
 import { announce, changeMotion, hpMp } from "../../core/wire.js";
 import { worldOf, type WorldService } from "../world/service.js";
 import { spaceGatesOf } from "../world/space-gates.js";
-import { CELL, MonsterObject, PlayerObject, type Buff, type MapObject } from "../world/objects.js";
+import { CELL, HOLDS, MonsterObject, PlayerObject, type Buff, type MapObject } from "../world/objects.js";
 import { dieFrame } from "../world/wire.js";
 import { GOLD, type Effect } from "../items/data.js";
 import { weightOf } from "../items/inventory.js";
@@ -14,6 +14,7 @@ import { BOSS_ATTACK, BOSS_TIMES, customMonsters, isBoss, levelDrops } from "../
 import { EACH_PERCENT, partyOf } from "../party/index.js";
 import { LOOK_EVERY, TOO_STRONG, TURN_AT, TURN_EVERY, aggroCells } from "./aggro.js";
 import { Percent, bonusOf, buffsOf, isBuff, loadBonus, percentOf, raised } from "./stats.js";
+import { BOSS_RESISTS, CURES, DRAIN_EVERY, FIRST_CHANCE, Status, amountNow, barrierBurn, barrierChill, clumsiness, drainOf, nextDrain } from "./status.js";
 import { combatData, type CombatData, type SkillInfo } from "./data.js";
 import {
   EffectOp,
@@ -22,14 +23,16 @@ import {
   effectFrame,
   expFrame,
   gaugeFrame,
+  injuryFrame,
   levelFrame,
   monsterAttack,
+  resistedFrame,
   resurrectFrame,
   skillBookFrame,
   type TargetResult,
 } from "./wire.js";
 
-export const Effects = { arrival: 19990, restoreHp: 11000, hpOverTime: 11001, restoreMp: 11010, mpOverTime: 11011, teleport: 11100, hpLoss: 16150 } as const;
+export const Effects = { arrival: 19990, restoreHp: 11000, hpOverTime: 11001, restoreMp: 11010, mpOverTime: 11011, teleport: 11100 } as const;
 export const ARRIVAL_MS = 3000;
 export const GAUGE_STEP = 12;
 export const GAUGE_MAX = 3000;
@@ -68,7 +71,7 @@ export class Fighter {
   nextRegen = 0;
   overTime: OverTime[] = [];
   readonly effects = new Map<number, { effect: Effect; until: number }>();
-  /** Stat effects by effect id; they outlast the session. */
+  /** Stat effects and statuses by effect id; they outlast the session. */
   readonly buffs: Map<number, Buff>;
   protectedUntil = 0;
   /** The map it is on, and until when it is new there: no monster attacks it first. */
@@ -86,12 +89,17 @@ export class Fighter {
   }
 }
 
+/** What fights and can be fought. */
+type Body = PlayerObject | MonsterObject;
+
 export class CombatService {
   readonly ctx: ServerContext;
   readonly w: WorldService;
   readonly fighters = new Map<GameSession, Fighter>();
   private readonly monsterNext = new Map<number, number>();
   private readonly gauges = new Map<number, number>();
+  /** Those with a status. */
+  private readonly afflicted = new Set<MonsterObject>();
   private nextLook = 0;
   rng: () => number = Math.random;
   /** Whether `s` may hurt that player now; only a running duel says yes. */
@@ -112,6 +120,9 @@ export class CombatService {
   }
 
   acted(s: GameSession, act: CombatAct): void {
+    const p = this.w.playerOf(s);
+    // NEW: a blow, given or taken, ends stealth.
+    if (act !== "help" && p?.has(Status.stealth, this.w.now())) this.end(p, this.w.now(), (b) => b.effect.id === Status.stealth);
     for (const fn of this.onAct) fn(s, act);
   }
 
@@ -161,7 +172,7 @@ export class CombatService {
     if (send) s.send(hpMp(c.id, c.hp, c.mp, d.maxHp, d.maxMp));
   }
 
-  addEffect(s: GameSession, e: Effect, now = this.w.now()): void {
+  addEffect(s: GameSession, e: Effect, now = this.w.now(), by?: GameSession): void {
     const f = this.fighters.get(s);
     const c = s.char;
     if (!f || !c) return;
@@ -171,8 +182,12 @@ export class CombatService {
     if (e.id === Effects.restoreMp) return this.setVitals(s, c.hp, c.mp + amount(d.maxMp));
     if (isBuff(e)) {
       const op = f.buffs.has(e.id) ? EffectOp.refreshed : EffectOp.added;
-      f.buffs.set(e.id, { effect: e, until: now + e.ms });
-      return this.statsChanged(s, [effectFrame(c.id, op, e, e.ms)], now);
+      f.buffs.set(e.id, { effect: e, until: now + e.ms, next: nextDrain(f.buffs.get(e.id), now), by });
+      this.statsChanged(s, [effectFrame(c.id, op, e, e.ms)], now);
+      const p = this.w.playerOf(s);
+      if (p?.rooted(now)) this.w.halt(p, now);
+      if (p && e.id === Status.stealth) this.lostSight(p, now);
+      return;
     }
     const had = f.effects.has(e.id);
     if (e.ms > 0) f.effects.set(e.id, { effect: e, until: now + e.ms });
@@ -190,6 +205,116 @@ export class CombatService {
     if (!over.length) return;
     for (const { effect } of over) f.buffs.delete(effect.id);
     this.statsChanged(f.s, over.map(({ effect }) => effectFrame(f.s.charId, EffectOp.removed, effect, 0)), now);
+  }
+
+  /** The same for monsters and players. */
+  private end(o: Body, now: number, ends: (b: Buff) => boolean): void {
+    if (o instanceof PlayerObject) {
+      const f = this.fighters.get(o.session);
+      if (f) this.endBuffs(f, now, ends);
+      return;
+    }
+    const over = [...o.buffs.values()].filter(ends);
+    if (!over.length) return;
+    for (const { effect } of over) o.buffs.delete(effect.id);
+    this.w.emit(o, over.map(({ effect }) => effectFrame(o.id, EffectOp.removed, effect, 0)));
+    this.paceOf(o, now);
+  }
+
+  private paceOf(m: MonsterObject, now: number): void {
+    const speed = raised(m.pace, amountNow(m, Status.moveSpeed, now));
+    if (speed === m.moveSpeed) return;
+    m.setMoveSpeed(speed, now);
+    this.w.emit(m, changeMotion(m.id, SPEED_ONLY, speed, m.attackSpeed));
+  }
+
+  /** Takes away what enemies did to the player: what the cure is good for, or everything. */
+  cleanse(s: GameSession, cures?: ReadonlySet<number>, now = this.w.now()): void {
+    const f = this.fighters.get(s);
+    if (f) this.endBuffs(f, now, (b) => b.by !== undefined && (!cures || cures.has(b.effect.id)));
+  }
+
+  private canHurt(s: GameSession, o: Body): boolean {
+    return o instanceof PlayerObject ? this.mayHurt(s, o.session) : !o.dead && o.hp > 0 && this.fighters.has(s);
+  }
+
+  private inflict(by: GameSession, o: Body, e: Effect, now: number): void {
+    if (!isBuff(e) || !this.canHurt(by, o)) return;
+    const immune = o.has(Status.invulnerable, now) || (o instanceof MonsterObject && isBoss(o.templateId) && BOSS_RESISTS.has(e.id));
+    if (immune || (e.id >= FIRST_CHANCE && !this.chance(e.p1))) {
+      return this.w.emit(o, resistedFrame(o.id, e.id, immune ? 0 : 100), { self: true });
+    }
+    if (o instanceof PlayerObject) return this.addEffect(o.session, e, now, by);
+    const op = o.buffs.has(e.id) ? EffectOp.refreshed : EffectOp.added;
+    o.buffs.set(e.id, { effect: e, until: now + e.ms, next: nextDrain(o.buffs.get(e.id), now), by });
+    this.afflicted.add(o);
+    this.w.emit(o, effectFrame(o.id, op, e, e.ms));
+    if (HOLDS.includes(e.id)) this.w.halt(o, now);
+    this.paceOf(o, now);
+  }
+
+  /** What comes with a player's blow. After its frame: the client keeps these until it shows the blow. */
+  landed(s: GameSession, o: Body, value: number, effects: Effect[], now: number): void {
+    const p = this.w.playerOf(s);
+    if (!p || !this.canHurt(s, o)) return;
+    this.struck(p, o, value, now);
+    for (const e of effects) this.inflict(s, o, e, now);
+  }
+
+  private struck(from: Body, o: Body, value: number, now: number): void {
+    if (value <= 0) return;
+    this.end(o, now, (b) => b.effect.id === Status.sleep);
+    if (!(o instanceof PlayerObject)) return;
+    for (const { effect: e, until } of [...o.buffs.values()]) {
+      if (now >= until) continue;
+      if (e.id === Status.reflect) this.injure(from, o.session, Math.round((value * e.p1) / 100), now);
+      else if (e.id === Status.fireBarrier && this.chance(e.p1)) this.inflict(o.session, from, barrierBurn(e), now);
+      else if (e.id === Status.iceBarrier) this.inflict(o.session, from, barrierChill(e), now);
+    }
+  }
+
+  /** Damage that is no blow. It leaves a player 1 HP: only a duel opponent or a skill of its own can do it to one. */
+  private injure(o: Body, by: GameSession | undefined, amount: number, now: number): void {
+    if ((by && !this.canHurt(by, o)) || o.has(Status.invulnerable, now)) return;
+    if (o instanceof PlayerObject) {
+      const c = o.session.char;
+      const value = Math.min(amount, (c?.hp ?? 0) - 1);
+      if (!c || value < 1) return;
+      this.setVitals(o.session, c.hp - value, c.mp, false);
+      this.w.emit(o, injuryFrame(o.id, value, c.hp, c.mp), { self: true });
+      if (by) this.acted(o.session, "hurt");
+    } else {
+      // Taken off the map without dying, as by a GM.
+      if (!by || amount < 1 || this.w.loaded(o.mapId)?.objects.get(o.id) !== o) return;
+      const value = this.wound(by, o, amount);
+      this.w.emit(o, injuryFrame(o.id, value, o.hp, o.mp));
+      if (o.hp === 0) this.killed(by, o, now).catch((e: unknown) => console.error("[combat] kill without a blow:", e));
+    }
+    this.end(o, now, (b) => b.effect.id === Status.sleep);
+  }
+
+  /** Takes the HP and remembers who did it; returns how much it was. */
+  private wound(s: GameSession, m: MonsterObject, amount: number): number {
+    const value = Math.min(amount, m.hp);
+    m.hp -= value;
+    const by = this.w.playerOf(s);
+    if (by) m.hurt.set(by, (m.hurt.get(by) ?? 0) + value);
+    return value;
+  }
+
+  private drain(o: Body, now: number): void {
+    for (const b of [...o.buffs.values()]) {
+      const each = drainOf(b.effect);
+      if (!each) continue;
+      const amount = b.by && o instanceof PlayerObject ? Math.max(1, Math.round(each * PLAYER_DAMAGE)) : each;
+      // The 1 ms makes up for rounding, or the last one could be missed.
+      for (; b.next <= Math.min(now, b.until) + 1; b.next += DRAIN_EVERY) this.injure(o, b.by, amount, now);
+    }
+  }
+
+  /** Whoever is after the player gives up. */
+  private lostSight(p: PlayerObject, now: number): void {
+    for (const o of this.w.loaded(p.mapId)?.objects.values() ?? []) if (o instanceof MonsterObject && o.target === p) this.w.release(o, now);
   }
 
   /** Shows the frames to everybody who sees the player, and what the change makes of its stats. */
@@ -235,19 +360,26 @@ export class CombatService {
     if (info.target === "dead") {
       const f = this.fighters.get(s);
       if (!f || !s.char) return;
-      // The client asks its player and answers with the same message. Sacrifice's price in HP is not taken: it has no rule yet.
+      // The client asks its player and answers with the same message.
       f.riseOffer = { casterId, effects: info.effects };
       return s.send(resurrectFrame(s.char.id, 3, 0, s.char.mp, s.char.exp, s.char.mapId, casterId));
     }
-    // Its price in HP has no rule yet, and without it the skill would be free.
-    if (info.effects.some((e) => e.id === Effects.hpLoss)) return;
-    for (const e of info.effects) if (isBuff(e) || RESTORES.has(e.id)) this.addEffect(s, e, now);
+    for (const e of info.effects) {
+      const cures = CURES[e.id];
+      if (cures) this.cleanse(s, cures, now);
+      else if (isBuff(e) || RESTORES.has(e.id)) this.addEffect(s, e, now);
+    }
   }
 
   tick(now: number): void {
     if (now >= this.nextLook) {
       this.nextLook = now + LOOK_EVERY;
       for (const f of this.fighters.values()) this.lookAround(f, now);
+    }
+    for (const m of this.afflicted) {
+      this.drain(m, now);
+      if (!m.dead) this.end(m, now, (b) => now >= b.until);
+      if (m.dead || !m.buffs.size) this.afflicted.delete(m);
     }
     for (const f of this.fighters.values()) {
       const c = f.s.char;
@@ -257,6 +389,8 @@ export class CombatService {
         f.effects.delete(id);
         f.s.send(effectFrame(c.id, EffectOp.removed, effect, 0));
       }
+      const p = this.w.playerOf(f.s);
+      if (p && !f.dead) this.drain(p, now);
       this.endBuffs(f, now, (b) => now >= b.until);
       if (f.dead) continue;
       let hp = c.hp;
@@ -292,11 +426,10 @@ export class CombatService {
   hit(s: GameSession, target: MapObject, extra: number, magic = false, basic = false): TargetResult {
     if (target instanceof PlayerObject && this.mayHurt(s, target.session)) return this.hitPlayer(s, target, extra, magic, basic);
     if (!(target instanceof MonsterObject) || target.dead) return untouched(target);
-    const swing = this.swing(s, customMonsters.get(target.templateId)?.def ?? target.level - 1, extra, magic, basic);
-    const value = Math.min(swing.value, target.hp);
-    target.hp -= value;
     const by = this.w.playerOf(s);
-    if (by) target.hurt.set(by, (target.hurt.get(by) ?? 0) + value);
+    if (by && this.chance(clumsiness(by, this.w.now()))) return { ...untouched(target), outcome: Outcome.miss };
+    const swing = this.swing(s, customMonsters.get(target.templateId)?.def ?? target.level - 1, extra, magic, basic);
+    const value = this.wound(s, target, swing.value);
     return { objectId: target.id, outcome: swing.outcome, value, hp: target.hp, mp: target.mp };
   }
 
@@ -304,8 +437,11 @@ export class CombatService {
   private hitPlayer(s: GameSession, target: PlayerObject, extra: number, magic: boolean, basic: boolean): TargetResult {
     const { session } = target;
     const c = session.char!;
+    const now = this.w.now();
+    if (target.has(Status.invulnerable, now)) return { objectId: target.id, outcome: Outcome.block, value: 0, hp: c.hp, mp: c.mp };
     const b = bonusOf(this.ctx, c.id);
-    const missed = this.chance(percentOf(b, Percent.evasion));
+    const by = this.w.playerOf(s);
+    const missed = this.chance(percentOf(b, Percent.evasion) + (by ? clumsiness(by, now) : 0));
     const swing = missed ? { value: 0, outcome: Outcome.miss } : this.swing(s, Math.floor(this.derived(session).defense / 2), extra, magic, basic);
     let { value } = swing;
     if (!missed) {
@@ -341,10 +477,10 @@ export class CombatService {
     if (!m.dead && !PASSIVE.has(m.templateId) && !m.target && this.w.now() >= m.calmUntil) this.w.chase(m, by, 1.5 * CELL);
   }
 
-  /** The living player on its map who hurt it most. */
+  /** The living player on its map who hurt it most and whom it sees. */
   worst(m: MonsterObject): PlayerObject | undefined {
     const here = this.w.loaded(m.mapId);
-    const there = [...m.hurt].filter(([p]) => here?.objects.get(p.id) === p && (p.session.char?.hp ?? 0) > 0);
+    const there = [...m.hurt].filter(([p]) => here?.objects.get(p.id) === p && (p.session.char?.hp ?? 0) > 0 && !p.has(Status.stealth, this.w.now()));
     return there.sort((a, b) => b[1] - a[1])[0]?.[0];
   }
 
@@ -354,7 +490,7 @@ export class CombatService {
     const here = p && this.w.loaded(p.mapId);
     if (!here || !f.s.char || f.dead) return;
     if (f.arrived.mapId !== here.id) f.arrived = { mapId: here.id, until: now + ARRIVAL_MS };
-    const safe = now < Math.max(f.arrived.until, f.protectedUntil);
+    const safe = now < Math.max(f.arrived.until, f.protectedUntil) || p.has(Status.stealth, now);
     const at = p.at(now);
     for (const m of here.near(at)) {
       if (!(m instanceof MonsterObject) || m.dead) continue;
@@ -481,14 +617,15 @@ export class CombatService {
     if (now < (this.monsterNext.get(m.id) ?? 0) || now < f.protectedUntil) return;
     this.monsterNext.set(m.id, now + m.attackSpeed);
     const b = bonusOf(this.ctx, c.id);
-    if (this.chance(percentOf(b, Percent.evasion))) {
-      const missed = { objectId: target.id, outcome: Outcome.miss, value: 0, hp: c.hp, mp: c.mp };
+    const blocked = target.has(Status.invulnerable, now);
+    if (blocked || this.chance(percentOf(b, Percent.evasion) + clumsiness(m, now))) {
+      const missed = { objectId: target.id, outcome: blocked ? Outcome.block : Outcome.miss, value: 0, hp: c.hp, mp: c.mp };
       return this.w.emit(m, monsterAttack(m.id, m.hp, m.mp, m.at(now), missed));
     }
     const d = this.derived(target.session);
     const atk = customMonsters.get(m.templateId)?.atk ?? (4 + 3 * m.level) * (isBoss(m.templateId) ? BOSS_ATTACK : 1);
     let value = Math.max(1, Math.round(atk * (0.85 + this.rng() * 0.2)) - Math.floor(d.defense / 2));
-    const critical = this.rng() < 0.05;
+    const critical = this.rng() < 0.05 + amountNow(m, Status.critical, now) / 100;
     if (critical) value = Math.round(value * 1.45);
     value = Math.max(1, raised(value, -percentOf(b, Percent.damageReduction)) - (b?.damageReduction ?? 0));
     value = Math.min(value, c.hp);
@@ -498,7 +635,10 @@ export class CombatService {
     target.session.send(hpMp(c.id, c.hp, c.mp, d.maxHp, d.maxMp));
     this.acted(target.session, "hurt");
     if (c.hp === 0) this.die(target.session, m.id, now);
-    else spaceGatesOf(this.ctx).stop(target.session, "hit");
+    else {
+      spaceGatesOf(this.ctx).stop(target.session, "hit");
+      this.struck(m, target, value, now);
+    }
   }
 
   die(s: GameSession, killerId: number, now = this.w.now()): void {

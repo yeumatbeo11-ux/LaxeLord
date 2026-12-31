@@ -2,6 +2,7 @@ import { asc } from "drizzle-orm";
 import type { ServerContext } from "../../core/context.js";
 import { toEffect, type Effect } from "../items/data.js";
 import { itemDrops } from "../items/schema.js";
+import { Status } from "./status.js";
 import { expLevels, skillEffects, skillTemplates } from "./schema.js";
 
 export interface SkillInfo {
@@ -40,16 +41,19 @@ export class CombatData {
     }
     for (const s of skills) {
       const extra = effects.get(s.code);
+      const own = (extra?.effects ?? []).map(toEffect);
+      // NEW: a loss of HP without a time is what the skill costs, as a number and not a share: the client's text has no % for it.
+      const loss = own.reduce((n, e) => (e.id === Status.hpLoss && e.ms === 0 ? n + e.p1 : n), 0);
       d.skills.set(s.code, {
         code: s.code,
         costMp: s.costMp,
-        costHp: extra?.costHp ?? 0,
+        costHp: (extra?.costHp ?? 0) + loss,
         cooldownMs: s.cooldownMs,
         rangeCells: s.rangeCells,
         areaCells: s.areaCells,
         target: s.target,
         passive: s.passive,
-        effects: (extra?.effects ?? []).map(toEffect),
+        effects: own,
       });
     }
     d.exp = exp.map((e) => e.exp);

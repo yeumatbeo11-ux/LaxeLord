@@ -61,12 +61,27 @@ export function npcFrame(present: boolean, n: NpcView): Frame {
   return frame(present ? WorldMessage.npcPresent : WorldMessage.createNpc, w.body);
 }
 
-export type MonsterView = NpcView;
+export interface MonsterView extends NpcView {
+  /** `ms` is what is left of it. */
+  effects: Effect[];
+}
+
+const EFFECTS_MAX = 20;
+
+export const writeEffect = (w: Writer, a: number, e: Effect): Writer =>
+  w.u16(a, e.id & 0xffff).u32(a + 2, e.p0 >>> 0).u32(a + 6, e.p1 >>> 0).u32(a + 10, e.p2 >>> 0).u32(a + 20, e.ms >>> 0);
+
+function writeEffects(w: Writer, a: number, all: Effect[]): void {
+  const effects = all.slice(0, EFFECTS_MAX);
+  w.u32(a, effects.length);
+  effects.forEach((e, i) => writeEffect(w, a + 4 + i * 24, e));
+}
 
 export function monsterFrame(present: boolean, m: MonsterView): Frame {
   const w = new Writer(554).header(0).f32(16, m.at.x).f32(20, m.at.y).f32(32, m.to.x).f32(36, m.to.y);
   w.u16(48, m.hp).u16(50, m.mp).u16(52, m.maxHp).u16(54, m.maxMp).u16(56, m.moveSpeed).u16(58, m.attackSpeed);
   w.u32(60, m.objectId).u32(64, m.templateId).u8(69, m.dead ? 9 : 0);
+  writeEffects(w, 70, m.effects);
   return frame(present ? WorldMessage.monsterPresent : WorldMessage.createMonster, w.body);
 }
 
@@ -89,11 +104,6 @@ export interface PlayerView extends Bars {
   effects: Effect[];
 }
 
-const EFFECTS_MAX = 20;
-
-export const writeEffect = (w: Writer, a: number, e: Effect): Writer =>
-  w.u16(a, e.id & 0xffff).u32(a + 2, e.p0 >>> 0).u32(a + 6, e.p1 >>> 0).u32(a + 10, e.p2 >>> 0).u32(a + 20, e.ms >>> 0);
-
 export function playerFrame(present: boolean, p: PlayerView, enc: TextCodec): Frame {
   const w = new Writer(1448, enc).header(p.objectId).f32(16, p.at.x).f32(20, p.at.y).f32(32, p.to.x).f32(36, p.to.y);
   w.u16(48, p.hp).u16(50, p.mp).u16(52, p.maxHp).u16(54, p.maxMp).u16(56, p.moveSpeed).u16(58, p.attackSpeed);
@@ -102,9 +112,7 @@ export function playerFrame(present: boolean, p: PlayerView, enc: TextCodec): Fr
   w.u16(117, p.state & 0xffff);
   p.equipment.slice(0, 13).forEach((item, i) => item && writeItem(w, 120 + i * 64, item));
   w.u32(952, p.objectId).u32(956, p.pk >>> 0);
-  const effects = p.effects.slice(0, EFFECTS_MAX);
-  w.u32(964, effects.length);
-  effects.forEach((e, i) => writeEffect(w, 968 + i * 24, e));
+  writeEffects(w, 964, p.effects);
   return frame(present ? WorldMessage.playerPresent : WorldMessage.createPlayer, w.body);
 }
 

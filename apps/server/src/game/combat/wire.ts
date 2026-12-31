@@ -9,9 +9,9 @@ import { writeEffect, type XY } from "../world/wire.js";
 const frame = (id: number, body: Uint8Array): Frame => ({ id, body });
 const u64 = (w: Writer, a: number, v: number): Writer => w.u32(a, v >>> 0).u32(a + 4, Math.floor(v / 2 ** 32));
 
-export const CombatMessage = { gauge: 34051, skillBook: 34015 } as const;
+export const CombatMessage = { gauge: 34051, skillBook: 34015, resisted: 48220 } as const;
 
-export const Outcome = { none: 0, hit: 0x200000, combo: 0x200001, critical: 0x200002, miss: 0x10000 } as const;
+export const Outcome = { none: 0, hit: 0x200000, combo: 0x200001, critical: 0x200002, miss: 0x10000, block: 0x20000 } as const;
 
 export const ATTACK_SIZE = 705;
 export const MAX_TARGETS = 32;
@@ -75,6 +75,14 @@ export function effectFrame(objectId: number, op: number, e: Effect, remainingMs
   else writeEffect(w, 20, { ...e, ms: remainingMs });
   return frame(ServerMessage.UpdateEffect, w.body);
 }
+
+/** Damage that is no blow. */
+export const injuryFrame = (objectId: number, damage: number, hp: number, mp: number): Frame =>
+  frame(ServerMessage.UpdateInjurious, new Writer(24).header(objectId).u32(16, damage).u16(20, hp).u16(22, mp).body);
+
+/** As readHoldLimit of the client's host/effects.ts takes it: at 0 percent it writes "Immune", else "Resisted". */
+export const resistedFrame = (objectId: number, effectId: number, percent: number): Frame =>
+  frame(CombatMessage.resisted, new Writer(24).header(objectId).u32(16, objectId).u16(20, effectId).u16(22, percent).body);
 
 export function skillBookFrame(charId: number, skills: number[], skillPoints: number): Frame {
   const w = new Writer(98).header(charId);

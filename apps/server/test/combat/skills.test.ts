@@ -164,7 +164,11 @@ test("Resurrection is offered to a dead player in reach, who rises on accepting 
   die();
   await accept(dead, priest.id);
   assert.equal(dead.s.char!.hp, 0, "one offer, one rise");
+  combat().setVitals(priest.s, 200, MP);
+  assert.equal(errorOf(await cast(priest, SACRIFICE_10, dead.id)), 125, "it gives 200 of its own HP");
+  combat().setVitals(priest.s, 230, MP);
   await cast(priest, SACRIFICE_10, dead.id);
+  assert.equal(priest.s.char!.hp, 30);
   await accept(dead, priest.id);
   assert.equal(dead.s.char!.hp, 10);
 

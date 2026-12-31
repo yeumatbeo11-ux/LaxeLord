@@ -17,6 +17,19 @@ const PACE = 1.25;
 const BACK_AT = 1;
 export const unitsPerMs = (moveSpeed: number): number => (moveSpeed / 10) * CELL / 1000;
 
+/** Stunned, frozen and asleep; rooted can still act. As in Holds of the client's sim/entity.ts. */
+export const STUNS: readonly number[] = [16060, 16080, 16090];
+export const HOLDS: readonly number[] = [...STUNS, 16070];
+
+export interface Buff {
+  effect: Effect;
+  until: number;
+  /** When a poison or the like next takes HP. */
+  next: number;
+  /** Who did it to an enemy; undefined for a help. */
+  by?: GameSession;
+}
+
 const dist = (a: XY, b: XY): number => Math.hypot(a.x - b.x, a.y - b.y);
 
 /** From `p` to the nearest point of the line a-b. */
@@ -35,6 +48,8 @@ export abstract class MapObject {
   start = 0;
   speed = 0;
   sector = Number.NaN;
+  /** By effect id. Who meets it later sees them too. */
+  buffs: Map<number, Buff> = new Map();
 
   constructor(id: number, at: XY) {
     this.id = id;
@@ -54,6 +69,24 @@ export abstract class MapObject {
   moving(now: number): boolean {
     const p = this.at(now);
     return p.x !== this.to.x || p.y !== this.to.y;
+  }
+
+  has(effectId: number, now: number): boolean {
+    return now < (this.buffs.get(effectId)?.until ?? 0);
+  }
+
+  /** It can do nothing at all. */
+  stunned(now: number): boolean {
+    return this.buffs.size > 0 && STUNS.some((id) => this.has(id, now));
+  }
+
+  /** It cannot leave its place. */
+  rooted(now: number): boolean {
+    return this.buffs.size > 0 && HOLDS.some((id) => this.has(id, now));
+  }
+
+  protected effectsLeft(now: number): Effect[] {
+    return [...this.buffs.values()].filter((b) => now < b.until).map((b) => ({ ...b.effect, ms: b.until - now }));
   }
 
   arrives(): number {
@@ -134,6 +167,8 @@ export class MonsterObject extends MapObject {
   maxHp: number;
   maxMp: number;
   moveSpeed: number;
+  /** `moveSpeed` when nothing slows it. */
+  readonly pace: number;
   attackSpeed: number;
   dead = false;
   diedAt = 0;
@@ -159,9 +194,15 @@ export class MonsterObject extends MapObject {
     this.level = level;
     this.hp = this.maxHp = v.hp;
     this.mp = this.maxMp = v.mp;
-    this.moveSpeed = v.moveSpeed;
+    this.moveSpeed = this.pace = v.moveSpeed;
     this.attackSpeed = v.attackSpeed;
     this.speed = unitsPerMs(v.moveSpeed);
+  }
+
+  setMoveSpeed(moveSpeed: number, now: number): void {
+    this.moveTo(this.to, now);
+    this.moveSpeed = moveSpeed;
+    this.speed = unitsPerMs(moveSpeed);
   }
 
   create(present: boolean, now: number): Frame {
@@ -177,6 +218,7 @@ export class MonsterObject extends MapObject {
       moveSpeed: this.moveSpeed,
       attackSpeed: this.attackSpeed,
       dead: this.dead,
+      effects: this.effectsLeft(now),
     });
   }
 }
@@ -251,17 +293,10 @@ export interface PlayerLook {
   equipment: (Item | null)[];
 }
 
-export interface Buff {
-  effect: Effect;
-  until: number;
-}
-
 export class PlayerObject extends MapObject {
   readonly kind = Kind.player;
   readonly session: GameSession;
   look: PlayerLook;
-  /** By effect id. Who meets the player later sees them too. */
-  buffs: ReadonlyMap<number, Buff> = new Map();
   /** Told right after it appears to somebody, and to itself on a new map; by what it is about. */
   readonly also = new Map<"ride" | "guild", Frame>();
   /** When it was last put back, until its client tells a place from there. */
@@ -333,7 +368,6 @@ export class PlayerObject extends MapObject {
   }
 
   create(present: boolean, now: number, enc: TextCodec): Frame {
-    const effects = [...this.buffs.values()].filter((b) => now < b.until).map((b) => ({ ...b.effect, ms: b.until - now }));
-    return playerFrame(present, { objectId: this.id, at: this.at(now), to: this.to, ...this.look, effects }, enc);
+    return playerFrame(present, { objectId: this.id, at: this.at(now), to: this.to, ...this.look, effects: this.effectsLeft(now) }, enc);
   }
 }

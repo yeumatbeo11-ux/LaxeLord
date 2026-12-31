@@ -1,4 +1,4 @@
-import { BUFF_AGAIN_MS, CAST_AGAIN_MS, LOOK_EVERY_MS, PASS_OVER_MS, autoAttackStep, autoSkillSlot } from "./auto-attack.js";
+import { BUFF_AGAIN_MS, CAST_AGAIN_MS, CURES, LOOK_EVERY_MS, PASS_OVER_MS, autoAttackStep, autoSkillSlot } from "./auto-attack.js";
 import { ATTACK_WITHIN } from "./auto-config.js";
 import { quickSkills } from "./hud-state.js";
 import type { Intent, Sim } from "../game/sim/sim.js";
@@ -302,7 +302,10 @@ export class Controls {
     return true;
   }
 
-  /** Casts the first checked buff whose seconds are over: the server's effects do not say which skill they come from. */
+  /**
+   * Casts the first checked buff whose seconds are over: the server's effects do not say which skill they come from.
+   * A cure waits for something to cure instead.
+   */
   castBuff(now: number): boolean {
     const { sim, host } = this.deps;
     if (!host || host.busy || !sim.mayCast) return false;
@@ -311,7 +314,11 @@ export class Controls {
     for (const [id, seconds] of Object.entries(host.auto.buffs)) {
       const baseId = Number(id);
       const skill = this.learned(baseId);
-      if (!skill || now < (this.buffedAt.get(baseId) ?? -Infinity) + seconds * 1e3 || !sim.wields(sim.me!.entity, skill)) continue;
+      const cures = CURES[baseId];
+      const due = cures
+        ? sim.self!.effects.some((e) => cures.includes(e.id))
+        : now >= (this.buffedAt.get(baseId) ?? -Infinity) + seconds * 1e3;
+      if (!skill || !due || !sim.wields(sim.me!.entity, skill)) continue;
       // It would go to the chosen player instead.
       if (skill.target === "ally" && otherChosen) continue;
       const { cooling, affordable, refused } = this.readiness(skill, now);

@@ -199,8 +199,15 @@ export class MapInstance {
       if (now >= m.diedAt + this.timing.corpseMs && this.remove(m)) this.events.removed(m);
       return;
     }
+    if (m.stunned(now)) return;
     if (m.target) return this.tickChase(m, m.target, now);
-    if (m.anchor && !m.held && !m.moving(now)) this.backHome(m);
+    if (m.rooted(now)) return;
+    if (m.anchor && !m.held && !m.moving(now)) {
+      const at = m.at(now);
+      // Held on its way: on from there.
+      if (Math.hypot(at.x - m.anchor.x, at.y - m.anchor.y) > 1) return this.walkHome(m, now);
+      this.backHome(m);
+    }
     if (m.held || m.home.fixed || now < m.next || m.moving(now)) return;
     if (!seen) {
       // Not all at once when somebody comes.
@@ -234,6 +241,7 @@ export class MapInstance {
       this.events.reached(m, t, now);
       return;
     }
+    if (m.rooted(now)) return;
     const k = (d - m.reach * 0.8) / d;
     const to = { x: p.x + (q.x - p.x) * k, y: p.y + (q.y - p.y) * k };
     if (Math.hypot(to.x - m.to.x, to.y - m.to.y) < CELL / 2 && m.moving(now)) return;
@@ -262,7 +270,10 @@ export class MapInstance {
     m.held = false;
     m.hurt.clear();
     m.calmUntil = now + CALM_MS;
-    if (m.dead) return;
+    if (!m.dead && !m.rooted(now)) this.walkHome(m, now);
+  }
+
+  private walkHome(m: MonsterObject, now: number): void {
     m.moveTo(m.anchor ?? m.at(now), now);
     m.next = m.arrives() + between(this.rng, WANDER_PAUSE);
     this.events.moved(m, now);
