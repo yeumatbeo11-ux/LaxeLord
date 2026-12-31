@@ -9,6 +9,8 @@ import { loadConfig, REPO_ROOT } from "../../src/config.js";
 import { worldOf } from "../../src/game/world/index.js";
 import { combatOf } from "../../src/game/combat/service.js";
 import { cryptOf } from "../../src/game/crypt/index.js";
+import { Ground, MARKET_MAP } from "../../src/game/market/data.js";
+import { marketGoods, marketShops } from "../../src/game/market/schema.js";
 import { npcOf } from "../../src/game/npc/service.js";
 import { book, quests } from "../../src/game/npc/quests.js";
 import { gmCommand } from "../../src/game/gm/service.js";
@@ -595,6 +597,36 @@ test("player script on our own server", { timeout: 900_000 }, async (t) => {
     assert.equal(putBacks, was, "honest play was put back");
     await w.teleport(session, MIODEN, { x: 413 * 25, y: 264 * 25 });
     await shown(MIODEN);
+  });
+
+  await t.test("open a shop in the market, and close it", async () => {
+    const w = worldOf(app.ctx);
+    const { session } = [...w.viewers.values()][0]!;
+    app.ctx.config.staff.push(NAME);
+    await gmCommand(app.ctx, session, `/give ${POTIONS[0]} 5`);
+    app.ctx.config.staff.pop();
+    const ground = new Ground((await w.map(MARKET_MAP))!.data);
+    const x = Array.from({ length: 40 }, (_, i) => 240 + i).find((x) => ground.at(x, 240).why === "")!;
+    await w.teleport(session, MIODEN, { x: (x + 0.5) * 25, y: 240.5 * 25 });
+    await g.waitFor("at the market", (s) => s.phase === "play" && near(s, x, 240, 2), 60_000);
+    await sleep(1500);
+    await page.keyboard.press("KeyB");
+    const stall = page.locator(".it-window.is-stall");
+    await stall.locator(".mk-row.is-dim").first().click({ timeout: 30_000 });
+    await stall.locator('.mk-form input[aria-label^="Price"]').fill("25");
+    await stall.locator(".mk-form .is-main").click();
+    const goods = await until("goods in the shop", async () => (await database.db.select().from(marketGoods))[0]);
+    assert.equal(goods.price, 25);
+    await stall.locator(".mk-name").fill("Fine things");
+    const open = async (): Promise<boolean> => (await database.db.select().from(marketShops)).some((s) => s.closesAt !== null);
+    await stall.locator(".mk-buttons .is-main").click();
+    await until("the shop open", open);
+    await page.locator(".mk-sign", { hasText: "Fine things" }).waitFor({ state: "attached", timeout: 30_000 });
+    await stall.locator(".mk-buttons button", { hasText: "Close shop" }).click();
+    await page.locator("button:visible", { hasText: "Close shop" }).last().click();
+    await until("the shop closed", async () => !(await open()));
+    await page.locator(".mk-sign").waitFor({ state: "detached" });
+    await page.keyboard.press("KeyB");
   });
 
   await t.test("back to character select", async () => {

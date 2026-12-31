@@ -299,6 +299,7 @@ interface MarketGround {
 
 interface FullMarket extends SearchStore {
   npcName: unknown;
+  mapId: () => number;
   ready: boolean;
   guide: { shop: MarketShop } | null;
   changes: unknown;
@@ -344,10 +345,11 @@ export interface MarketOptions {
   facing: () => number;
   walkTo(to: MarketShop, radius: number, then: () => void): void;
   npcName: unknown;
+  mapId(): number;
   figures(): MarketFigures | null | undefined;
 }
 
-export function createMarket({ items, facing, walkTo, npcName, figures }: MarketOptions) {
+export function createMarket({ items, facing, walkTo, npcName, mapId, figures }: MarketOptions) {
   const store = new Market(items.store as never) as unknown as FullMarket;
   const { ui } = items;
   let own!: OwnStallView;
@@ -356,6 +358,7 @@ export function createMarket({ items, facing, walkTo, npcName, figures }: Market
   let placingUntil = 0;
   let area: { ground: MarketGround; picture: string } | null = null;
   store.npcName = npcName;
+  store.mapId = mapId;
   const openOwn = () => {
     if (store.ready) ui.open("stall");
     else items.store.say("toast", marketText("noMarket"));

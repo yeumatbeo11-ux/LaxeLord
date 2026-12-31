@@ -1,6 +1,6 @@
 import type { ServerContext } from "../../core/context.js";
 import type { GameSession } from "../../core/session.js";
-import { announce } from "../../core/wire.js";
+import { announce, type Json } from "../../core/wire.js";
 import { partyOf, type PartyService } from "../party/index.js";
 import type { Party } from "../party/service.js";
 import { tradesOf } from "../trade/index.js";
@@ -12,7 +12,7 @@ import { BAG_FULL, bossLootOf, isPick, setBossLoot } from "./loot.js";
 import { addRecord, records } from "./records.js";
 import { chestDays, give, nextUtc, paySeals, sealsOf, today } from "./rewards.js";
 import { CryptRun } from "./run.js";
-import { CryptMessage, cryptFrame, type Json } from "./wire.js";
+import { CryptMessage, cryptFrame } from "./wire.js";
 
 const NEWS_MS = 1000;
 const NEAR = 40 * CELL;

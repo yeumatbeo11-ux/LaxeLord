@@ -195,6 +195,7 @@ export class Market {
   ground: MarketGround | null = null;
   changes = 0;
   npcName: (npc: number) => string = () => "";
+  mapId: () => number = () => this.map;
   npc: [number, number] = [0, 0];
   shops = new Map<number, MarketShop>();
   mine: MyShop = NO_SHOP;
@@ -344,8 +345,9 @@ export class Market {
     return { mapId, x: x + 0.5, y: y + 0.5 };
   }
 
+  /** No message says that the character left the market's map. */
   get here(): boolean {
-    return this.#here;
+    return this.#here && this.mapId() === this.map;
   }
 
   get busy(): boolean {
@@ -366,7 +368,7 @@ export class Market {
   }
 
   verdict(at: { x: number; y: number }): PlaceVerdict | null {
-    if (!this.#here || !this.ground) return null;
+    if (!this.here || !this.ground) return null;
     const tile = this.ground.at(at.x / 25, at.y / 25);
     if (tile.why) return tile;
     const spacing = this.rules.spacing * 25;
@@ -445,7 +447,7 @@ export class Market {
       const shop = this.shops.get(this.visited.id);
       if (!shop || this.distance(shop) > this.rules.range * 25 * 1.3) this.leave();
     }
-    if (this.guide && this.#here && this.inReach(this.guide)) {
+    if (this.guide && this.here && this.inReach(this.guide)) {
       this.guide = null;
       this.#tell({ t: "shops" });
     }

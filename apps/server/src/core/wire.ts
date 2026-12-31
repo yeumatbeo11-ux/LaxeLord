@@ -238,6 +238,19 @@ export function jsonFrame(id: number, objectId: number, payload: unknown): Frame
   return frame(id, w.body);
 }
 
+const JSON_AT = 12;
+export type Json = Record<string, unknown>;
+
+/** Undefined for anything but an object with an "op". */
+export function readRequest({ body }: Frame): (Json & { op: string }) | undefined {
+  try {
+    const o: unknown = JSON.parse(new TextDecoder().decode(body.subarray(JSON_AT)));
+    return typeof o === "object" && o !== null && typeof (o as Json).op === "string" ? (o as Json & { op: string }) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function announce(text: string, enc: TextCodec): Frame {
   const bytes = enc.encode(text);
   return frame(ServerMessage.Announce, new Writer(16 + bytes.length + 1, enc).header(0).bytes(16, bytes).body);

@@ -110,4 +110,4 @@ The end-to-end test opens the client in headless Chromium and plays a short sess
 
 ## What is missing
 
-The original's own damage formulas, drop rates and monster AI (this server uses its own); monsters in the West Wing dungeon and a way to the Training Island; the market, cards, taming and the crypt; passive skills and item set bonuses; walls in the server's movement check; most GM tools.
+The original's own damage formulas, drop rates and monster AI (this server uses its own); monsters in the West Wing dungeon and a way to the Training Island; cards, taming and the crypt; passive skills and item set bonuses; walls in the server's movement check; most GM tools.

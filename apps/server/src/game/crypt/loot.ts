@@ -1,6 +1,6 @@
 import { rated } from "../../config.js";
 import type { GameSession } from "../../core/session.js";
-import { announce } from "../../core/wire.js";
+import { announce, type Json } from "../../core/wire.js";
 import { itemData, type ItemData } from "../items/index.js";
 import { partyOf } from "../party/index.js";
 import { tradesOf } from "../trade/index.js";
@@ -9,7 +9,7 @@ import { moneyFrame } from "../world/wire.js";
 import { CHEST_MS, CHEST_REACH, FIRST_TIMES, HP_POTION, LOT_MS, RARE, SUPERIOR, type Boss } from "./data.js";
 import { claimChest, give, nextUtc, today, type Goods } from "./rewards.js";
 import { middle, type CryptRun } from "./run.js";
-import { CryptMessage, type Json } from "./wire.js";
+import { CryptMessage } from "./wire.js";
 
 export type Pick = "need" | "greed" | "pass";
 export const isPick = (v: unknown): v is Pick => v === "need" || v === "greed" || v === "pass";

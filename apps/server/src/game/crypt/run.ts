@@ -1,5 +1,6 @@
 import type { ServerContext } from "../../core/context.js";
 import type { GameSession } from "../../core/session.js";
+import type { Json } from "../../core/wire.js";
 import { CELL, type MonsterObject } from "../world/objects.js";
 import type { MapInstance } from "../world/maps.js";
 import { worldOf, type WorldService } from "../world/service.js";
@@ -7,7 +8,7 @@ import type { XY } from "../world/wire.js";
 import { BOSSES, CLOSING_MS, ENTRANCE, GATES, HERO_WAKES_MS, LIMIT_MS, OUTSIDE, START, type Kind, type Spot } from "./data.js";
 import { BossFight } from "./fight.js";
 import { CryptLoot } from "./loot.js";
-import { CryptMessage, cryptFrame, type Json } from "./wire.js";
+import { CryptMessage, cryptFrame } from "./wire.js";
 
 const MOB_AGGRO = 8;
 const EXIT = { id: "exit", kind: "exit", x: 200.5 * CELL, y: 262.5 * CELL, z: 0, radius: 100, state: "idle", usable: true };

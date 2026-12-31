@@ -55,6 +55,13 @@ export class FriendService {
     return this.online.get(ownerId)?.relations.get(otherId)?.kind === Kind.blocked;
   }
 
+  /** The same for an owner who may be offline. */
+  async hasBlocked(ownerId: number, otherId: number): Promise<boolean> {
+    const { characterId, otherId: other, kind } = characterRelations;
+    const [row] = await this.ctx.db.select({ kind }).from(characterRelations).where(and(eq(characterId, ownerId), eq(other, otherId)));
+    return row?.kind === Kind.blocked;
+  }
+
   async enter(s: GameSession): Promise<void> {
     const rows = await this.ctx.db
       .select({ kind: characterRelations.kind, other: OTHER })

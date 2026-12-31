@@ -54,7 +54,6 @@ const goodsOf = ({ goods }: Side): Good[] => goods.filter((g) => g !== null);
 const gave = (x: Side): Gave => ({ name: x.s.char!.name, money: x.money, items: goodsOf(x).map((g) => g.item) });
 
 const sameButCount = (a: Item, b: Item): boolean => JSON.stringify({ ...a, count: 0 }) === JSON.stringify({ ...b, count: 0 });
-const isPlain = (i: Item): boolean => i.durability === 0 && i.intensify === 0 && i.quality === 0 && i.text === "" && i.options.every((o) => o === 0);
 
 /** What is offered stays in the bag until the swap, so a trade that ends in any other way has nothing to give back. */
 export class TradeService {
@@ -240,7 +239,7 @@ export class TradeService {
       const news: Frame[][] = [];
       for (const { op, bag, mine, theirs, before } of parts) {
         op.c.money += theirs.money - mine.money;
-        for (const { item } of goodsOf(theirs)) await this.put(bag, item, op);
+        for (const { item } of goodsOf(theirs)) if (!(await bag.receive(item, op.data))) throw new Refusal(TradeResult.partnerSpace);
         const weight = await n.weight(op, bag);
         if (weight > before && weight > ctx.rules.deriveStats(op.c).maxWeight) throw new Refusal(TradeResult.tooHeavy);
         news.push([
@@ -253,16 +252,6 @@ export class TradeService {
       await x.db.insert(tradeLog).values({ aId: x.c.id, bId: y.c.id, aGave: gave(a), bGave: gave(b) });
       return news;
     });
-  }
-
-  private async put(bag: Container, item: Item, { data }: Op): Promise<void> {
-    if (data.maxStack(item.id) > 1 && isPlain(item)) {
-      if (!(await bag.add(item.id, item.count, data))) throw new Refusal(TradeResult.partnerSpace);
-      return;
-    }
-    const slot = bag.firstFree();
-    if (slot < 0) throw new Refusal(TradeResult.partnerSpace);
-    await bag.put(slot, item);
   }
 }
 

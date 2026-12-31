@@ -475,6 +475,7 @@ export class Host {
         return (id !== undefined && sim!.entity(id)?.facing) || 0;
       },
       walkTo: (at: Point, range: number, then: () => void) => this.#walkTo(at, range, then),
+      mapId: () => this.#world?.model?.mapId ?? 0,
       figures: () => game.market?.(),
       npcName: (id: number) => this.#world?.model?.data.npc(id)?.name ?? "",
     } as never);

@@ -1,7 +1,8 @@
 import type { ServerContext } from "../../core/context.js";
+import { readRequest } from "../../core/wire.js";
 import { combatOf } from "../combat/index.js";
 import { cryptOf } from "./service.js";
-import { CryptMessage, readRequest } from "./wire.js";
+import { CryptMessage } from "./wire.js";
 
 export { cryptOf } from "./service.js";
 

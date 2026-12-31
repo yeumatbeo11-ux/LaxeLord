@@ -55,9 +55,15 @@ export interface Social extends Player {
   store: Store;
 }
 
-export async function enterSocial(server: TestServer, name: string, id: number): Promise<Social> {
+/** `hear` gets every frame before the store does, for the other parts of the client. */
+export async function enterSocial(server: TestServer, name: string, id: number, hear: (f: Frame) => void = () => {}): Promise<Social> {
   const { c, token, accountId } = await select(server, name);
   const store: Store = new SocialStore({ on() {}, send: (f: Frame) => c.send(f.id, f.body) });
+  const receive = store.receive.bind(store);
+  store.receive = (f) => {
+    hear(f);
+    return receive(f);
+  };
   const enterFrame = { id: ClientMessage.SelectCharacter, body: encodeSelectCharacter(name, token, 1, id, server.app.ctx.enc) };
   for (const f of await ask(c, enterFrame, loaded())) store.receive(f);
   return { c, s: server.app.ctx.online.get(accountId)!, id, name, store };

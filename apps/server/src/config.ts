@@ -31,6 +31,8 @@ export interface Config {
   expRate: number;
   /** Times the gold that monsters drop and quests give. */
   goldRate: number;
+  /** Percent of each sale of a player's shop that nobody gets. */
+  marketFee: number;
   /** From one world boss to the next; 0 for none. */
   worldBossMinutes: number;
   /** World units a player may be ahead of what its speed allows before it is put back. */
@@ -51,6 +53,12 @@ function rate(env: NodeJS.ProcessEnv, name: string, unset = "1"): number {
   const text = env[name]?.trim() || unset;
   const n = Number(text);
   if (!Number.isFinite(n) || n < 0) throw new Error(`${name} must be a number from 0 up, not "${text}"`);
+  return n;
+}
+
+function percent(env: NodeJS.ProcessEnv, name: string): number {
+  const n = rate(env, name, "0");
+  if (n > 100) throw new Error(`${name} must be 100 at most, not ${n}`);
   return n;
 }
 
@@ -81,6 +89,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     guildCost: Math.max(0, Math.floor(Number(env.GUILD_COST) || 0)),
     expRate: rate(env, "EXP_RATE"),
     goldRate: rate(env, "GOLD_RATE"),
+    marketFee: percent(env, "MARKET_FEE"),
     worldBossMinutes: rate(env, "WORLD_BOSS_MINUTES", "120"),
     moveSlack: Number(env.MOVE_SLACK) || 300,
     frameRate: Number(env.FRAMES_PER_SECOND) || 60,

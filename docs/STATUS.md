@@ -448,3 +448,8 @@ Task 2 of `prompt/MAP-PORTAL-TASK.md`. All NEW content, not original game data.
 - Party limit keeps it at 6, not 8 (owner to decide). Not built: Soul Light,
   title, interrupts, marks, candles, cages, cut scenes. Chest items are lost
   when a copy closes. A Node/V8 crash appeared now and then in test runs.
+
+### B2 player market — done
+- `game/market/`, tables market_* (migration 0010), fee `MARKET_FEE` 0%. Not
+  tested on real PostgreSQL (row locks untested under parallel load). Deleting a
+  character deletes its shop contents.

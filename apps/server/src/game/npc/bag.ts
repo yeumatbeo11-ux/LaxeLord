@@ -136,6 +136,14 @@ export class Container {
     return out;
   }
 
+  /** An item from elsewhere with all it has; what is plain joins the stacks there are. False, and nothing changed, without room. */
+  async receive(item: Item, data: NpcData): Promise<boolean> {
+    if (data.maxStack(item.id) > 1 && isPlain(item)) return (await this.add(item.id, item.count, data)) !== null;
+    const slot = this.firstFree();
+    if (slot >= 0) await this.put(slot, item);
+    return slot >= 0;
+  }
+
   /** The plainest first, as the client promises when it warns of losing a good one (keepValue in its craft rules). */
   async take(itemId: number, count: number): Promise<Change[]> {
     const out: Change[] = [];
@@ -155,6 +163,9 @@ const worth = (r: ItemRow): number => r.intensify * 2 + (r.quality === 2 ? 1 : 0
 
 const plain = (r: ItemRow, itemId: number): boolean =>
   r.itemId === itemId && r.intensify === 0 && r.quality === 0 && r.text === "" && r.options.every((o) => o === 0);
+
+export const isPlain = (i: Item): boolean =>
+  i.durability === 0 && i.intensify === 0 && i.quality === 0 && i.text === "" && i.options.every((o) => o === 0);
 
 export function fresh(itemId: number, count: number, data: NpcData): Item {
   const item = makeItem(itemId, count);
