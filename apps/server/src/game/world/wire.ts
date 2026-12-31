@@ -3,6 +3,7 @@ import { ServerMessage } from "@laxelore/protocol/ids.js";
 import { writeItem, type Item } from "@laxelore/protocol/item-codec.js";
 import type { TextCodec } from "@laxelore/protocol/text-codec.js";
 import type { Frame } from "@laxelore/protocol/framing.js";
+import type { Effect } from "../items/data.js";
 
 export const WorldMessage = {
   createPlayer: 33501,
@@ -84,7 +85,14 @@ export interface PlayerView extends Bars {
   state: number;
   equipment: (Item | null)[];
   pk: number;
+  /** `ms` is what is left of it. */
+  effects: Effect[];
 }
+
+const EFFECTS_MAX = 20;
+
+export const writeEffect = (w: Writer, a: number, e: Effect): Writer =>
+  w.u16(a, e.id & 0xffff).u32(a + 2, e.p0 >>> 0).u32(a + 6, e.p1 >>> 0).u32(a + 10, e.p2 >>> 0).u32(a + 20, e.ms >>> 0);
 
 export function playerFrame(present: boolean, p: PlayerView, enc: TextCodec): Frame {
   const w = new Writer(1448, enc).header(p.objectId).f32(16, p.at.x).f32(20, p.at.y).f32(32, p.to.x).f32(36, p.to.y);
@@ -94,6 +102,9 @@ export function playerFrame(present: boolean, p: PlayerView, enc: TextCodec): Fr
   w.u16(117, p.state & 0xffff);
   p.equipment.slice(0, 13).forEach((item, i) => item && writeItem(w, 120 + i * 64, item));
   w.u32(952, p.objectId).u32(956, p.pk >>> 0);
+  const effects = p.effects.slice(0, EFFECTS_MAX);
+  w.u32(964, effects.length);
+  effects.forEach((e, i) => writeEffect(w, 968 + i * 24, e));
   return frame(present ? WorldMessage.playerPresent : WorldMessage.createPlayer, w.body);
 }
 

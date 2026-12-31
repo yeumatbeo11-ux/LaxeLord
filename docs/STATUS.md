@@ -347,3 +347,14 @@ Task 2 of `prompt/MAP-PORTAL-TASK.md`. All NEW content, not original game data.
   `pnpm --filter @laxelore/server seed`, start it again. Local DB not yet seeded.
 - Do not remove the map while characters are on it (they could not log in).
 - The name is Riot Games' trademark: rename before opening the world publicly.
+
+## Buff and heal skills — done 2026-12-31 (uncommitted)
+- Self/party/ally buff and heal skills now apply on the server; before, they only
+  cost MP. Effect frames and stat refresh sent; recast refreshes, death clears,
+  not kept over a server restart. No protocol or DB change.
+- Timed stat foods and speed items now really work.
+- Still no effect: damage bonus 10074 on Mage/Priest attack skills, "area"
+  target skills (no damage), resurrection, HP-cost skills (16150), and several
+  status effects (stealth, evasion, barriers, cleanse, and so on).
+- Durability: owner reports fast loss, but no code lowers it. Waiting for item,
+  numbers and time.

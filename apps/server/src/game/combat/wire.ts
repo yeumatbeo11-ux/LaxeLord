@@ -4,7 +4,7 @@ import type { Frame } from "@laxelore/protocol/framing.js";
 import type { DerivedStats } from "../../core/wire.js";
 import type { CharacterRow } from "../../core/session.js";
 import type { Effect } from "../items/data.js";
-import type { XY } from "../world/wire.js";
+import { writeEffect, type XY } from "../world/wire.js";
 
 const frame = (id: number, body: Uint8Array): Frame => ({ id, body });
 const u64 = (w: Writer, a: number, v: number): Writer => w.u32(a, v >>> 0).u32(a + 4, Math.floor(v / 2 ** 32));
@@ -70,8 +70,9 @@ export function levelFrame(charId: number, level: number, own?: { exp: number; s
 export const EffectOp = { added: 0, removed: 1, refreshed: 2 } as const;
 
 export function effectFrame(objectId: number, op: number, e: Effect, remainingMs: number): Frame {
-  const w = new Writer(52).header(objectId).u32(16, op).u16(20, e.id & 0xffff);
-  if (op !== EffectOp.removed) w.u32(22, e.p0 >>> 0).u32(26, e.p1 >>> 0).u32(30, e.p2 >>> 0).u32(40, remainingMs >>> 0);
+  const w = new Writer(52).header(objectId).u32(16, op);
+  if (op === EffectOp.removed) w.u16(20, e.id & 0xffff);
+  else writeEffect(w, 20, { ...e, ms: remainingMs });
   return frame(ServerMessage.UpdateEffect, w.body);
 }
 

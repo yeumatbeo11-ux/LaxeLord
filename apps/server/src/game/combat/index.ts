@@ -8,7 +8,7 @@ import type { GameSession } from "../../core/session.js";
 import { errorCode } from "../../core/wire.js";
 import { CELL, MonsterObject } from "../world/objects.js";
 import { worldOf } from "../world/service.js";
-import { combatOf, untouched, GAUGE_MAX, GAUGE_STEP, type CombatService, type Fighter } from "./service.js";
+import { combatOf, untouched, GAUGE_MAX, GAUGE_STEP, REACH_SLACK, type CombatService, type Fighter } from "./service.js";
 import { LEAP_SKILLS } from "./data.js";
 import { installRules, loadBonus } from "./stats.js";
 import { MAX_TARGETS, Outcome, attackReply, gaugeFrame, resurrectFrame, type TargetResult } from "./wire.js";
@@ -18,7 +18,6 @@ export { loadBonus } from "./stats.js";
 export { charUiFrame } from "./wire.js";
 
 const Err = { gone: 54, notNow: 125, cannot: 213 } as const;
-const REACH_SLACK = 5;
 const BASIC_PACE = 0.7;
 const COOLDOWN_SLACK_MS = 300;
 const LEAP_MS = 2000;
@@ -90,8 +89,14 @@ async function attack(combat: CombatService, s: GameSession, r: Reader, f: Frame
     const info = (await combat.data()).skills.get(code);
     if (!info || info.passive || !c.skills.includes(code)) return refuse(Err.cannot);
     if (now < (fighter.ready.get(code) ?? 0) - COOLDOWN_SLACK_MS || c.mp < info.costMp || c.hp <= info.costHp) return refuse(Err.notNow);
+    const helped = combat.helped(s, info, targetIds(r)[0], now);
+    if (helped && !helped.length) return refuse(Err.gone);
     fighter.ready.set(code, now + info.cooldownMs);
     combat.setVitals(s, c.hp - info.costHp, c.mp - info.costMp, false);
+    if (helped) {
+      for (const o of helped) combat.help(o, info, now);
+      return reply(combat, s, f, helped.map((o) => untouched(combat.w.playerOf(o)!)), fighter, false);
+    }
     if (info.rangeCells > 0) rangeCells = info.rangeCells;
     const [lo, hi] = d.meleeAttack;
     for (const e of info.effects) if (DAMAGE_EFFECTS.has(e.id)) extra += e.p0 === 1 ? e.p1 : Math.round((((lo + hi) / 2) * e.p1) / 100);

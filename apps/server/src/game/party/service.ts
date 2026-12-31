@@ -77,13 +77,13 @@ export class PartyService {
     return this.of(s)?.members.flatMap((m) => m.session ?? []);
   }
 
-  /** Who shares the exp of a monster that `killer` killed at `at`, the killer first. */
-  sharers(killer: GameSession, mapId: number, at: XY, now: number): GameSession[] {
+  /** Who shares the exp of a monster that `killer` killed at `at`, the killer first; with `cells`, who a party skill cast there reaches. */
+  sharers(killer: GameSession, mapId: number, at: XY, now: number, cells = SHARE_CELLS): GameSession[] {
     const others = (this.online(killer) ?? []).filter((o) => {
       const p = this.w.standing(o);
       if (o === killer || !p || p.mapId !== mapId || (o.char?.hp ?? 0) <= 0) return false;
       const here = p.at(now);
-      return Math.hypot(here.x - at.x, here.y - at.y) <= SHARE_CELLS * CELL;
+      return Math.hypot(here.x - at.x, here.y - at.y) <= cells * CELL;
     });
     return [killer, ...others];
   }

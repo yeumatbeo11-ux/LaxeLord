@@ -2,17 +2,17 @@ import type { Frame } from "@laxelore/protocol/framing.js";
 import { rated } from "../../config.js";
 import type { ServerContext } from "../../core/context.js";
 import type { GameSession } from "../../core/session.js";
-import { hpMp } from "../../core/wire.js";
+import { changeMotion, hpMp } from "../../core/wire.js";
 import { worldOf, type WorldService } from "../world/service.js";
 import { spaceGatesOf } from "../world/space-gates.js";
-import { CELL, MonsterObject, PlayerObject, type MapObject } from "../world/objects.js";
+import { CELL, MonsterObject, PlayerObject, type Buff, type MapObject } from "../world/objects.js";
 import { dieFrame } from "../world/wire.js";
 import { GOLD, type Effect } from "../items/data.js";
 import { weightOf } from "../items/inventory.js";
 import { customMonsters } from "../monsters/index.js";
 import { EACH_PERCENT, partyOf } from "../party/index.js";
-import { bonusOf, loadBonus } from "./stats.js";
-import { combatData, type CombatData } from "./data.js";
+import { bonusOf, buffsOf, isBuff, loadBonus } from "./stats.js";
+import { combatData, type CombatData, type SkillInfo } from "./data.js";
 import {
   EffectOp,
   Outcome,
@@ -26,10 +26,15 @@ import {
   type TargetResult,
 } from "./wire.js";
 
-export const Effects = { arrival: 19990, restoreHp: 11000, hpOverTime: 11001, restoreMp: 11010, mpOverTime: 11011, teleport: 11100 } as const;
+export const Effects = { arrival: 19990, restoreHp: 11000, hpOverTime: 11001, restoreMp: 11010, mpOverTime: 11011, teleport: 11100, hpLoss: 16150 } as const;
 export const ARRIVAL_MS = 3000;
 export const GAUGE_STEP = 12;
 export const GAUGE_MAX = 3000;
+/** In cells, on top of a skill's range: the client's place of both is a little old. */
+export const REACH_SLACK = 5;
+const RESTORES = new Set<number>([Effects.restoreHp, Effects.hpOverTime, Effects.restoreMp, Effects.mpOverTime]);
+/** A motion the client does not know: it only takes the speeds. */
+const SPEED_ONLY = 0;
 const DEAD = 9;
 const REGEN_EVERY = 3000;
 const REGEN_SHARE = 0.05;
@@ -54,10 +59,13 @@ export class Fighter {
   nextRegen = 0;
   overTime: OverTime[] = [];
   readonly effects = new Map<number, { effect: Effect; until: number }>();
+  /** Stat effects by effect id; they outlast the session. */
+  readonly buffs: Map<number, Buff>;
   protectedUntil = 0;
 
-  constructor(s: GameSession) {
+  constructor(s: GameSession, buffs: Map<number, Buff>) {
     this.s = s;
+    this.buffs = buffs;
   }
 
   get dead(): boolean {
@@ -93,12 +101,18 @@ export class CombatService {
   enter(s: GameSession): void {
     const c = s.char;
     if (!c) return;
-    const f = new Fighter(s);
+    const f = new Fighter(s, buffsOf(this.ctx, c.id));
     f.gauge = this.gauges.get(c.id) ?? 0;
     this.fighters.set(s, f);
     const now = this.w.now();
     f.nextRegen = now + REGEN_EVERY;
     s.send(gaugeFrame(c.id, f.gauge));
+    for (const [id, { effect, until }] of f.buffs) {
+      if (now < until) s.send(effectFrame(c.id, EffectOp.added, effect, until - now));
+      else f.buffs.delete(id);
+    }
+    const p = this.w.playerOf(s);
+    if (p) p.buffs = f.buffs;
     this.arrival(s, now);
   }
 
@@ -134,6 +148,11 @@ export class CombatService {
     const amount = (max: number): number => (e.p0 === 1 ? e.p1 : Math.round((max * e.p1) / 100));
     if (e.id === Effects.restoreHp) return this.setVitals(s, c.hp + amount(d.maxHp), c.mp);
     if (e.id === Effects.restoreMp) return this.setVitals(s, c.hp, c.mp + amount(d.maxMp));
+    if (isBuff(e)) {
+      const op = f.buffs.has(e.id) ? EffectOp.refreshed : EffectOp.added;
+      f.buffs.set(e.id, { effect: e, until: now + e.ms });
+      return this.buffsChanged(s, [effectFrame(c.id, op, e, e.ms)], now);
+    }
     const had = f.effects.has(e.id);
     if (e.ms > 0) f.effects.set(e.id, { effect: e, until: now + e.ms });
     s.send(effectFrame(c.id, had ? EffectOp.refreshed : EffectOp.added, e, e.ms));
@@ -145,6 +164,56 @@ export class CombatService {
     }
   }
 
+  private endBuffs(f: Fighter, now: number, ends: (b: Buff) => boolean): void {
+    const over = [...f.buffs.values()].filter(ends);
+    if (!over.length) return;
+    for (const { effect } of over) f.buffs.delete(effect.id);
+    this.buffsChanged(f.s, over.map(({ effect }) => effectFrame(f.s.charId, EffectOp.removed, effect, 0)), now);
+  }
+
+  /** Shows the frames to everybody who sees the player, and what the change makes of its stats. */
+  private buffsChanged(s: GameSession, frames: Frame[], now: number): void {
+    const c = s.char;
+    const p = this.w.playerOf(s);
+    if (!c || !p) return;
+    this.setVitals(s, c.hp, c.mp, false);
+    const d = this.derived(s);
+    frames.push(hpMp(c.id, c.hp, c.mp, d.maxHp, d.maxMp));
+    if (d.moveSpeed !== p.look.moveSpeed) {
+      p.setMoveSpeed(d.moveSpeed, now);
+      frames.push(changeMotion(c.id, SPEED_ONLY, d.moveSpeed, d.attackSpeed));
+    }
+    this.w.emit(p, frames, { self: true });
+    weightOf(this.ctx, c.id).then(
+      (weight) => this.fighters.has(s) && s.send(charUiFrame(c, this.derived(s), weight)),
+      (e: unknown) => console.error("[combat] stats after a buff:", e),
+    );
+  }
+
+  /**
+   * Whom a skill that helps players reaches; undefined for any other skill. `chosen` is all that is taken from the client,
+   * and it has to be a living player on the same map within the skill's range.
+   */
+  helped(s: GameSession, info: SkillInfo, chosen: number | undefined, now: number): GameSession[] | undefined {
+    const p = this.w.standing(s);
+    if (!p) return undefined;
+    const here = p.at(now);
+    if (info.target === "self") return [s];
+    if (info.target === "party") return partyOf(this.ctx).sharers(s, p.mapId, here, now, info.areaCells);
+    if (info.target !== "ally") return undefined;
+    const o = chosen === undefined ? p : this.w.object(chosen);
+    if (!(o instanceof PlayerObject) || o.mapId !== p.mapId || (o.session.char?.hp ?? 0) <= 0) return [];
+    const at = o.at(now);
+    return Math.hypot(at.x - here.x, at.y - here.y) <= (info.rangeCells + REACH_SLACK) * CELL ? [o.session] : [];
+  }
+
+  /** Effects without a rule here are left out, so no icon shows for them. */
+  help(s: GameSession, info: SkillInfo, now: number): void {
+    // Its price in HP has no rule yet, and without it the skill would be free.
+    if (info.effects.some((e) => e.id === Effects.hpLoss)) return;
+    for (const e of info.effects) if (isBuff(e) || RESTORES.has(e.id)) this.addEffect(s, e, now);
+  }
+
   tick(now: number): void {
     for (const f of this.fighters.values()) {
       const c = f.s.char;
@@ -154,6 +223,7 @@ export class CombatService {
         f.effects.delete(id);
         f.s.send(effectFrame(c.id, EffectOp.removed, effect, 0));
       }
+      this.endBuffs(f, now, (b) => now >= b.until);
       if (f.dead) continue;
       let hp = c.hp;
       let mp = c.mp;
@@ -311,6 +381,7 @@ export class CombatService {
     const f = this.fighters.get(s);
     if (f) f.overTime = [];
     this.w.emit(p, dieFrame(p.id, killerId), { self: true });
+    if (f) this.endBuffs(f, now, () => true);
     const here = this.w.loaded(p.mapId);
     for (const o of here?.objects.values() ?? []) if (o instanceof MonsterObject && o.target === p) this.w.release(o, now);
   }

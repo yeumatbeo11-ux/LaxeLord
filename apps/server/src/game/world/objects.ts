@@ -2,6 +2,7 @@ import type { Item } from "@laxelore/protocol/item-codec.js";
 import type { TextCodec } from "@laxelore/protocol/text-codec.js";
 import type { Frame } from "@laxelore/protocol/framing.js";
 import type { GameSession } from "../../core/session.js";
+import type { Effect } from "../items/data.js";
 import type { Patrol } from "./data.js";
 import { groundFrame, monsterFrame, nodeFrame, npcFrame, playerFrame, type XY } from "./wire.js";
 
@@ -241,10 +242,17 @@ export interface PlayerLook {
   equipment: (Item | null)[];
 }
 
+export interface Buff {
+  effect: Effect;
+  until: number;
+}
+
 export class PlayerObject extends MapObject {
   readonly kind = Kind.player;
   readonly session: GameSession;
   look: PlayerLook;
+  /** By effect id. Who meets the player later sees them too. */
+  buffs: ReadonlyMap<number, Buff> = new Map();
   /** When it was last put back, until its client tells a place from there. */
   putBackAt: number | undefined;
   private readonly maxSlack: number;
@@ -301,12 +309,20 @@ export class PlayerObject extends MapObject {
     this.putBackAt = now;
   }
 
+  /** What it walked so far counts at the speed it had. */
+  setMoveSpeed(moveSpeed: number, now: number): void {
+    this.moveTo(this.to, now);
+    this.look.moveSpeed = moveSpeed;
+    this.speed = unitsPerMs(moveSpeed);
+  }
+
   /** One skill that carries it to its target, up to `reach` farther than it could walk. */
   allowLeap(reach: number, until: number): void {
     this.leap = { reach, until };
   }
 
   create(present: boolean, now: number, enc: TextCodec): Frame {
-    return playerFrame(present, { objectId: this.id, at: this.at(now), to: this.to, ...this.look }, enc);
+    const effects = [...this.buffs.values()].filter((b) => now < b.until).map((b) => ({ ...b.effect, ms: b.until - now }));
+    return playerFrame(present, { objectId: this.id, at: this.at(now), to: this.to, ...this.look, effects }, enc);
   }
 }
