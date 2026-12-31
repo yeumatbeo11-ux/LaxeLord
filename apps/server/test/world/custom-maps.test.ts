@@ -7,7 +7,6 @@ import { join } from "node:path";
 import { decodeGateNews, encodeGateTravel, type GateNews } from "@laxelore/protocol/space-gate.js";
 import type { Frame } from "@laxelore/protocol/framing.js";
 import { ClientMessage } from "@laxelore/protocol/ids.js";
-import { parseTerrain } from "../../../client/src/data/terrain.js";
 import { startTestServer, type RawClient, type TestServer } from "../helpers.js";
 import { REPO_ROOT, loadConfig } from "../../src/config.js";
 import { seedGameData } from "../../src/db/seed-data.js";
@@ -16,6 +15,7 @@ import { customMaps, lacksFiles } from "../../src/game/world/custom-maps.js";
 import { loadMap, loadMonsterLevels } from "../../src/game/world/data.js";
 import { spaceGateData } from "../../src/game/world/space-gates.js";
 import { CELL, MIODEN, ask, enter, join as joinGame, loaded, place } from "../security/player.js";
+import { walkableFrom } from "./walkable.js";
 
 const LEAGUE = 60001;
 const JENNIFER = 42140;
@@ -44,36 +44,13 @@ async function until(c: RawClient, ok: (f: Frame) => boolean): Promise<Frame[]> 
 }
 
 test("everything placed on a new map stands on ground that can be walked to from its gate", async () => {
-  const manifest = readJson(join(cacheDir, "assets", "maps2", "manifest.merged.json"));
   const { npcs, monsters } = readJson(join(cacheDir, "data", "gamedata.json"));
   const known = (list: { templateId: number }[], id: number): boolean => list.some((t) => t.templateId === id);
   for (const [id, map] of Object.entries(customMaps)) {
     assert.ok(!core.maps[id], `${id} is an original map`);
-    const ground = await parseTerrain(readFileSync(join(cacheDir, "assets", manifest.terrain[map.donor])));
     const gate = gateOf(Number(id));
     assert.ok(gate, `${map.name} has no gate in space-gates.json`);
-    const middle = (x: number, y: number) => ({ x: (Math.floor(x) + 0.5) * CELL, y: (Math.floor(y) + 0.5) * CELL });
-    const cell = (x: number, y: number): string => `${Math.floor(x)},${Math.floor(y)}`;
-    assert.ok(ground.walkable(middle(...gate.arrive).x, middle(...gate.arrive).y), `${map.name}: its gate lets people out off the ground`);
-    const reached = new Set([cell(...gate.arrive)]);
-    const next: [number, number][] = [gate.arrive];
-    for (let p = next.pop(); p; p = next.pop()) {
-      const [x, y] = p;
-      for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]] as const) {
-        const [from, to] = [middle(x, y), middle(nx, ny)];
-        const end = ground.lastWalkable(from, to);
-        if (reached.has(cell(nx, ny)) || end.x !== to.x || end.y !== to.y) continue;
-        reached.add(cell(nx, ny));
-        next.push([nx, ny]);
-      }
-    }
-    const stands = (what: string, x: number, y: number, r = 0): void => {
-      // A monster is put in the middle of its cell, so up to half a cell's diagonal farther out.
-      const reach = r && r + Math.SQRT1_2;
-      for (let dy = -Math.floor(reach); dy <= reach; dy++)
-        for (let dx = -Math.floor(reach); dx <= reach; dx++)
-          if (Math.hypot(dx, dy) <= reach) assert.ok(reached.has(cell(x + dx, y + dy)), `${map.name}: ${what} at ${x},${y} is off the ground at ${x + dx},${y + dy}`);
-    };
+    const stands = await walkableFrom(map.name, map.donor, gate.arrive);
     stands("the gate", ...gate.at);
     for (const [npc, x, y] of map.npcs) {
       assert.ok(known(npcs, npc), `no NPC ${npc}`);

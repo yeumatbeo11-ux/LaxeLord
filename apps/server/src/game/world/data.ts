@@ -3,6 +3,7 @@ import { asc, eq } from "drizzle-orm";
 import type { Db } from "../../db/client.js";
 import { mapGates, mapNpcs, mapSpawns, maps, portals } from "./schema.js";
 import { monsterTemplates } from "../combat/schema.js";
+import { mapAdditions } from "./map-additions.js";
 import { BOSS_TIMES, customMonsters, customSpawns, isBoss } from "../monsters/index.js";
 
 export interface Patrol {
@@ -48,6 +49,7 @@ export interface MapData {
   /** Custom ones are used as they are, even when the original places of that monster were observed. */
   spawns: { monsterId: number; x: number; y: number; radius: number; custom?: boolean }[];
   observed: ObservedMap | undefined;
+  respawnMs?: number;
 }
 
 export async function loadMap(db: Db, id: number): Promise<MapData | undefined> {
@@ -69,6 +71,7 @@ export async function loadMap(db: Db, id: number): Promise<MapData | undefined> 
       ...customSpawns(id).map((s) => ({ monsterId: s.monsterId, x: s.x, y: s.y, radius: s.radius, custom: true })),
     ],
     observed: observed.maps[id],
+    respawnMs: mapAdditions[id]?.respawnMs,
   };
 }
 

@@ -1,4 +1,4 @@
-import { loadCustomMaps } from "../../data/game-data.js";
+import { addToMaps, loadCustomMaps, loadMapAdditions } from "../../data/game-data.js";
 import { fetchTexts, pair } from "../../i18n/i18n.js";
 import { encodeMove } from "@laxelore/protocol/wire.js";
 import type {
@@ -151,8 +151,8 @@ const coreCache = new Map<string, Promise<WorldCore>>();
 export function loadWorldCore(base = "/data/world/"): Promise<WorldCore> {
   let load = coreCache.get(base);
   if (!load) {
-    load = Promise.all([fetchJson<WorldCore>(`${base}core.json`), loadCustomMaps(), fetchTexts("names"), fetchTexts("items")]).then(
-      ([core, customMaps]) => ({ ...core, maps: { ...core.maps, ...customMaps } }),
+    load = Promise.all([fetchJson<WorldCore>(`${base}core.json`), loadCustomMaps(), loadMapAdditions(), fetchTexts("names"), fetchTexts("items")]).then(
+      ([core, customMaps, added]) => ({ ...core, maps: addToMaps({ ...core.maps, ...customMaps }, added) }),
     );
     coreCache.set(base, load);
     load.catch(() => coreCache.delete(base));

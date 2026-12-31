@@ -182,6 +182,26 @@ export const loadCustomMaps = (): Promise<Record<string, CustomMap>> =>
       return {};
     }));
 
+/** The server's apps/server/src/game/world/data/map-additions.json: gates and monsters the original maps got. */
+export type MapAdditions = Record<string, Partial<Pick<MapDef, "gates" | "spawns">>>;
+
+export async function loadMapAdditions(): Promise<MapAdditions> {
+  try {
+    return (await (await fetchData("/api/map-additions")).json()) as MapAdditions;
+  } catch (error) {
+    console.warn("no map additions", error);
+    return {};
+  }
+}
+
+export const addToMaps = (maps: Record<string, MapDef>, added: MapAdditions): Record<string, MapDef> =>
+  Object.fromEntries(
+    Object.entries(maps).map(([id, map]) => [
+      id,
+      { ...map, gates: [...map.gates, ...(added[id]?.gates ?? [])], spawns: { ...map.spawns, ...added[id]?.spawns } },
+    ]),
+  );
+
 export async function loadGameData(base = "/data/"): Promise<GameData> {
   const [json, custom, ownMaps] = await Promise.all([
     fetchData(`${base}gamedata.json`).then((r) => r.json() as Promise<GameDataJson>),

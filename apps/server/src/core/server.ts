@@ -9,7 +9,7 @@ import { gameClosed } from "./process.js";
 import { serveStatic } from "./static.js";
 import { handleRegister } from "./register.js";
 import { customMonsterLooks } from "../game/monsters/index.js";
-import { customMaps } from "../game/world/index.js";
+import { customMaps, mapAdditions } from "../game/world/index.js";
 
 const PATHS: Path[] = ["/login", "/game"];
 /** A client that does not answer the close is cut off after this, so that its character leaves the world. */
@@ -45,6 +45,10 @@ export function listen(ctx: ServerContext, port: number, host: string): Promise<
     }
     if (req.url === "/api/custom-maps") {
       res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(customMaps));
+      return;
+    }
+    if (req.url === "/api/map-additions") {
+      res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(mapAdditions));
       return;
     }
     serveStatic(ctx.config, req, res);

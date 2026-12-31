@@ -473,6 +473,29 @@ test("player script on our own server", { timeout: 900_000 }, async (t) => {
     assert.equal(putBacks, 2, "honest play was put back");
   });
 
+  await t.test("walk into Elf Passage and out again; the other new dungeons load too", async () => {
+    const was = putBacks;
+    await g.travel(413, 264, 2);
+    const w = worldOf(app.ctx);
+    const viewer = [...w.viewers.values()][0]!;
+    const shown = (map: number) => g.waitFor(`map ${map}`, (s) => s.mapId === map && s.phase === "play" && !!s.self, 60_000);
+    const monsters = (): Promise<number> => page.evaluate(() => [...(globalThis as any).laxe.game.world.sim.byId.values()].filter((e: any) => e.kind === "monster").length);
+    await g.walkTo(418, 265, { near: 1, ms: 30_000 });
+    assert.ok(near(await shown(40009), 30, 238, 3));
+    await until("monsters", async () => (await monsters()) > 0);
+    await g.walkTo(24, 247, { near: 1, ms: 30_000 });
+    assert.ok(near(await shown(MIODEN), 413, 264, 3));
+    for (const [map, x, y] of [[40010, 30, 238], [40011, 104, 450], [40005, 299, 575], [50003, 30, 238], [50004, 30, 238]] as const) {
+      await w.teleport(viewer.session, map, { x: x * 25, y: y * 25 });
+      assert.ok(near(await shown(map), x, y, 3), String(map));
+      await until(`monsters on ${map}`, async () => (await monsters()) > 0);
+    }
+    await w.teleport(viewer.session, MIODEN, { x: 413 * 25, y: 264 * 25 });
+    await shown(MIODEN);
+    await sleep(1500);
+    assert.equal(putBacks, was, "honest play was put back");
+  });
+
   await t.test("back to character select", async () => {
     await g.logout(true);
     const chars = await g.chars();

@@ -23,6 +23,7 @@ import { seedCombat } from "../game/combat/seed.js";
 import { seedItems } from "../game/items/seed.js";
 import { seedNpc } from "../game/npc/seed.js";
 import { customMaps } from "../game/world/custom-maps.js";
+import { mapAdditions } from "../game/world/map-additions.js";
 
 type Json = Record<string, unknown>;
 
@@ -202,6 +203,7 @@ export async function seedGameData(db: Db, cacheDir: string): Promise<SeedReport
   const spawns: (typeof mapSpawns.$inferInsert)[] = [];
   for (const id of new Set([...Object.keys(mapNames), ...Object.keys(coreMaps)])) {
     const m = (coreMaps[id] ?? {}) as Json;
+    const added = mapAdditions[id];
     const mapId = Number(id);
     mapRows.push({
       id: mapId,
@@ -216,10 +218,10 @@ export async function seedGameData(db: Db, cacheDir: string): Promise<SeedReport
       seen.set(npcId!, k + 1);
       placed.push({ mapId, npcId: npcId!, x: x!, y: y!, heading: poses[id]?.[npcId!]?.[k] ?? null });
     }
-    for (const g of (m.gates ?? []) as { rect: number[]; to: number; at: number[] }[]) {
+    for (const g of [...((m.gates ?? []) as { rect: number[]; to: number; at: number[] }[]), ...(added?.gates ?? [])]) {
       gates.push({ mapId, rect: g.rect, toMap: g.to, toX: g.at[0]!, toY: g.at[1]! });
     }
-    for (const [monsterId, points] of Object.entries((m.spawns ?? {}) as Record<string, number[][]>)) {
+    for (const [monsterId, points] of Object.entries({ ...(m.spawns as Record<string, number[][]> | undefined), ...added?.spawns })) {
       for (const [x, y, radius] of points) spawns.push({ mapId, monsterId: Number(monsterId), x: x!, y: y!, radius: radius ?? 0 });
     }
   }

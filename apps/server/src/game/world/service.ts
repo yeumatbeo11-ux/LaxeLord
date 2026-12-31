@@ -2,9 +2,9 @@ import type { Frame } from "@laxelore/protocol/framing.js";
 import type { ServerContext } from "../../core/context.js";
 import type { GameSession } from "../../core/session.js";
 import { Container, bySlot, loadItems } from "../../core/characters.js";
-import { EQUIPMENT_SLOTS } from "../../core/wire.js";
+import { EQUIPMENT_SLOTS, hpMp } from "../../core/wire.js";
 import { loadMap, loadMonsterLevels, loadPortals, type PortalData } from "./data.js";
-import { applyShift, gateBetween, gateShift } from "./gates.js";
+import { applyShift, gateBetween, gateShift, stepGate } from "./gates.js";
 import { MapInstance, type Timing } from "./maps.js";
 import { CELL, GroundObject, Kind, MonsterObject, PlayerObject, unitsPerMs, type MapObject, type PlayerLook } from "./objects.js";
 import { WarpKind, besideFrame, destroyFrame, dieFrame, moveFrame, warpFrame, type XY } from "./wire.js";
@@ -42,6 +42,7 @@ export class WorldService {
   private serial = FIRST_SERIAL;
   rng: () => number = Math.random;
   readonly onReach: ((m: MonsterObject, target: MapObject, now: number) => void)[] = [];
+  nextTarget: (m: MonsterObject) => PlayerObject | undefined = () => undefined;
 
   constructor(ctx: ServerContext) {
     this.ctx = ctx;
@@ -84,6 +85,8 @@ export class WorldService {
         reached: (m, t, now) => {
           for (const fn of this.onReach) fn(m, t, now);
         },
+        nextTarget: (m) => this.nextTarget(m),
+        healed: (m) => this.emit(m, hpMp(m.id, m.hp, m.mp, m.maxHp, m.maxMp)),
       },
     });
     m.populate(this.now());
@@ -175,11 +178,20 @@ export class WorldService {
   }
 
   tick(now: number): void {
-    for (const m of this.ready.values()) m.tick(now);
+    const seen = new Set<number>();
+    for (const v of this.viewers.values()) if (!v.travel) seen.add(v.player.mapId).add(v.link);
+    for (const m of this.ready.values()) m.tick(now, seen.has(m.id));
     for (const v of this.viewers.values()) {
       if (v.travel) continue;
       this.savePosition(v, now);
-      this.ready.get(v.player.mapId)?.resector(v.player, now);
+      const here = this.ready.get(v.player.mapId);
+      here?.resector(v.player, now);
+      const at = v.player.at(now);
+      const gate = here && (v.session.char?.hp ?? 0) > 0 && stepGate(here.data.gates, here.id, at.x / CELL, at.y / CELL);
+      if (gate) {
+        const to = { x: (gate.toX + 0.5) * CELL, y: (gate.toY + 0.5) * CELL };
+        this.teleport(v.session, gate.toMap, to).catch((e: unknown) => console.error(`[world] gate from ${here.id} to ${gate.toMap}:`, e));
+      }
       const frames = this.refresh(v, now);
       if (frames.length) v.session.sendAll(frames);
     }
@@ -312,13 +324,15 @@ export class WorldService {
   }
 
   release(m: MonsterObject, now = this.now()): void {
-    this.ready.get(m.mapId)?.giveUp(m, now);
+    this.ready.get(m.mapId)?.release(m, now);
   }
 
   async teleport(s: GameSession, mapId: number, at: XY, before: Frame[] = [], kind: number = WarpKind.portal): Promise<boolean> {
     const v = this.viewers.get(s);
     const c = s.char;
     if (!v || !c || v.travel || !(await this.map(mapId))) return false;
+    // While the map was read it may have left, or gone through a gate.
+    if (v.travel || this.viewers.get(s) !== v) return false;
     const gone = [...v.known.keys()];
     this.detach(v.player);
     v.known.clear();

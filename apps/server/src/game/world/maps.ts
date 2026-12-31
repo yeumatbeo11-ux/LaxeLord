@@ -28,11 +28,15 @@ const PATROL_STOP = [6000, 9000] as const;
 
 const CHASE_EVERY = 500;
 const LEASH = 40 * CELL;
+const CALM_MS = 2000;
 
 export interface MapEvents {
   moved(o: MapObject, now: number): void;
   removed(o: MapObject): void;
   reached(m: MonsterObject, target: MapObject, now: number): void;
+  /** Whom it fights on when its target died or left. */
+  nextTarget?(m: MonsterObject): MapObject | undefined;
+  healed?(m: MonsterObject): void;
 }
 
 export interface Timing {
@@ -161,9 +165,10 @@ export class MapInstance {
     return p.x / CELL >= r[0]! - margin && p.y / CELL >= r[1]! - margin && p.x / CELL <= r[2]! + margin && p.y / CELL <= r[3]! + margin;
   }
 
-  tick(now: number): void {
+  /** On a map nobody sees, monsters stand still. */
+  tick(now: number, seen = true): void {
     for (const o of this.objects.values()) {
-      if (o instanceof MonsterObject) this.tickMonster(o, now);
+      if (o instanceof MonsterObject) this.tickMonster(o, now, seen);
       else if (o instanceof NpcObject && o.patrol) this.tickPatrol(o, now);
       // A claimed one is being picked up; if that fails, it goes on the next tick.
       else if (o instanceof GroundObject && !o.claimed && now >= o.droppedAt + this.timing.groundMs && this.remove(o)) this.events.removed(o);
@@ -184,18 +189,24 @@ export class MapInstance {
     m.killerId = killerId;
     m.diedAt = now;
     m.target = undefined;
+    m.hurt.clear();
     m.place(m.at(now), now);
-    if (!m.home.once) this.respawns.push({ home: m.home, at: now + this.timing.respawnMs });
+    if (!m.home.once) this.respawns.push({ home: m.home, at: now + (this.data.respawnMs ?? this.timing.respawnMs) });
   }
 
-  private tickMonster(m: MonsterObject, now: number): void {
+  private tickMonster(m: MonsterObject, now: number, seen: boolean): void {
     if (m.dead) {
       if (now >= m.diedAt + this.timing.corpseMs && this.remove(m)) this.events.removed(m);
       return;
     }
     if (m.target) return this.tickChase(m, m.target, now);
+    if (m.anchor && !m.held && !m.moving(now)) this.backHome(m);
     if (m.held || m.home.fixed || now < m.next || m.moving(now)) return;
-    m.anchor = undefined;
+    if (!seen) {
+      // Not all at once when somebody comes.
+      m.next = now + between(this.rng, WANDER_PAUSE);
+      return;
+    }
     const step = this.wanderStep(m, now);
     m.next = now + between(this.rng, WANDER_PAUSE);
     if (!step) return;
@@ -212,7 +223,8 @@ export class MapInstance {
     // Not from m.home: spawn circles are wider than the leash, and monsters wander all over them.
     const anchor = (m.anchor ??= p);
     const gone = this.objects.get(t.id) !== t || (t instanceof MonsterObject && t.dead);
-    if (gone || Math.hypot(p.x - anchor.x, p.y - anchor.y) > LEASH) return this.giveUp(m, now);
+    if (gone) return this.release(m, now);
+    if (Math.hypot(p.x - anchor.x, p.y - anchor.y) > LEASH) return this.giveUp(m, now);
     const d = Math.hypot(q.x - p.x, q.y - p.y);
     if (d <= m.reach) {
       if (m.moving(now)) {
@@ -229,9 +241,27 @@ export class MapInstance {
     this.events.moved(m, now);
   }
 
+  /** Its target is out of the fight: on to another who hurt it, or home. */
+  release(m: MonsterObject, now: number): void {
+    const next = m.dead ? undefined : this.events.nextTarget?.(m);
+    if (next) m.target = next;
+    else this.giveUp(m, now);
+  }
+
+  /** Whole again, or it could be killed without danger by leading it past its leash over and over. */
+  private backHome(m: MonsterObject): void {
+    m.anchor = undefined;
+    m.hurt.clear();
+    if (m.hp === m.maxHp) return;
+    m.hp = m.maxHp;
+    this.events.healed?.(m);
+  }
+
   giveUp(m: MonsterObject, now: number): void {
     m.target = undefined;
     m.held = false;
+    m.hurt.clear();
+    m.calmUntil = now + CALM_MS;
     if (m.dead) return;
     m.moveTo(m.anchor ?? m.at(now), now);
     m.next = m.arrives() + between(this.rng, WANDER_PAUSE);

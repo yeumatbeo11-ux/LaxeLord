@@ -30,6 +30,16 @@ export const gatePlace = (g: Gate): { x: number; y: number } => ({ x: g.at[0] * 
 export const gateBetween = (from: number, to: number): Gate | undefined =>
   GATES.find((g) => g.map === from && g.to === to);
 
+/** The crypt's map, which has no server part yet. */
+const NOT_OPEN = new Set([40004]);
+
+/** The gate of core.json or map-additions.json that is walked into here, in cells. Those of GATES are crossed instead, without loading. */
+export const stepGate = <G extends { rect: number[]; toMap: number }>(gates: G[], from: number, x: number, y: number): G | undefined =>
+  gates.find(({ rect: [x0, y0, x1, y1], toMap }) => {
+    const [tx, ty] = [Math.floor(x), Math.floor(y)];
+    return tx >= x0! && tx <= x1! && ty >= y0! && ty <= y1! && !NOT_OPEN.has(toMap) && !gateBetween(from, toMap);
+  });
+
 const otherSide = (g: Gate): Gate | undefined => GATES.find((o) => o.map === g.to && o.to === g.map && o.way === g.way);
 
 const quarter = (turn: number): number => ((turn % 4) + 4) % 4;

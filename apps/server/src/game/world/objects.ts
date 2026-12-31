@@ -142,6 +142,12 @@ export class MonsterObject extends MapObject {
   anchor: XY | undefined;
   reach = 0;
   lastChase = 0;
+  /** The damage each player did to it since it last had full HP. */
+  readonly hurt = new Map<PlayerObject, number>();
+  /** After it gave up, until then a hit starts no new chase. */
+  calmUntil = 0;
+  /** When it next compares who hurts it most. */
+  nextTurn = 0;
 
   constructor(id: number, home: SpawnPoint, at: XY, level: number, v: { hp: number; mp: number; moveSpeed: number; attackSpeed: number }) {
     super(id, at);

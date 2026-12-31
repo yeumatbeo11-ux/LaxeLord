@@ -381,3 +381,9 @@ Task 2 of `prompt/MAP-PORTAL-TASK.md`. All NEW content, not original game data.
   exp/gold x8, quest-item drop 40%, ground items vanish after 3 min.
 - Level-banded drops in `game/monsters/level-drops.json`; "Rare drop" announcement.
 - `.env` EXP_RATE/GOLD_RATE set to 1. No loot glow/sound (no client support).
+
+### Q2 aggro and open maps — done
+- Aggro: bosses (12 cells), Dark/Evil/Hell level 10+ (8 cells); leash heal.
+- Walking gates work both ways incl. Ghost Island-Storm Forest; maps 40005,
+  40009-40011, 50003, 50004 opened (`world/data/map-additions.json`). 40000 stays
+  closed. Re-seed needed. Entrances have no 3D marker.

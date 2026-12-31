@@ -43,6 +43,7 @@ export function register(ctx: ServerContext): void {
   ctx.onLeaveWorld((s) => combat.leave(s));
   ctx.onTick((_dt, now) => combat.tick(now));
   w.onReach.push((m, t, now) => combat.monsterReached(m, t, now));
+  w.nextTarget = (m) => combat.worst(m);
 
   ctx.on(ClientMessage.SelectTarget, () => true);
   ctx.on(ClientMessage.ReleaseTarget, () => true);

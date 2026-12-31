@@ -14,6 +14,7 @@ import { WarpKind, WorldMessage, gateFrame, moneyFrame, warpFrame, type XY } fro
 export { worldOf, WorldService } from "./service.js";
 export { spaceGatesOf } from "./space-gates.js";
 export { customMaps } from "./custom-maps.js";
+export { mapAdditions } from "./map-additions.js";
 export { Kind, MonsterObject, NpcObject, NodeObject, GroundObject, PlayerObject, MapObject } from "./objects.js";
 
 const LINKED = 1;

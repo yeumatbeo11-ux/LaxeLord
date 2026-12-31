@@ -12,6 +12,7 @@ import { weightOf } from "../items/inventory.js";
 import { guildOf } from "../guild/index.js";
 import { BOSS_ATTACK, BOSS_TIMES, customMonsters, isBoss, levelDrops } from "../monsters/index.js";
 import { EACH_PERCENT, partyOf } from "../party/index.js";
+import { LOOK_EVERY, TOO_STRONG, TURN_AT, TURN_EVERY, aggroCells } from "./aggro.js";
 import { bonusOf, buffsOf, isBuff, loadBonus } from "./stats.js";
 import { combatData, type CombatData, type SkillInfo } from "./data.js";
 import {
@@ -65,6 +66,8 @@ export class Fighter {
   /** Stat effects by effect id; they outlast the session. */
   readonly buffs: Map<number, Buff>;
   protectedUntil = 0;
+  /** The map it is on, and until when it is new there: no monster attacks it first. */
+  arrived = { mapId: 0, until: 0 };
   /** A skill that would revive it, until it accepts or dies anew. */
   riseOffer: { casterId: number; effects: Effect[] } | undefined;
 
@@ -84,6 +87,7 @@ export class CombatService {
   readonly fighters = new Map<GameSession, Fighter>();
   private readonly monsterNext = new Map<number, number>();
   private readonly gauges = new Map<number, number>();
+  private nextLook = 0;
   rng: () => number = Math.random;
 
   constructor(ctx: ServerContext) {
@@ -228,6 +232,10 @@ export class CombatService {
   }
 
   tick(now: number): void {
+    if (now >= this.nextLook) {
+      this.nextLook = now + LOOK_EVERY;
+      for (const f of this.fighters.values()) this.lookAround(f, now);
+    }
     for (const f of this.fighters.values()) {
       const c = f.s.char;
       if (!c || f.s.phase !== "world") continue;
@@ -272,11 +280,46 @@ export class CombatService {
     if (critical) value = Math.round(value * 1.45);
     value = Math.min(value, target.hp);
     target.hp -= value;
+    const by = this.w.playerOf(s);
+    if (by) target.hurt.set(by, (target.hurt.get(by) ?? 0) + value);
     return { objectId: target.id, outcome: critical ? Outcome.critical : Outcome.hit, value, hp: target.hp, mp: target.mp };
   }
 
   provoke(m: MonsterObject, by: PlayerObject): void {
-    if (!m.dead && !PASSIVE.has(m.templateId) && !m.target) this.w.chase(m, by, 1.5 * CELL);
+    if (!m.dead && !PASSIVE.has(m.templateId) && !m.target && this.w.now() >= m.calmUntil) this.w.chase(m, by, 1.5 * CELL);
+  }
+
+  /** The living player on its map who hurt it most. */
+  worst(m: MonsterObject): PlayerObject | undefined {
+    const here = this.w.loaded(m.mapId);
+    const there = [...m.hurt].filter(([p]) => here?.objects.get(p.id) === p && (p.session.char?.hp ?? 0) > 0);
+    return there.sort((a, b) => b[1] - a[1])[0]?.[0];
+  }
+
+  /** What the monsters near the player make of it: some attack first, and those in a fight may turn to who hurts them more. */
+  private lookAround(f: Fighter, now: number): void {
+    const p = this.w.standing(f.s);
+    const here = p && this.w.loaded(p.mapId);
+    if (!here || !f.s.char || f.dead) return;
+    if (f.arrived.mapId !== here.id) f.arrived = { mapId: here.id, until: now + ARRIVAL_MS };
+    const safe = now < Math.max(f.arrived.until, f.protectedUntil);
+    const at = p.at(now);
+    for (const m of here.near(at)) {
+      if (!(m instanceof MonsterObject) || m.dead) continue;
+      if (m.target) {
+        if (!m.hurt.size || now < m.nextTurn) continue;
+        m.nextTurn = now + TURN_EVERY;
+        const worst = this.worst(m);
+        const present = m.target instanceof PlayerObject ? (m.hurt.get(m.target) ?? 0) : 0;
+        if (worst && worst !== m.target && m.hurt.get(worst)! >= TURN_AT * present) this.w.chase(m, worst);
+        continue;
+      }
+      const cells = aggroCells(m.templateId);
+      // One with an anchor is on its way back from a chase.
+      if (!cells || safe || m.held || m.anchor || f.s.char.level - m.level >= TOO_STRONG) continue;
+      const q = m.at(now);
+      if (Math.hypot(q.x - at.x, q.y - at.y) <= cells * CELL) this.w.chase(m, p);
+    }
   }
 
   async killed(s: GameSession, m: MonsterObject, now = this.w.now()): Promise<void> {

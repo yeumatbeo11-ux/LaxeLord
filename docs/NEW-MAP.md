@@ -15,15 +15,14 @@ What is in git and what is not:
 ## Checklist
 
 1. **Donor.** Pick a map from `maps` in `gamedata/assets/maps2/manifest.merged.json`.
-   Without monsters today: 40005, 40009, 40010, 40011, 50003, 50004. Its `rect` and
-   `size` are in `gamedata/data/world/core.json`.
+   Its `rect` and `size` are in `gamedata/data/world/core.json`.
 2. **Definition.** Add an entry to `custom-maps.json`. The key is the id: 60002 and
    up, so that it never meets an original one.
    - `name`: the only place it is written; the gate and the client take it from here.
    - `donor`, `rect`, `size`: `rect` and `size` as the donor has them.
    - `npcs`: `[npcId, x, y]`, in cells. An NPC with quests makes the quest guide
      lead here too, so take one without, or mean it.
-   - `gates`: walking gates; leave it `[]`. The donor's own do not work.
+   - `gates`: walked into without a door, `{ rect, to, at }` in cells; may stay `[]`.
    - `spawns`: by monster template, `[x, y, radius]`. One monster per 4 cells of
      radius, at least 1 and at most 16. The template decides level and strength.
 3. **Gate.** Add an entry without a name to
@@ -59,6 +58,14 @@ and the picture `gamedata/data/world/maps/<id>.webp`. The 3D models stay the don
 
 To give a map a look of its own, change those copies: fog and light in `map.json`,
 the picture as any webp. Running the script again overwrites them.
+
+## Gates and monsters for an original map
+
+`apps/server/src/game/world/data/map-additions.json` adds to maps of `core.json`:
+`gates` (as above; `at` must lie outside every gate of the other map, or one is sent
+straight back), `spawns` (only for maps without monsters) and `respawnMs`. The seed
+and the client (`/api/map-additions`) take it from there: seed again after a change.
+`test/world/map-additions.test.ts` checks that all of it stands on walkable ground.
 
 ## When something is missing
 
