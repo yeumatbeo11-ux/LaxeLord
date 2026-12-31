@@ -20,6 +20,7 @@ import {
 } from "./tables.js";
 import { hashPassword } from "../core/password.js";
 import { seedCombat } from "../game/combat/seed.js";
+import { seedCraft } from "../game/craft/seed.js";
 import { seedItems } from "../game/items/seed.js";
 import { seedNpc } from "../game/npc/seed.js";
 import { customMaps } from "../game/world/custom-maps.js";
@@ -251,7 +252,7 @@ export async function seedGameData(db: Db, cacheDir: string): Promise<SeedReport
   await insertChunks(exp, (c) => db.insert(expLevels).values(c));
   report.exp_levels = exp.length;
 
-  for (const seed of [seedNpc, seedItems, seedCombat]) Object.assign(report, await seed(db, cacheDir));
+  for (const seed of [seedNpc, seedItems, seedCombat, seedCraft]) Object.assign(report, await seed(db, cacheDir));
   return report;
 }
 

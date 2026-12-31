@@ -109,6 +109,10 @@ const OFF_SET = new Set([3, 4]);
 /** Spear and bow: their only attack value is the ranged one. */
 const RANGED_KINDS = new Set([6, 7]);
 
+const EXCELLENT = 2;
+/** An excellent piece is 20% stronger, as the client's item card shows it (scaleBy). */
+const made = (v: number): number => Math.trunc((20 * 0.01 + 1) * v);
+
 export async function loadBonus(ctx: ServerContext, c: CharacterRow): Promise<void> {
   const data = await itemData(ctx);
   if (!data.ready) return void table(ctx).delete(c.id);
@@ -117,7 +121,7 @@ export async function loadBonus(ctx: ServerContext, c: CharacterRow): Promise<vo
     const rule = data.rule(row.itemId);
     if (!rule || OFF_SET.has(row.slot) || (rule.durability > 0 && row.durability === 0) || data.unmet(row.itemId, c)) continue;
     if (row.slot === MAIN_WEAPON) Object.assign(b, { attackMs: rule.attackMs, shoots: RANGED_KINDS.has(rule.kind) });
-    for (const e of data.effects(row.itemId)) add(b, e);
+    for (const e of data.effects(row.itemId)) add(b, row.quality === EXCELLENT ? { ...e, p1: made(e.p1), p2: made(e.p2) } : e);
   }
   table(ctx).set(c.id, b);
 }

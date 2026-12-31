@@ -70,6 +70,8 @@ export const characters = pgTable(
     tendency: integer("tendency").notNull().default(0),
     skills: jsonb("skills").$type<number[]>().notNull().default([]),
     quickBar: jsonb("quick_bar").$type<number[]>().notNull().default([]),
+    /** Crafting patterns and skills learned, by their bit in the client's craft.json. */
+    recipes: jsonb("recipes").$type<number[]>().notNull().default([]),
     points: jsonb("points").$type<SavedPoint[]>().notNull().default([]),
     defaultPoint: smallint("default_point").notNull().default(0),
     playSeconds: integer("play_seconds").notNull().default(0),

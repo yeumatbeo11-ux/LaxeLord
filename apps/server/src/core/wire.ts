@@ -142,6 +142,7 @@ export interface MyCharacterView {
   quickBar: number[];
   equipment: (Item | null)[];
   state: number;
+  recipes: number[];
   points: SavedPointView[];
   defaultPoint: number;
 }
@@ -169,6 +170,14 @@ export function gameClock(now = new Date()): number {
   return ((now.getUTCHours() & 63) << 6) | (now.getUTCMinutes() & 63);
 }
 
+const PATTERN_BYTES = 35;
+
+export function patternBits(bits: number[]): Uint8Array {
+  const out = new Uint8Array(PATTERN_BYTES);
+  for (const bit of bits) if (bit >> 3 < PATTERN_BYTES) out[bit >> 3]! |= 1 << (bit & 7);
+  return out;
+}
+
 export function initMChar(c: MyCharacterView, enc: TextCodec, now = new Date()): Frame {
   const w = new Writer(1892, enc);
   w.header(c.charId).u32(16, c.charId).text(20, 40, c.name).u32(60, c.mapId).u32(64, c.tileX).u32(68, c.tileY);
@@ -178,7 +187,7 @@ export function initMChar(c: MyCharacterView, enc: TextCodec, now = new Date()):
   c.skills.slice(0, 36).forEach((s, i) => w.u16(261 + i * 2, s));
   c.quickBar.slice(0, 40).forEach((q, i) => w.u32(333 + i * 4, q >>> 0));
   c.equipment.slice(0, EQUIPMENT_SLOTS).forEach((item, i) => item && writeItem(w, 493 + i * 64, item));
-  w.u16(1326, c.derived.moveSpeed).u16(1328, c.derived.attackSpeed).u32(1340, gameClock(now)).u8(1348, c.state);
+  w.u16(1326, c.derived.moveSpeed).u16(1328, c.derived.attackSpeed).u32(1340, gameClock(now)).u8(1348, c.state).bytes(1349, patternBits(c.recipes));
   c.points.slice(0, 9).forEach((p, i) => {
     const a = 1388 + i * 45;
     w.u8(a, p.unlocked ? 1 : 0).u32(a + 1, p.mapId).u32(a + 5, p.tileX).u32(a + 9, p.tileY).text(a + 13, 32, p.name);

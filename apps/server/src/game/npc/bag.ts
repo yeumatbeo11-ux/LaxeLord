@@ -136,12 +136,13 @@ export class Container {
     return out;
   }
 
+  /** The plainest first, as the client promises when it warns of losing a good one (keepValue in its craft rules). */
   async take(itemId: number, count: number): Promise<Change[]> {
     const out: Change[] = [];
     let left = count;
-    for (let slot = this.slots.length - 1; slot >= 0 && left > 0; slot--) {
-      const r = this.slots[slot];
-      if (r?.itemId !== itemId) continue;
+    const have = this.slots.flatMap((r, slot) => (r?.itemId === itemId ? [{ r, slot }] : []));
+    for (const { r, slot } of have.sort((a, b) => worth(a.r) - worth(b.r) || b.slot - a.slot)) {
+      if (left <= 0) break;
       const n = Math.min(left, r.count);
       out.push(await this.setCount(slot, r.count - n));
       left -= n;
@@ -149,6 +150,8 @@ export class Container {
     return out;
   }
 }
+
+const worth = (r: ItemRow): number => r.intensify * 2 + (r.quality === 2 ? 1 : 0);
 
 const plain = (r: ItemRow, itemId: number): boolean =>
   r.itemId === itemId && r.intensify === 0 && r.quality === 0 && r.text === "" && r.options.every((o) => o === 0);

@@ -59,6 +59,7 @@ export async function enterBundle(ctx: ServerContext, s: GameSession): Promise<F
     quickBar: c.quickBar,
     equipment: bySlot(equip, EQUIPMENT_SLOTS),
     state: c.state,
+    recipes: c.recipes,
     points: c.points,
     defaultPoint: c.defaultPoint,
   };

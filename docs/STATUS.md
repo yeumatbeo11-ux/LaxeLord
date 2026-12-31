@@ -406,3 +406,9 @@ Task 2 of `prompt/MAP-PORTAL-TASK.md`. All NEW content, not original game data.
 - Quest 15900 from Danvian (level 10+) or `/mount <id>`; 3 s cast, dismount on
   attack/hit, none in dungeons. New table `character_mounts` (migration 0004).
   Duels (M3) must end the ride.
+
+### M2 gathering and crafting — done (needs re-seed)
+- `game/craft/`, tables `craft_recipes`, `craft_nodes`, column
+  `characters.recipes` (migration 0005). Not tried in a browser.
+- Quality chances 5/1.5/0.4% (original capture had 20/4/1%). No multi-craft, so
+  the Auto Craft scroll does nothing. Buy/dismantle/sell profit not checked.
