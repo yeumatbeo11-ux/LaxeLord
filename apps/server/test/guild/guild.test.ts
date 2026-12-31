@@ -43,6 +43,8 @@ const storeFile: string = "../../../client/src/panels/social/social-store.js";
 const decodeFile: string = "../../../client/src/panels/social/decode.js";
 const { SocialStore } = await import(storeFile);
 const { decodeSocialMessage } = await import(decodeFile);
+const titleFile: string = "../../../client/src/ui/name-title.js";
+const { nameTitle } = (await import(titleFile)) as { nameTitle(id: number, name: string): { text: string } | null };
 
 /** The part of the client's own SocialStore used here. */
 interface Store {
@@ -185,7 +187,7 @@ test("every frame comes out of the other side's decoder as it went in, at the cl
     ...{ t: "guildRanks", id: 7, max: 10, name: "라크 길드", leave: 0, disband: 0, names: ["", "Boss", "", "", "", ""] },
     ...{ rights: FIRST_RIGHTS, notices: ["a", "", "Chào"], members: [{ key: 5, rank: 0, title: "가" }] },
   };
-  for (const m of [ranks, { t: "guildHello", name: { letters: 10, bytes: 30 } } as const]) {
+  for (const m of [ranks, { t: "guildHello", name: { letters: 10, bytes: 30 } }, { t: "guildTag", id: 7, name: "라크 길드" }] as const) {
     const f = encodeGuildMessage(m);
     assert.equal(f.id, GUILD_MESSAGE);
     assert.deepEqual(trip(f.id, f.body), m);
@@ -210,6 +212,36 @@ test("every frame comes out of the other side's decoder as it went in, at the cl
   assert.equal(decodeGuildRequest({ id: GUILD_MESSAGE, body: new Uint8Array(3) }), null);
 
   assert.deepEqual(GUILD_INVITE_PATTERN.exec(guildInviteText("라크", "My guild"))?.slice(1), ["라크", "My guild"]);
+});
+
+test("everybody near reads the guild's name over a member's head, whoever comes later too, until it is out", async () => {
+  // All clients of this test share the one list of names, so each step is told anew.
+  const [a, b] = (await people(2)) as [Member, Member];
+  const tags = async (m: Member) =>
+    (await ask(m.c)).flatMap((f) => {
+      m.store.receive(f);
+      const g = decodeSocialMessage(f);
+      return g?.t === "guildTag" ? [[g.id, g.name]] : [];
+    });
+  const name = `Tag ${round}`;
+  for (let i = 0; i < 100 && !worldOf(server.app.ctx).watchers(worldOf(server.app.ctx).playerOf(a.s)!).includes(b.s); i++) await new Promise((r) => setTimeout(r, 20));
+  await settle();
+  assert.equal(nameTitle(a.id, a.name), null);
+  fresh();
+  a.store.foundGuild(name);
+  await tags(a);
+  assert.deepEqual(await tags(b), [[a.id, name]]);
+  assert.equal(nameTitle(a.id, a.name)?.text, `[${name}]`);
+
+  const w = worldOf(server.app.ctx);
+  await w.relook(a.s);
+  assert.deepEqual(await tags(b), [[a.id, name]], "told again after it appeared anew");
+  a.store.leaveGuild();
+  await tags(a);
+  assert.deepEqual(await tags(b), [[a.id, ""]]);
+  assert.equal(nameTitle(a.id, a.name), null);
+  await w.relook(a.s);
+  assert.deepEqual(await tags(b), []);
 });
 
 test("founding makes the founder the master; names are checked and unique in any letter case", async () => {

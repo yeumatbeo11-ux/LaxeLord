@@ -3,6 +3,7 @@ import type { ServerContext } from "../../core/context.js";
 import type { GameSession } from "../../core/session.js";
 import type { Db } from "../../db/client.js";
 import { combatOf, type CombatAct } from "../combat/service.js";
+import { duelsOf } from "../duels/service.js";
 import { CELL } from "../world/objects.js";
 import { worldOf } from "../world/service.js";
 import type { XY } from "../world/wire.js";
@@ -60,7 +61,7 @@ export class Mounts {
     const now = w.now();
     const refuse = (why: (RideNews & { t: "refused" })["why"]): void => s.send(rideFrame({ t: "refused", why }));
     if (!owned) return refuse("none");
-    if (!p || (s.char?.hp ?? 0) <= 0) return refuse("now");
+    if (!p || (s.char?.hp ?? 0) <= 0 || duelsOf(this.ctx).of(s)) return refuse("now");
     if (NO_RIDING.has(p.mapId)) return refuse("inside");
     if (now < (this.calm.get(s) ?? 0)) return refuse("fight");
     this.casts.set(s, { mount, mapId: p.mapId, at: p.at(now), until: now + CAST_MS });
@@ -77,7 +78,7 @@ export class Mounts {
       return true;
     }
     if (!this.riding.delete(s.charId)) return false;
-    p.also = [];
+    p.also.delete("ride");
     combatOf(this.ctx).statsChanged(s, [rideFrame({ t: "off", who: p.id, why })], w.now());
     return true;
   }
@@ -102,8 +103,9 @@ export class Mounts {
       else if (now >= until) {
         this.casts.delete(s);
         this.riding.set(s.charId, { s, mount });
-        p.also = [rideFrame({ t: "on", who: p.id, mount: mount.id })];
-        combatOf(this.ctx).statsChanged(s, [...p.also], now);
+        const on = rideFrame({ t: "on", who: p.id, mount: mount.id });
+        p.also.set("ride", on);
+        combatOf(this.ctx).statsChanged(s, [on], now);
       }
     }
     for (const { s } of this.riding.values()) {

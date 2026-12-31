@@ -12,9 +12,10 @@ import * as systems from "./systems/index.js";
 import * as worldBoss from "./world-boss/index.js";
 import * as friends from "./friends/index.js";
 import * as trade from "./trade/index.js";
+import * as duels from "./duels/index.js";
 
-/** Trade first: it refuses what would touch the bag or the gold of who is trading. Friends before npc, which takes the same request ids. */
-export const domains = [trade, friends, world, npc, combat, mounts, craft, items, party, guild, chat, systems, worldBoss] as const;
+/** Trade first: it refuses what would touch the bag or the gold of who is trading or in a duel. Friends before npc, which takes the same request ids. */
+export const domains = [trade, duels, friends, world, npc, combat, mounts, craft, items, party, guild, chat, systems, worldBoss] as const;
 
 export function registerGame(ctx: ServerContext): void {
   for (const d of domains) d.register(ctx);

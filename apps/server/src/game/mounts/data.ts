@@ -21,5 +21,5 @@ export const MOUNTS: readonly Mount[] = [
 export const CAST_MS = 3000;
 /** After an attack or a hit, no getting on for this long. */
 export const FIGHT_MS = 5000;
-/** The maps named "Dungeon". Duels have no server part yet; they must end the ride when they get one. */
+/** The maps named "Dungeon". */
 export const NO_RIDING: ReadonlySet<number> = new Set([40004, 40005, 50003, 50004]);

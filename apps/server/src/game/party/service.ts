@@ -133,7 +133,7 @@ export class PartyService {
 
   /** The one who asked says so after the answer: only an invite that was accepted here counts, never what the client writes. */
   private join(s: GameSession): boolean {
-    const to = this.invites.take(s);
+    const to = this.invites.take(s)?.to;
     if (!to) return false;
     let party = this.of(s);
     if (this.of(to) || (party && (party.leaderId !== s.charId || party.members.length >= PARTY_MAX))) return false;

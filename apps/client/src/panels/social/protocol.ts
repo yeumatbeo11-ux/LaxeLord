@@ -1,3 +1,4 @@
+import { DuelMessage, DuelRequest } from "@laxelore/protocol/duel.js";
 import type { Frame } from "@laxelore/protocol/framing.js";
 import { FriendMessage, FriendRequest } from "@laxelore/protocol/friends.js";
 import { GuildFrame, encodeGuildAction } from "@laxelore/protocol/guild.js";
@@ -15,6 +16,7 @@ import { TRADE_START, TradeMessage } from "@laxelore/protocol/trade.js";
 import { encodeChat } from "@laxelore/protocol/wire.js";
 import { Writer } from "@laxelore/protocol/writer.js";
 
+export { DuelEndReason } from "@laxelore/protocol/duel.js";
 export { FriendStatus, type FriendStatusName } from "@laxelore/protocol/friends.js";
 export { TradeResult } from "@laxelore/protocol/trade.js";
 export { HandshakeResult, HandshakeStage, HandshakeType, LootRule, PARTY_MAX, type Handshake, type RequestArgs } from "@laxelore/protocol/party.js";
@@ -35,9 +37,9 @@ export const SocialMessage = {
   chat: 34020,
   rosterInfo: PartyMessage.member,
   partyInfo: PartyMessage.info,
-  pvpStart: 34039,
-  pvpEnd: 34040,
-  pvpInfo: 34041,
+  pvpStart: DuelMessage.start,
+  pvpEnd: DuelMessage.end,
+  pvpInfo: DuelMessage.info,
   friendList: FriendMessage.list,
   friendUpdate: FriendMessage.update,
   partyTarget: PartyMessage.target,
@@ -61,15 +63,13 @@ export const SocialMessage = {
 export const SocialRequest = {
   ...PartyRequest,
   ...FriendRequest,
-  duelStart: 3050,
-  duelGiveUp: 3051,
-  duelInfo: 3052,
+  duelStart: DuelRequest.start,
+  duelGiveUp: DuelRequest.giveUp,
+  duelInfo: DuelRequest.info,
   tradeStart: TRADE_START,
 } as const;
 
 export const ChatType = { normal: 0, whisper: 1, party: 2, shout: 3, guild: 4, trade: 9, world: 20 } as const;
-
-export const DuelEndReason = { normal: 340, leftArea: 341, offline: 342, gaveUp: 344 } as const;
 
 export class SocialWriter {
   encoding: TextCodec | undefined;

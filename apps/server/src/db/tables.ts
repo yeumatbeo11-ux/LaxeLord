@@ -8,3 +8,4 @@ export * from "../game/mounts/schema.js";
 export * from "../game/craft/schema.js";
 export * from "../game/friends/schema.js";
 export * from "../game/trade/schema.js";
+export * from "../game/duels/schema.js";

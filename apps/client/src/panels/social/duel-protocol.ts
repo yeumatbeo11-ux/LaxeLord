@@ -1,60 +1,27 @@
+import { DuelMessage as DuelMessageId, type DuelNews, type DuelSetup } from "@laxelore/protocol/duel.js";
 import type { Frame } from "@laxelore/protocol/framing.js";
 
-export const DUEL_MESSAGE = 48250;
-
-export const DuelFlag = { oneMinute: 1, noLimit: 2, normal: 4, practice: 8, bet: 16, oneWin: 32, twoWins: 64 } as const;
-
-export interface DuelSetup {
-  time: "limit" | "none";
-  kind: "normal" | "practice" | "bet";
-  wins: 1 | 2;
-}
+export { decodeDuelFlags, encodeDuelFlags, type DuelRound, type DuelSetup } from "@laxelore/protocol/duel.js";
 
 export const DEFAULT_DUEL_SETUP: DuelSetup = { time: "limit", kind: "normal", wins: 1 };
-
-export const encodeDuelFlags = ({ time, kind, wins }: DuelSetup): number =>
-  (time === "none" ? DuelFlag.noLimit : DuelFlag.oneMinute) | DuelFlag[kind] | (wins === 2 ? DuelFlag.twoWins : DuelFlag.oneWin);
-
-export const decodeDuelFlags = (flags: number): DuelSetup | null =>
-  (flags & (DuelFlag.oneMinute | DuelFlag.noLimit)) === 0
-    ? null
-    : {
-        time: flags & DuelFlag.noLimit ? "none" : "limit",
-        kind: flags & DuelFlag.bet ? "bet" : flags & DuelFlag.practice ? "practice" : "normal",
-        wins: flags & DuelFlag.twoWins ? 2 : 1,
-      };
 
 const JSON_AT = 12;
 
 export const clampSeconds = (value: unknown, most: number): number =>
   typeof value == "number" && Number.isFinite(value) && value > 0 ? Math.min(value, most) : 0;
 
-export interface DuelRound {
-  t: "round";
-  round: number;
-  wins: number;
-  losses: number;
-  rounds: number;
-  count: number;
-  limit: number;
-  bet: number;
-}
-
 export type DuelMessage =
   | { t: "start"; opponentId: number }
   | { t: "end"; reason: number; winnerId: number }
-  | { t: "duels"; limit: number }
-  | DuelRound
-  | { t: "roundEnd"; round: number; wins: number; losses: number; won: -1 | 0 | 1; next: number }
-  | { t: "away"; left: number };
+  | DuelNews;
 
 export function parseDuelMessage({ id, body }: Frame): DuelMessage | null {
   const view = new DataView(body.buffer, body.byteOffset, body.byteLength);
-  if (id === 34039) return body.byteLength < 17 ? null : { t: "start", opponentId: view.getUint32(13, true) };
-  if (id === 34040) {
+  if (id === DuelMessageId.start) return body.byteLength < 17 ? null : { t: "start", opponentId: view.getUint32(13, true) };
+  if (id === DuelMessageId.end) {
     return body.byteLength < 20 ? null : { t: "end", reason: view.getUint32(12, true), winnerId: view.getUint32(16, true) };
   }
-  if (id !== 48250) return null;
+  if (id !== DuelMessageId.news) return null;
   let data: Record<string, unknown>;
   try {
     data = JSON.parse(new TextDecoder().decode(body.subarray(JSON_AT)));
@@ -95,7 +62,7 @@ export function encodeDuelReady(): Frame {
   const body = new Uint8Array(JSON_AT + json.length);
   new DataView(body.buffer).setUint32(0, body.byteLength + 4, true);
   body.set(json, JSON_AT);
-  return { id: DUEL_MESSAGE, body };
+  return { id: DuelMessageId.news, body };
 }
 
 export const DuelSound = { start: 17060, begin: 17061, win: 17062, lose: 17063, draw: 17064 } as const;

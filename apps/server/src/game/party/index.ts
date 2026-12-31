@@ -11,7 +11,7 @@ import { partyOf } from "./service.js";
 
 export { partyOf, PartyService } from "./service.js";
 export { EACH_PERCENT } from "./data.js";
-export { Invitations } from "./invites.js";
+export { Invitations, type Terms } from "./invites.js";
 
 const REQUESTS = new Set<number>(Object.values(PartyRequest));
 

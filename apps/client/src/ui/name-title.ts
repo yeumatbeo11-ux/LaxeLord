@@ -1,5 +1,6 @@
 import { cryptText } from "../props/crypt/texts.js";
 import { inviteTitle } from "./invite-title.js";
+import { guildTag } from "../hud/guild-tags.js";
 import { rankOf } from "../hud/ranks.js";
 
 const cryptbreakers = new Map<number, boolean>();
@@ -33,6 +34,7 @@ export function refreshTitles(): void {
 }
 
 const GOLD = { r: 1, g: 0.86, b: 0.54 };
+const GUILD = { r: 0.62, g: 0.9, b: 0.66 };
 
 export function nameTitle(
   id: number | undefined,
@@ -41,5 +43,7 @@ export function nameTitle(
   const special = (id === undefined ? "" : cryptbreakerTitle(id)) || inviteTitle(inviteName);
   if (special) return { text: special, tint: GOLD };
   const rank = id === undefined ? null : rankOf(id);
-  return rank && { text: rank.name, tint: rank.tint };
+  if (rank) return { text: rank.name, tint: rank.tint };
+  const guild = id === undefined ? "" : guildTag(id);
+  return guild ? { text: `[${guild}]`, tint: GUILD } : null;
 }

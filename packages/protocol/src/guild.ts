@@ -70,7 +70,14 @@ export interface GuildRanks {
   members: GuildMember[];
 }
 
-export type GuildMessage = { t: "guildHello"; name: NameLimit | null } | GuildRanks;
+/** The guild name over the head of the player `id`; empty once it has no guild. */
+export interface GuildTag {
+  t: "guildTag";
+  id: number;
+  name: string;
+}
+
+export type GuildMessage = { t: "guildHello"; name: NameLimit | null } | GuildRanks | GuildTag;
 
 function readJson({ body }: Frame): Record<string, unknown> | null {
   try {
@@ -90,7 +97,7 @@ function writeJson(payload: object): Frame {
 }
 
 export const encodeGuildMessage = (message: GuildMessage): Frame =>
-  writeJson(message.t === "guildHello" ? { t: "hello", ...message.name } : { ...message, t: "guild" });
+  writeJson(message.t === "guildHello" ? { t: "hello", ...message.name } : { ...message, t: message.t === "guildTag" ? "tag" : "guild" });
 
 export function parseGuildMessage(frame: Frame): GuildMessage | null {
   const data = readJson(frame);
@@ -100,6 +107,7 @@ export function parseGuildMessage(frame: Frame): GuildMessage | null {
     const bytes = clampNumber(data.bytes, 1000);
     return { t: "guildHello", name: letters && bytes ? { letters, bytes } : null };
   }
+  if (data.t === "tag") return { t: "guildTag", id: clampNumber(data.id, 4294967295), name: asString(data.name) };
   if (data.t !== "guild") return null;
   const names = asArray(data.names);
   const rights = asArray(data.rights);

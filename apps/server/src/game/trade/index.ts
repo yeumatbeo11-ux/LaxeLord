@@ -10,6 +10,7 @@ import { announce, errorCode } from "../../core/wire.js";
 import { isAttackCode } from "../combat/index.js";
 import { useItemReply } from "../combat/wire.js";
 import { CraftMessage } from "../craft/wire.js";
+import { duelsOf } from "../duels/service.js";
 import { ItemOp, itemUpdate } from "../items/wire.js";
 import { requestFrame } from "../party/wire.js";
 import { ItemError, refuse } from "../npc/shop.js";
@@ -29,7 +30,8 @@ export function register(ctx: ServerContext): void {
   const trades = tradesOf(ctx);
   ctx.onLeaveWorld((s) => trades.leave(s));
   ctx.onTick(() => trades.tick());
-  freeze(ctx, (s) => trades.of(s) !== undefined);
+  const duels = duelsOf(ctx);
+  freeze(ctx, (s) => trades.of(s) !== undefined || duels.of(s) !== undefined);
 
   ctx.on(PartyMessage.handshake, (s, r) => {
     const h = decodeHandshake(r);
@@ -61,10 +63,11 @@ export function register(ctx: ServerContext): void {
 /**
  * The whole bag and the gold stand still during a trade, not only what is offered. A connection's messages are
  * handled one after another, so once somebody has said yes, nothing of theirs is still writing when the swap begins.
+ * In a duel the same is refused: no potion, no other gear, no shop and no way out through a gate.
  */
-function freeze(ctx: ServerContext, trading: (s: GameSession) => boolean): void {
+function freeze(ctx: ServerContext, busy: (s: GameSession) => boolean): void {
   /** These run before the handlers of the other domains; true keeps the message from them. */
-  const on = (id: number, fn: GameHandler): void => ctx.on(id, (s, r, f) => (s.char && trading(s) ? fn(s, r, f) : false));
+  const on = (id: number, fn: GameHandler): void => ctx.on(id, (s, r, f) => (s.char && busy(s) ? fn(s, r, f) : false));
 
   on(ItemMessage.updateItem, (s, r) => {
     const { from, to } = decodeItemUpdate(r);

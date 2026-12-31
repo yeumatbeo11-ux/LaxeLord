@@ -423,3 +423,8 @@ Task 2 of `prompt/MAP-PORTAL-TASK.md`. All NEW content, not original game data.
   (migration 0007). Bag and gold frozen while trading. Keep trade and friends
   registered first in `game/index.ts`. Trade still needs a separate review
   before any public use; not played in a browser.
+
+### M3 duels and guild names — done
+- `game/duels/`, table `duel_records` (migration 0008); no bets; guild cap stays
+  10. New JSON type "tag" inside message 48211. Outsiders can still heal a
+  duellist. Not seen in a browser.

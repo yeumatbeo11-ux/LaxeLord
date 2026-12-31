@@ -7,7 +7,8 @@ export const duelText = namespace("duel", duelTextDefaults);
 
 export const minutesText = (seconds: number): string => duelText("minutes", { n: number(Math.round(seconds / 6) / 10) });
 
-export const DUEL_KINDS: DuelSetup["kind"][] = ["normal", "practice", "bet"];
+/** Without "bet": the server refuses bets (its game/duels/service.ts). */
+export const DUEL_KINDS: DuelSetup["kind"][] = ["normal", "practice"];
 export const DUEL_TIMES: DuelSetup["time"][] = ["limit", "none"];
 
 export const winsText = (wins: number): string => duelText(wins === 2 ? "twoWins" : "oneWin");

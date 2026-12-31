@@ -15,6 +15,7 @@ import {
 import type { TextCodec } from "@laxelore/protocol/text-codec.js";
 import { translateServerText } from "../../app/server/server-text.js";
 import { EMOTES } from "../../data/emotes.js";
+import { clearGuildTags, setGuildTag } from "../../hud/guild-tags.js";
 import { socialText } from "../../hud/social-strings.js";
 import { itemLinkText } from "../items/item-link.js";
 import { firstToDrop, isCombatKind, type ChatKind } from "./chat-filters.js";
@@ -225,12 +226,15 @@ export class SocialStore {
     switch (event.t) {
       case "self":
         this.#reset();
+        clearGuildTags();
         this.me = { objectId: event.objectId, key: event.key, name: event.name, classId: event.classId };
         this.#level = event.level;
         this.money = event.money;
         this.#writer.objectId = event.objectId;
         break;
       case "playerSeen":
+        // Its guild, if it has one, comes right after it.
+        setGuildTag(event.objectId, "");
         this.players.set(event.objectId, {
           objectId: event.objectId,
           key: event.key,
@@ -269,6 +273,9 @@ export class SocialStore {
         this.#guildJson = true;
         this.guildNameLimit = event.name;
         this.guildAsk({ op: "ready" });
+        break;
+      case "guildTag":
+        setGuildTag(event.id, event.name);
         break;
       case "guildRanks":
         if (this.guild?.id !== event.id) break;

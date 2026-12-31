@@ -43,11 +43,13 @@ const REGEN_EVERY = 3000;
 const REGEN_SHARE = 0.05;
 const OVER_TIME_EVERY = 1000;
 const QUEST_ITEM_RATE = 0.4;
+/** What is left of a hit when the target is a player. */
+const PLAYER_DAMAGE = 0.5;
 const PASSIVE = new Set([10001, 10002]);
 /** Stat n of the client's message is entry n - 1. */
 const SPENDABLE = ["strength", "condition", "agility", "intelligence", "wisdom"] as const;
 
-/** What a player did or suffered: an attack, a skill that helps, a hit by a monster. */
+/** What a player did or suffered: an attack, a skill that helps, a hit by a monster or a duel opponent. */
 export type CombatAct = "attack" | "help" | "hurt";
 
 interface OverTime {
@@ -92,6 +94,8 @@ export class CombatService {
   private readonly gauges = new Map<number, number>();
   private nextLook = 0;
   rng: () => number = Math.random;
+  /** Whether `s` may hurt that player now; only a running duel says yes. */
+  mayHurt: (s: GameSession, target: GameSession) => boolean = () => false;
   readonly onAct: ((s: GameSession, act: CombatAct) => void)[] = [];
 
   constructor(ctx: ServerContext) {
@@ -286,10 +290,36 @@ export class CombatService {
   }
 
   hit(s: GameSession, target: MapObject, extra: number, magic = false, basic = false): TargetResult {
+    if (target instanceof PlayerObject && this.mayHurt(s, target.session)) return this.hitPlayer(s, target, extra, magic, basic);
     if (!(target instanceof MonsterObject) || target.dead) return untouched(target);
+    const swing = this.swing(s, customMonsters.get(target.templateId)?.def ?? target.level - 1, extra, magic, basic);
+    const value = Math.min(swing.value, target.hp);
+    target.hp -= value;
+    const by = this.w.playerOf(s);
+    if (by) target.hurt.set(by, (target.hurt.get(by) ?? 0) + value);
+    return { objectId: target.id, outcome: swing.outcome, value, hp: target.hp, mp: target.mp };
+  }
+
+  /** Armour and evasion count as against a monster. It leaves 1 HP: nobody dies in a duel. */
+  private hitPlayer(s: GameSession, target: PlayerObject, extra: number, magic: boolean, basic: boolean): TargetResult {
+    const { session } = target;
+    const c = session.char!;
+    const b = bonusOf(this.ctx, c.id);
+    const missed = this.chance(percentOf(b, Percent.evasion));
+    const swing = missed ? { value: 0, outcome: Outcome.miss } : this.swing(s, Math.floor(this.derived(session).defense / 2), extra, magic, basic);
+    let { value } = swing;
+    if (!missed) {
+      value = raised(value * PLAYER_DAMAGE, -percentOf(b, Percent.damageReduction)) - (b?.damageReduction ?? 0);
+      value = Math.min(Math.max(1, value), Math.max(0, c.hp - 1));
+      this.setVitals(session, c.hp - value, c.mp);
+      this.acted(session, "hurt");
+    }
+    return { objectId: target.id, outcome: swing.outcome, value, hp: c.hp, mp: c.mp };
+  }
+
+  private swing(s: GameSession, defense: number, extra: number, magic: boolean, basic: boolean): { value: number; outcome: number } {
     const b = s.char ? bonusOf(this.ctx, s.char.id) : undefined;
     const [lo, hi] = magic ? this.derived(s).magicAttack : this.weaponAttack(s);
-    const defense = customMonsters.get(target.templateId)?.def ?? target.level - 1;
     const strike = (): number => {
       const roll = lo + Math.floor(this.rng() * (hi - lo + 1));
       return Math.max(1, raised(Math.round(roll * (0.83 + this.rng() * 0.23)) + extra + (b?.damage ?? 0) - defense, percentOf(b, Percent.damage)));
@@ -300,11 +330,7 @@ export class CombatService {
     if (combo) value += strike();
     const critical = this.rng() < 0.1 + (b?.critical ?? 0) / 100;
     if (critical) value = Math.round(value * 1.45);
-    value = Math.min(value, target.hp);
-    target.hp -= value;
-    const by = this.w.playerOf(s);
-    if (by) target.hurt.set(by, (target.hurt.get(by) ?? 0) + value);
-    return { objectId: target.id, outcome: combo ? Outcome.combo : critical ? Outcome.critical : Outcome.hit, value, hp: target.hp, mp: target.mp };
+    return { value, outcome: combo ? Outcome.combo : critical ? Outcome.critical : Outcome.hit };
   }
 
   private chance(percent: number): boolean {

@@ -6,6 +6,7 @@ import type { ServerContext } from "../../core/context.js";
 import type { GameSession } from "../../core/session.js";
 import { announce, inventory } from "../../core/wire.js";
 import { gatherersOf } from "../craft/gather.js";
+import { duelsOf } from "../duels/service.js";
 import { itemData } from "../items/data.js";
 import { Invitations } from "../party/index.js";
 import { Box, Container } from "../npc/bag.js";
@@ -72,6 +73,8 @@ export class TradeService {
 
   private mayAsk(s: GameSession, to: GameSession): number {
     if (this.of(s) || this.of(to)) return HandshakeResult.trading;
+    const duels = duelsOf(this.ctx);
+    if (duels.of(s) || duels.of(to)) return HandshakeResult.inDuel;
     return this.together(s, to, ASK_CELLS) ? HandshakeResult.none : HandshakeResult.notFound;
   }
 
@@ -86,7 +89,7 @@ export class TradeService {
 
   /** False when nobody said yes to `s`, or it cannot be any more. */
   start(s: GameSession): boolean {
-    const to = this.invites.take(s);
+    const to = this.invites.take(s)?.to;
     if (!to || this.mayAsk(s, to)) return false;
     const trade: Trade = { sides: [side(s), side(to)], swapping: false };
     for (const [me, other] of [[s, to], [to, s]] as const) {

@@ -24,6 +24,7 @@ import type { GameSession } from "../../core/session.js";
 import { clean } from "../../core/text.js";
 import { announce } from "../../core/wire.js";
 import { friendsOf } from "../friends/index.js";
+import { worldOf } from "../world/service.js";
 import { moneyFrame } from "../world/wire.js";
 import {
   ALL_RIGHTS,
@@ -179,8 +180,11 @@ export class GuildService {
   }
 
   enter(s: GameSession): void {
-    const me = this.of(s.charId)?.members.find((m) => m.key === s.charId);
-    if (me) me.session = s;
+    const guild = this.of(s.charId);
+    const me = guild?.members.find((m) => m.key === s.charId);
+    if (!guild || !me) return;
+    me.session = s;
+    this.label(s, guild.name);
   }
 
   leave(s: GameSession): void {
@@ -239,6 +243,7 @@ export class GuildService {
     const guild: Guild = { id, name, names, rights, notices, members: [], told: "" };
     this.guilds.set(id, guild);
     this.add(guild, this.memberOf(s, 0));
+    this.label(s, name);
     this.sync(guild);
     return undefined;
   }
@@ -270,6 +275,7 @@ export class GuildService {
     if (guild.members.length >= GUILD_MAX) return TEXT.full;
     await this.ctx.db.insert(guildMembers).values({ characterId: s.charId, guildId: guild.id, rank: NEW_MEMBER_RANK });
     this.add(guild, this.memberOf(s, NEW_MEMBER_RANK));
+    this.label(s, guild.name);
     this.sync(guild);
     this.tellAll(guild, TEXT.joined(s.char!.name, guild.name));
     return "";
@@ -394,7 +400,19 @@ export class GuildService {
     this.byMember.delete(key);
     if (!session) return;
     session.send(outFrame(key, guild.id, guild.name, this.ctx.enc));
+    this.label(session, "");
     this.tell(session, why);
+  }
+
+  /** What everybody who sees the player reads over its head; "" for no guild. */
+  private label(s: GameSession, name: string): void {
+    const w = worldOf(this.ctx);
+    const p = w.playerOf(s);
+    if (!p) return;
+    const f = encodeGuildMessage({ t: "guildTag", id: p.id, name });
+    if (name) p.also.set("guild", f);
+    else p.also.delete("guild");
+    w.emit(p, f, { self: true });
   }
 
   private add(guild: Guild, m: Member): void {
