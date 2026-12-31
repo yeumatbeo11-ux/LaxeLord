@@ -22,6 +22,7 @@ import { hashPassword } from "../core/password.js";
 import { seedCombat } from "../game/combat/seed.js";
 import { seedItems } from "../game/items/seed.js";
 import { seedNpc } from "../game/npc/seed.js";
+import { customMaps } from "../game/world/custom-maps.js";
 
 type Json = Record<string, unknown>;
 
@@ -194,13 +195,13 @@ export async function seedGameData(db: Db, cacheDir: string): Promise<SeedReport
 
   const mapNames = (game.maps ?? {}) as Record<string, string>;
   const poses = (game.poses ?? {}) as Record<string, Record<string, number[]>>;
-  const coreMaps = (core.maps ?? {}) as Record<string, Json>;
+  const coreMaps: Record<string, object> = { ...(core.maps as Record<string, Json> | undefined), ...customMaps };
   const mapRows: (typeof maps.$inferInsert)[] = [];
   const placed: (typeof mapNpcs.$inferInsert)[] = [];
   const gates: (typeof mapGates.$inferInsert)[] = [];
   const spawns: (typeof mapSpawns.$inferInsert)[] = [];
   for (const id of new Set([...Object.keys(mapNames), ...Object.keys(coreMaps)])) {
-    const m = coreMaps[id] ?? {};
+    const m = (coreMaps[id] ?? {}) as Json;
     const mapId = Number(id);
     mapRows.push({
       id: mapId,

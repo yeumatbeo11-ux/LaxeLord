@@ -3,6 +3,7 @@ import type { Frame } from "@laxelore/protocol/framing.js";
 import { encodeGateNews, isFreeWay, isOpenWay, type GateNews, type GatesState, type SpaceGate } from "@laxelore/protocol/space-gate.js";
 import type { ServerContext } from "../../core/context.js";
 import type { GameSession } from "../../core/session.js";
+import { customMaps, lacksFiles } from "./custom-maps.js";
 import { maps } from "./schema.js";
 import { CELL } from "./objects.js";
 import { worldOf, type WorldService } from "./service.js";
@@ -18,6 +19,7 @@ export interface SpaceGateData {
 
 const FILE = "space-gates.json";
 export const spaceGateData = JSON.parse(readFileSync(new URL(`./data/${FILE}`, import.meta.url), "utf8")) as SpaceGateData;
+for (const g of spaceGateData.gates) g.name = customMaps[g.map]?.name ?? g.name;
 
 /** In cells, on top of the `range` within which the client opens the window: it is ahead of the server while walking. */
 export const RANGE_SLACK = 1;
@@ -26,7 +28,7 @@ const STILL = CELL;
 
 /** Why a gate cannot be used, or undefined. `rect` is that of its map, null when unknown. */
 export function gateFault(g: SpaceGate, known: Map<number, number[] | null>): string | undefined {
-  if (!known.has(g.map)) return "its map does not exist";
+  if (!known.has(g.map)) return "its map does not exist (a new one needs a seed)";
   if (![...g.at, ...g.arrive, g.radius, g.price, g.minLevel].every(Number.isFinite)) return "a number is missing";
   if (g.price < 0) return "its price is below 0";
   const [left, top, right, bottom] = known.get(g.map) ?? [-Infinity, -Infinity, Infinity, Infinity];
@@ -67,7 +69,7 @@ export class SpaceGates {
     try {
       const known = new Map((await this.ctx.db.select({ id: maps.id, rect: maps.rect }).from(maps)).map((m) => [m.id, m.rect]));
       gates = spaceGateData.gates.filter((g) => {
-        const fault = gateFault(g, known);
+        const fault = gateFault(g, known) ?? (lacksFiles(g.map, this.ctx.config.cacheDir) ? "the files of its map are missing, run node tools/clone-map.mjs" : undefined);
         if (fault) console.error(`[gates] ${FILE}: the gate of ${g.name} (${g.map}) is left out: ${fault}`);
         return !fault;
       });

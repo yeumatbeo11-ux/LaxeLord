@@ -2,6 +2,8 @@
 
 Adding a custom monster from start to finish: [CUSTOM-MONSTERS.md](CUSTOM-MONSTERS.md).
 
+Adding a map (`clone-map.mjs`): [docs/NEW-MAP.md](../docs/NEW-MAP.md).
+
 ## convert-monster.mjs
 
 Turns one source GLB into a monster the client can load. Run it from the repo

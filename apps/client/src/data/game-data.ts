@@ -2,6 +2,7 @@ import { dataText, fetchTexts } from "../i18n/i18n.js";
 import { lookAlike, ownMonster } from "./own.js";
 import { clipMs, fightAnims, hitMs, longIdle, shotTiming, skillAnim, standMs } from "./combat.js";
 import { parseTerrain, type GridTerrain } from "./terrain.js";
+import type { MapDef } from "../hud/world/data.js";
 
 export interface Skill {
   code: number;
@@ -167,14 +168,31 @@ function withCustomMonsters(monsters: MonsterTemplate[], custom: MonsterTemplate
   return [...byId.values()];
 }
 
+/** The server's apps/server/src/game/world/data/custom-maps.json; `donor` is the original map they were cloned from. */
+export type CustomMap = MapDef & { donor: number };
+
+let customMaps: Promise<Record<string, CustomMap>> | undefined;
+
+export const loadCustomMaps = (): Promise<Record<string, CustomMap>> =>
+  (customMaps ??= fetchData("/api/custom-maps")
+    .then((r) => r.json() as Promise<Record<string, CustomMap>>)
+    .catch((error: unknown) => {
+      console.warn("no custom maps", error);
+      customMaps = undefined;
+      return {};
+    }));
+
 export async function loadGameData(base = "/data/"): Promise<GameData> {
-  const [json, custom] = await Promise.all([
+  const [json, custom, ownMaps] = await Promise.all([
     fetchData(`${base}gamedata.json`).then((r) => r.json() as Promise<GameDataJson>),
     loadCustomMonsters(),
+    loadCustomMaps(),
     fetchTexts("names"),
     fetchTexts("play"),
   ]);
-  return createGameData({ ...json, monsters: withCustomMonsters(json.monsters, custom) });
+  const maps = { ...json.maps };
+  for (const [id, { name }] of Object.entries(ownMaps)) maps[Number(id)] = name;
+  return createGameData({ ...json, maps, monsters: withCustomMonsters(json.monsters, custom) });
 }
 
 const TERRAIN_VERSION = 2;

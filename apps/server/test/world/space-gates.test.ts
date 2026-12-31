@@ -17,6 +17,7 @@ import { encodeMove } from "@laxelore/protocol/wire.js";
 import { startTestServer, type RawClient, type TestServer } from "../helpers.js";
 import { combatOf } from "../../src/game/combat/index.js";
 import { MonsterObject, spaceGatesOf, worldOf, type WorldService } from "../../src/game/world/index.js";
+import { customMaps } from "../../src/game/world/custom-maps.js";
 import { RANGE_SLACK, gateFault, spaceGateData } from "../../src/game/world/space-gates.js";
 import { CELL, MIODEN, TWILIGHT, ask, create, enter, join, loaded, place, state, type Player } from "../security/player.js";
 
@@ -33,7 +34,8 @@ let server: TestServer;
 let w: WorldService;
 
 before(async () => {
-  server = await startTestServer();
+  // An empty folder: whether tools/clone-map.mjs was run here must not decide which gates there are.
+  server = await startTestServer({ cacheDir: "no-gamedata" });
   w = worldOf(server.app.ctx);
   (await spaceGatesOf(server.app.ctx).state).castMs = CAST_MS;
 });
@@ -103,8 +105,9 @@ test("protocol: the captured state decodes and keeps its header, news and reques
   }
 });
 
-test("on entering: the original gates exactly, and the new one in Wind Forest, all of them open", async () => {
+test("on entering: the original gates exactly, and the new ones in Wind Forest and on our own maps, all of them open", async () => {
   const { t: _t, quests: _quests, ...original } = decodeGateNews(captured) as { t: "state" } & GatesState;
+  const custom = Object.keys(customMaps).map(Number);
   const id = await create(server, "gatestate", atGate);
   const c = await enter(server, "gatestate", id);
   // enter() swallowed the first answers; the same hook runs again here.
@@ -114,9 +117,9 @@ test("on entering: the original gates exactly, and the new one in Wind Forest, a
     ...original,
     t: "state",
     unlocked: true,
-    found: [MIODEN, ELF, TWILIGHT, GHOST, WIND],
+    found: [MIODEN, ELF, TWILIGHT, GHOST, WIND, ...custom],
     castMs: CAST_MS,
-    gates: [...original.gates, gateOf(WIND)],
+    gates: [...original.gates, gateOf(WIND), ...custom.map(gateOf)],
   });
   assert.equal(spaceGateData.castMs, original.castMs);
   c.c.close();

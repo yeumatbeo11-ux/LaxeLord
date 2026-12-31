@@ -1,3 +1,4 @@
+import { loadCustomMaps } from "../data/game-data.js";
 import { yieldTurn } from "../game/turns.js";
 import { ActorLibrary, type ActorAsset } from "./actors.js";
 import { createFetcher } from "./fetcher.js";
@@ -110,11 +111,13 @@ export function createAssetStore(options: AssetStoreOptions): AssetStore {
   return {
     async init(progress) {
       progress?.(0, 1);
-      const [json, sizes] = await Promise.all([
+      const [json, sizes, customMaps] = await Promise.all([
         fetcher.json(base + MANIFEST_FILE),
         fetcher.json(base + SIZES_FILE).catch((error) => (warn(SIZES_FILE, error), {})),
+        loadCustomMaps(),
       ]);
       const read = new AssetManifest(json);
+      for (const [id, { donor }] of Object.entries(customMaps)) read.addClone(Number(id), donor);
       state = { manifest: read, actors: new ActorLibrary(read, { acquire, warn }), sizes: readSizes(sizes) };
       progress?.(1, 1);
     },

@@ -335,3 +335,15 @@ Open items
 - Not tried: a long collect quest at the real drop rate; bag-full and 45 s idle
   stops in the real client; the 14 `runNoPrey` translations are unreviewed.
 - Owner to decide: should same-named monsters count for kill quests?
+
+## New map 60001 "League Of Legends" — done 2026-12-31 (uncommitted)
+Task 2 of `prompt/MAP-PORTAL-TASK.md`. All NEW content, not original game data.
+- Clone of 40009; shop NPC Jennifer (42140); 37 Dark monsters, levels 6-9.
+- Definition in `game/world/data/custom-maps.json`, files made by
+  `tools/clone-map.mjs`, how-to in `docs/NEW-MAP.md`. No protocol or DB change.
+- Gate travel to 60001 is free, level 1; the trip back costs the destination's
+  normal price (owner to confirm).
+- To run: `node tools/clone-map.mjs`, `pnpm build`, stop the server,
+  `pnpm --filter @laxelore/server seed`, start it again. Local DB not yet seeded.
+- Do not remove the map while characters are on it (they could not log in).
+- The name is Riot Games' trademark: rename before opening the world publicly.

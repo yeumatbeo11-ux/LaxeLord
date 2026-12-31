@@ -98,6 +98,15 @@ export class AssetManifest {
     this.fx = objectOr(root.mapfx);
   }
 
+  /** The files that tools/clone-map.mjs makes; pictures and effects are the donor's own. */
+  addClone(id: number, donor: number): void {
+    this.mapFiles.set(id, `maps2/${id}/map.json`);
+    this.terrains[id] = `maps2/${id}/terrain.bin`;
+    this.solids[id] = `maps2/${id}/solid.bin`;
+    this.pictures[id] = this.pictures[donor];
+    this.fx[id] = this.fx[donor];
+  }
+
   static id(key: ActorKey): string {
     return actorId(key);
   }
