@@ -1,6 +1,7 @@
 import { asc } from "drizzle-orm";
 import type { Db } from "../../db/client.js";
 import { expLevels } from "../combat/schema.js";
+import { bountyDefs } from "./bounty-data.js";
 import { npcShopItems, npcTemplates, npcTrade, questTemplates, skillRules, tradeItems } from "./schema.js";
 
 export type TradeItem = typeof tradeItems.$inferSelect;
@@ -41,6 +42,8 @@ export interface QuestDef {
   what: number;
   need: Pair[];
   bring: Pair[];
+  /** A bounty: only those of the day can be accepted. */
+  daily?: true;
 }
 
 export const QuestWhat = { kill: 1400, killAll: 1500, collect: 1600, skill: 4007, tame: 4910 } as const;
@@ -106,6 +109,7 @@ export class NpcData {
         bring: pairs(x.bring),
       });
     }
+    for (const q of bountyDefs()) d.quests.set(q.id, q);
     for (const i of items) d.items.set(i.id, i);
     for (const s of skills) d.skills.set(s.code, s);
     d.exp = exp.map((e) => e.exp);

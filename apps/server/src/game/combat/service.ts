@@ -271,11 +271,16 @@ export class CombatService {
   }
 
 
+  /** Of a bow or a spear the ranged attack, of anything else the melee one. */
+  weaponAttack(s: GameSession): [number, number] {
+    const d = this.derived(s);
+    return bonusOf(this.ctx, s.char!.id)?.shoots ? d.rangedAttack : d.meleeAttack;
+  }
+
   hit(s: GameSession, target: MapObject, extra: number, magic = false, basic = false): TargetResult {
     if (!(target instanceof MonsterObject) || target.dead) return untouched(target);
-    const d = this.derived(s);
     const b = s.char ? bonusOf(this.ctx, s.char.id) : undefined;
-    const [lo, hi] = magic ? d.magicAttack : basic && b?.shoots ? d.rangedAttack : d.meleeAttack;
+    const [lo, hi] = magic ? this.derived(s).magicAttack : this.weaponAttack(s);
     const defense = customMonsters.get(target.templateId)?.def ?? target.level - 1;
     const strike = (): number => {
       const roll = lo + Math.floor(this.rng() * (hi - lo + 1));

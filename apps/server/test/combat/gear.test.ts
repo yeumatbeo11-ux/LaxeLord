@@ -91,18 +91,17 @@ const send = async (p: Player, id: number, code: number, target: number): Promis
 };
 const struck = (out: Frame[], id: number) => decodeAttack(new Reader(out.find((f) => f.id === id)!), id === ClientMessage.UseSkill ? "skill" : "basic").targets[0]!;
 
-test("a spear's basic attack is a ranged one, a skill and bare hands are not", async () => {
+test("a spear's basic attacks and skills are ranged ones, those of bare hands are not", async () => {
   const p = await player();
   p.s.char!.agility = 300;
   const m = await monster(p);
   const basic = async () => (rolls(), struck(await send(p, ClientMessage.UseItem, 0, m.id), ClientMessage.UseItem).value);
   const sized = ([lo, hi]: [number, number]) => Math.round((lo + Math.floor(0.5 * (hi - lo + 1))) * 0.945);
-  assert.equal(await basic(), sized(stats(p).meleeAttack));
+  const skill = () => (rolls(), combat().hit(p.s, m, 0).value);
+  assert.deepEqual([await basic(), skill()], [sized(stats(p).meleeAttack), sized(stats(p).meleeAttack)]);
   await wear(p, { [WEAPON]: SPEAR });
   assert.ok(stats(p).rangedAttack[0] > stats(p).meleeAttack[1] * 2);
-  assert.equal(await basic(), sized(stats(p).rangedAttack));
-  rolls();
-  assert.equal(combat().hit(p.s, m, 0).value, sized(stats(p).meleeAttack));
+  assert.deepEqual([await basic(), skill()], [sized(stats(p).rangedAttack), sized(stats(p).rangedAttack)]);
 });
 
 test("combo: at its rate a basic attack strikes twice, which the client reads as such", async () => {

@@ -9,6 +9,7 @@ import { loadConfig, REPO_ROOT } from "../../src/config.js";
 import { worldOf } from "../../src/game/world/index.js";
 import { npcOf } from "../../src/game/npc/service.js";
 import { book, quests } from "../../src/game/npc/quests.js";
+import { BOUNTY_NPC, listedBounties } from "../../src/game/npc/bounty-data.js";
 import type { Browser, Page } from "playwright-core";
 import type { Game, State } from "./drive/game.ts";
 
@@ -26,6 +27,7 @@ const TO_CRIST = 10370;
 /** "Nia's Test": five Scarecrows, which stand beside her. */
 const NIAS_TEST = 10080;
 const NIA = { at: [357, 450] as const };
+const DANVIAN = { at: [359, 379] as const };
 const BOOTS = 2123001;
 const POTIONS = [5111001, 5112001];
 
@@ -400,7 +402,7 @@ test("player script on our own server", { timeout: 900_000 }, async (t) => {
     const npcs = npcOf(app.ctx);
     const all = await quests(npcs, session!, app.ctx.db);
     all.set(TO_CRIST, { state: 1, progress: [0, 0, 0, 0] });
-    session!.send(book(await npcs.tables(), session!, all));
+    session!.send(book(npcs, await npcs.tables(), session!, all));
     const go = page.locator(".lw-track.is-run");
     const bar = page.locator(".rn-bar");
     const row = page.locator(".lw-track:not(.is-run)").first();
@@ -418,7 +420,7 @@ test("player script on our own server", { timeout: 900_000 }, async (t) => {
     assert.equal(putBacks, 0, "auto-run was put back");
     await page.keyboard.press("Escape");
     all.delete(TO_CRIST);
-    session!.send(book(await npcs.tables(), session!, all));
+    session!.send(book(npcs, await npcs.tables(), session!, all));
   });
 
   await t.test("auto-run to a kill quest: it fights, goes back when done and talks; Z ends it all", async () => {
@@ -426,7 +428,7 @@ test("player script on our own server", { timeout: 900_000 }, async (t) => {
     const npcs = npcOf(app.ctx);
     const all = await quests(npcs, session!, app.ctx.db);
     all.set(NIAS_TEST, { state: 1, progress: [3, 0, 0, 0] });
-    session!.send(book(await npcs.tables(), session!, all));
+    session!.send(book(npcs, await npcs.tables(), session!, all));
     const go = page.locator(".lw-track.is-run");
     const bar = page.locator(".rn-bar");
     const fights = (): Promise<boolean> => page.evaluate(() => (globalThis as any).laxe.game.controls.autoAttacks);
@@ -452,7 +454,27 @@ test("player script on our own server", { timeout: 900_000 }, async (t) => {
     await page.keyboard.press("Escape");
     const now = await quests(npcs, session!, app.ctx.db);
     now.delete(NIAS_TEST);
-    session!.send(book(await npcs.tables(), session!, now));
+    session!.send(book(npcs, await npcs.tables(), session!, now));
+  });
+
+  await t.test("Danvian offers the three bounties of the day, and one is accepted in the dialogue", async () => {
+    const [session] = [...worldOf(app.ctx).viewers.keys()];
+    await g.travel(...DANVIAN.at, 2);
+    const npc = await until("Danvian in sight", () =>
+      page.evaluate((id) => [...(globalThis as any).laxe.game.world.sim.byId.values()].find((e: any) => e.kind === "npc" && e.templateId === id)?.id, BOUNTY_NPC),
+    );
+    await page.evaluate((o) => (globalThis as any).laxe.game.host.tap(o), npc);
+    const choices = page.locator(".lw-dialogue button.lw-choice");
+    await choices.first().waitFor();
+    const titles = await choices.locator("span").allInnerTexts();
+    const { offered } = npcOf(app.ctx).session(session!).bounties!;
+    assert.deepEqual([...titles].sort(), offered.map((id) => listedBounties.get(id)!.title).sort());
+    await choices.first().click();
+    await page.locator(".lw-dialogue button.is-main").click();
+    const taken = await until("accepted", async () => [...(await quests(npcOf(app.ctx), session!, app.ctx.db))].find(([id, q]) => offered.includes(id) && q.state === 1)?.[0]);
+    assert.equal(listedBounties.get(taken)!.title, titles[0]);
+    await until("in the tracker", async () => (await page.locator(".lw-tracker").innerText()).includes(titles[0]!));
+    await page.keyboard.press("Escape");
   });
 
   await t.test("go to the neighboring map and back", async () => {

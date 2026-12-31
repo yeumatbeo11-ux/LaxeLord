@@ -83,6 +83,16 @@ export const characterQuests = pgTable(
   (t) => [primaryKey({ columns: [t.characterId, t.questId] })],
 );
 
+/** The bounties a character was last offered; those it did are DONE rows in character_quests until the next day's come. */
+export const characterBounties = pgTable("character_bounties", {
+  characterId: integer("character_id")
+    .primaryKey()
+    .references(() => characters.id, { onDelete: "cascade" }),
+  /** Days since 1970, UTC. */
+  day: integer("day").notNull(),
+  quests: jsonb("quests").$type<number[]>().notNull(),
+});
+
 export const characterStorage = pgTable("character_storage", {
   characterId: integer("character_id")
     .primaryKey()

@@ -29,6 +29,9 @@ export interface NpcSession {
   sold: Map<number, Sold[]>;
   storageNpc: number;
   quests: Map<number, QuestState> | undefined;
+  bounties: { day: number; offered: number[] } | undefined;
+  /** The bounties this client was told of; it cannot be made to forget one. */
+  toldBounties: Set<number>;
 }
 
 export interface NearNpc {
@@ -67,7 +70,7 @@ export class NpcService {
   }
 
   session(s: GameSession): NpcSession {
-    return s.state<NpcSession>("npc", () => ({ sold: new Map(), storageNpc: 0, quests: undefined }));
+    return s.state<NpcSession>("npc", () => ({ sold: new Map(), storageNpc: 0, quests: undefined, bounties: undefined, toldBounties: new Set() }));
   }
 
   async transact(s: GameSession, work: (op: Op) => Promise<Frame[]>): Promise<Frame[]> {

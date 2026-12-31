@@ -1,7 +1,7 @@
 import { Writer } from "@laxelore/protocol/writer.js";
 import { writeItem, writeItemSlot, type Item, type ItemSlot } from "@laxelore/protocol/item-codec.js";
 import type { Frame } from "@laxelore/protocol/framing.js";
-import type { DerivedStats } from "../../core/wire.js";
+import { jsonFrame, type DerivedStats } from "../../core/wire.js";
 import type { CharacterRow } from "../../core/session.js";
 
 export const NpcMessage = {
@@ -16,6 +16,8 @@ export const NpcMessage = {
   updateItem: 34034,
   moveMoney: 34045,
   selectTarget: 34065,
+  /** Quests the client does not have in its own data, as JSON. */
+  questList: 310001,
 } as const;
 
 export const Process = {
@@ -91,6 +93,30 @@ export function questBlock(b: QuestBlock): Uint8Array {
 
 export const questProgress = (charId: number, questId: number, block: QuestBlock): Frame =>
   frame(NpcMessage.questProgress, new Writer(56).header(charId).u32(16, questId).bytes(20, questBlock(block)).body);
+
+/** As the client's `ClassQuestJson` has it. */
+export interface ListedQuest {
+  id: number;
+  class: number;
+  level: number;
+  title: string;
+  goal: string;
+  start: number;
+  end: number;
+  exp: number;
+  money: number;
+  items: [number, number][];
+  pick: number[];
+  do: "kill" | "collect";
+  need: [number, number][];
+  give: [number, number][];
+  offer: string;
+  progress: string;
+  notyet: string;
+  complete: string;
+}
+
+export const questList = (charId: number, quests: ListedQuest[]): Frame => jsonFrame(NpcMessage.questList, charId, { quests });
 
 export function storage(charId: number, total: number, items: (Item | null)[]): Frame {
   const w = big(new Writer(2904).header(charId), 16, total);

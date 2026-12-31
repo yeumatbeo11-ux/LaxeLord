@@ -5,7 +5,9 @@ import type { GameSession } from "../../core/session.js";
 import type { MonsterObject } from "../world/index.js";
 import { Box } from "./bag.js";
 import { QuestWhat } from "./data.js";
-import { REFUSED, abandon, accept, advance, complete, questItems, quests, book } from "./quests.js";
+import { BOUNTY_NPC } from "./bounty-data.js";
+import { dailyBounties } from "./bounties.js";
+import { REFUSED, abandon, accept, advance, complete, questItems } from "./quests.js";
 import { npcOf, type NpcService } from "./service.js";
 import { ItemError, buy, buyBack, refuse, repair, sell } from "./shop.js";
 import { SkillError, learn } from "./skills.js";
@@ -34,15 +36,15 @@ export function register(ctx: ServerContext): void {
   const n = npcOf(ctx);
 
   ctx.onEnterWorld(async (s) => {
-    n.session(s).quests = undefined;
-    const all = await quests(n, s, ctx.db);
-    if ([...all.values()].some((q) => q.state === 1 && q.progress.some((v) => v !== 0))) s.send(book(await n.tables(), s, all));
+    Object.assign(n.session(s), { quests: undefined, bounties: undefined, toldBounties: new Set() });
+    await reply(s, () => dailyBounties(n, s));
   });
   ctx.onLeaveWorld((s) => s.dropState("npc"));
 
   ctx.on(NpcMessage.selectTarget, async (s, r) => {
     const npc = await n.near(s, r.u32(8));
     if (npc?.info.storage) await reply(s, () => openStorage(n, s, npc.objectId));
+    if (npc?.info.id === BOUNTY_NPC) await reply(s, () => dailyBounties(n, s));
     return false;
   });
 

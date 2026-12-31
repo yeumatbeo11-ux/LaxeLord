@@ -1,0 +1,79 @@
+{
+  "about": "Daily bounties, NEW: not original game data. A character gets 3 a day (00:00 UTC) out of the pool of its level, the highest band it reaches. Rewards are worth the hunt once more: the monster's kill exp and 10 gold per level, times the kills it takes (2.5 per item at the 40% drop rate). Ids are free ones that the quest book can mark as completed: a multiple of 10 from 10000 to 20230. A kill counts for the exact monster id only. npc is Danvian in Mioden.",
+  "npc": 41340,
+  "offer": "I pay for this today. Every day I have three jobs, and new ones after midnight (UTC).",
+  "progress": "Not done yet? A job you have taken stays yours, also after today.",
+  "complete": "Well done. Here is your pay. Come back tomorrow for more.",
+  "bands": [
+    {
+      "level": 1,
+      "quests": [
+        {"id":15010,"do":"kill","need":[10012,15],"exp":360,"money":300,"title":"Bounty: Bring","goal":"Kill 15 Bring of level 2 on Elf Island."},
+        {"id":15020,"do":"collect","need":[6100038,6],"exp":360,"money":300,"title":"Bounty: Bring Fruit","goal":"Collect 6 Bring Fruit from Bring on Elf Island."},
+        {"id":15030,"do":"kill","need":[10020,15],"exp":360,"money":300,"title":"Bounty: Puring","goal":"Kill 15 Puring of level 2 on Elf Island."},
+        {"id":15040,"do":"collect","need":[6100039,6],"exp":510,"money":450,"title":"Bounty: Puring Fruit","goal":"Collect 6 Puring Fruit from Puring on Elf Island."},
+        {"id":15050,"do":"kill","need":[10030,15],"exp":510,"money":450,"title":"Bounty: Digs","goal":"Kill 15 Digs of level 3 on Elf Island."}
+      ]
+    },
+    {
+      "level": 5,
+      "quests": [
+        {"id":15110,"do":"kill","need":[10042,20],"exp":1200,"money":1000,"title":"Bounty: Digsy","goal":"Kill 20 Digsy of level 5 on Elf Island."},
+        {"id":15120,"do":"collect","need":[6100040,8],"exp":1880,"money":1400,"title":"Bounty: Wood Eater Fluid","goal":"Collect 8 Wood Eater Fluid from Wood Eater on Elf Island."},
+        {"id":15130,"do":"kill","need":[10050,20],"exp":1520,"money":1200,"title":"Bounty: Wood Eater","goal":"Kill 20 Wood Eater of level 6 on Elf Island."},
+        {"id":15140,"do":"collect","need":[6100041,8],"exp":2280,"money":1600,"title":"Bounty: Rafflesia Pollen","goal":"Collect 8 Rafflesia Pollen from Rafflesia on Elf Island."},
+        {"id":15150,"do":"kill","need":[10060,20],"exp":1880,"money":1400,"title":"Bounty: Rafflesia","goal":"Kill 20 Rafflesia of level 7 on Elf Island."}
+      ]
+    },
+    {
+      "level": 10,
+      "quests": [
+        {"id":15210,"do":"kill","need":[10171,25],"exp":4000,"money":2500,"title":"Bounty: Minig","goal":"Kill 25 Minig of level 10 in Wind Forest."},
+        {"id":15220,"do":"collect","need":[6100060,10],"exp":4650,"money":2750,"title":"Bounty: Guard's Lunch","goal":"Collect 10 Guard's Lunch from Minig in Wind Forest."},
+        {"id":15230,"do":"kill","need":[10190,25],"exp":4650,"money":2750,"title":"Bounty: Green Goblin Knight","goal":"Kill 25 Green Goblin Knight of level 11 in Wind Forest."},
+        {"id":15240,"do":"collect","need":[6100061,10],"exp":5350,"money":3000,"title":"Bounty: Green Goblin Fang","goal":"Collect 10 Green Goblin Fang from Green Goblin Knight in Wind Forest."},
+        {"id":15250,"do":"kill","need":[10194,25],"exp":5350,"money":3000,"title":"Bounty: Green Goblin Warrior","goal":"Kill 25 Green Goblin Warrior of level 12 in Wind Forest."}
+      ]
+    },
+    {
+      "level": 15,
+      "quests": [
+        {"id":15310,"do":"kill","need":[10266,30],"exp":9300,"money":4500,"title":"Bounty: Dune Swordsman","goal":"Kill 30 Dune Swordsman of level 15 in Twilight Forest."},
+        {"id":15320,"do":"collect","need":[6100023,12],"exp":9300,"money":4500,"title":"Bounty: Dune Clothing Scrap","goal":"Collect 12 Dune Clothing Scrap from Dune Swordsman in Twilight Forest."},
+        {"id":15330,"do":"kill","need":[10263,30],"exp":9300,"money":4500,"title":"Bounty: Dune Assassin","goal":"Kill 30 Dune Assassin of level 15 in Twilight Forest."},
+        {"id":15340,"do":"collect","need":[6100024,12],"exp":10380,"money":4800,"title":"Bounty: Bunnyrobo's Clothes","goal":"Collect 12 Bunnyrobo's Clothes from Bunnyrobo in Twilight Forest."},
+        {"id":15350,"do":"kill","need":[10320,30],"exp":10380,"money":4800,"title":"Bounty: Bunnyrobo","goal":"Kill 30 Bunnyrobo of level 16 in Twilight Forest."}
+      ]
+    },
+    {
+      "level": 20,
+      "quests": [
+        {"id":15410,"do":"kill","need":[10120,30],"exp":15300,"money":6000,"title":"Bounty: Jungle Tiger","goal":"Kill 30 Jungle Tiger of level 20 on Elf Island."},
+        {"id":15420,"do":"collect","need":[6100064,12],"exp":16680,"money":6300,"title":"Bounty: Spirit Stone","goal":"Collect 12 Spirit Stone from Whirlwind Spirit in Wind Forest."},
+        {"id":15430,"do":"kill","need":[10230,30],"exp":15300,"money":6000,"title":"Bounty: Whirlwind Spirit","goal":"Kill 30 Whirlwind Spirit of level 20 in Wind Forest."},
+        {"id":15440,"do":"collect","need":[6100049,12],"exp":16680,"money":6300,"title":"Bounty: Jungle Tiger Hide","goal":"Collect 12 Jungle Tiger Hide from Jungle Tiger on Elf Island."},
+        {"id":15450,"do":"kill","need":[10211,30],"exp":19620,"money":6900,"title":"Bounty: Skeleton Archer","goal":"Kill 30 Skeleton Archer of level 23 in Wind Forest."}
+      ]
+    },
+    {
+      "level": 25,
+      "quests": [
+        {"id":15510,"do":"kill","need":[10291,30],"exp":22800,"money":7500,"title":"Bounty: Yellow Tree Spirit","goal":"Kill 30 Yellow Tree Spirit of level 25 in Twilight Forest."},
+        {"id":15520,"do":"collect","need":[6100029,12],"exp":26220,"money":8100,"title":"Bounty: Hawkman Feather","goal":"Collect 12 Hawkman Feather from Hawkman Warrior in Twilight Forest."},
+        {"id":15530,"do":"kill","need":[10330,30],"exp":24480,"money":7800,"title":"Bounty: Hawkman Warrior","goal":"Kill 30 Hawkman Warrior of level 26 in Twilight Forest."},
+        {"id":15540,"do":"collect","need":[6100032,12],"exp":28020,"money":8400,"title":"Bounty: Gorilla's Magic Stone","goal":"Collect 12 Gorilla's Magic Stone from Savage Gorilla on Elf Island."},
+        {"id":15550,"do":"kill","need":[10130,30],"exp":26220,"money":8100,"title":"Bounty: Savage Gorilla","goal":"Kill 30 Savage Gorilla of level 27 on Elf Island."}
+      ]
+    },
+    {
+      "level": 30,
+      "quests": [
+        {"id":15610,"do":"kill","need":[10161,35],"exp":37100,"money":10500,"title":"Bounty: Merman Swordsman","goal":"Kill 35 Merman Swordsman of level 30 on Elf Island."},
+        {"id":15620,"do":"collect","need":[6100050,14],"exp":39410,"money":10850,"title":"Bounty: Merman Scale","goal":"Collect 14 Merman Scale from Merman Warrior on Elf Island."},
+        {"id":15630,"do":"kill","need":[10241,35],"exp":39410,"money":10850,"title":"Bounty: Redcap Warrior","goal":"Kill 35 Redcap Warrior of level 31 in Wind Forest."},
+        {"id":15640,"do":"collect","need":[6100063,14],"exp":41790,"money":11200,"title":"Bounty: Merman Tail","goal":"Collect 14 Merman Tail from Merman Warrior on Elf Island."},
+        {"id":15650,"do":"kill","need":[10243,35],"exp":41790,"money":11200,"title":"Bounty: Redcap Archer","goal":"Kill 35 Redcap Archer of level 32 in Wind Forest."}
+      ]
+    }
+  ]
+}

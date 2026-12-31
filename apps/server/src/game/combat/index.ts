@@ -112,7 +112,7 @@ async function attack(combat: CombatService, s: GameSession, r: Reader, f: Frame
     // An area is around the caster, as the client picks its targets.
     if (info.target === "area") rangeCells = info.areaCells;
     else if (info.rangeCells > 0) rangeCells = info.rangeCells;
-    const [lo, hi] = d.meleeAttack;
+    const [lo, hi] = combat.weaponAttack(s);
     for (const e of info.effects) if (DAMAGE_EFFECTS.has(e.id)) extra += e.p0 === 1 ? e.p1 : Math.round((((lo + hi) / 2) * e.p1) / 100);
     magic = c.classId % 8 === 7 || c.classId % 8 === 0;
     // Such as Flash, which only stuns and blinds.

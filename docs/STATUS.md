@@ -392,3 +392,8 @@ Task 2 of `prompt/MAP-PORTAL-TASK.md`. All NEW content, not original game data.
 - Bow/spear basic attacks use ranged attack; evasion, damage reduction, combo,
   attack speed, regen and percent bonuses now apply (how they apply is NEW).
 - Not done: passive skills, item-set bonuses, hit rate; evasion has no cap.
+
+### Q4 daily bounties — done
+- NPC Danvian (Mioden) offers 3 a day by level; reset 00:00 UTC; rewards in
+  `npc/data/bounties.json`. New table `character_bounties` (migration 0003,
+  approved by owner for this run). Not tried: hand-in in browser, midnight.
