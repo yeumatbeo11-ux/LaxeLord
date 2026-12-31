@@ -83,6 +83,7 @@ Create the character first, then put its exact name in `STAFF` and restart the s
 | `/gold <amount>` | Add gold |
 | `/level <n>` | Raise the level by giving the missing experience, with the usual points; it never goes down |
 | `/spawn <monsterId>` | One monster nearby that does not come back when killed |
+| `/mount <10090\|10091\|10120\|10121>` | The wolf, hell wolf, jungle tiger or dark tiger to ride, with its item |
 | `/heal` | Full HP and MP |
 
 ## Docker

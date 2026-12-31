@@ -47,6 +47,9 @@ const PASSIVE = new Set([10001, 10002]);
 /** Stat n of the client's message is entry n - 1. */
 const SPENDABLE = ["strength", "condition", "agility", "intelligence", "wisdom"] as const;
 
+/** What a player did or suffered: an attack, a skill that helps, a hit by a monster. */
+export type CombatAct = "attack" | "help" | "hurt";
+
 interface OverTime {
   effectId: number;
   hp: boolean;
@@ -89,6 +92,7 @@ export class CombatService {
   private readonly gauges = new Map<number, number>();
   private nextLook = 0;
   rng: () => number = Math.random;
+  readonly onAct: ((s: GameSession, act: CombatAct) => void)[] = [];
 
   constructor(ctx: ServerContext) {
     this.ctx = ctx;
@@ -101,6 +105,10 @@ export class CombatService {
 
   fighter(s: GameSession): Fighter | undefined {
     return this.fighters.get(s);
+  }
+
+  acted(s: GameSession, act: CombatAct): void {
+    for (const fn of this.onAct) fn(s, act);
   }
 
   derived(s: GameSession) {
@@ -160,7 +168,7 @@ export class CombatService {
     if (isBuff(e)) {
       const op = f.buffs.has(e.id) ? EffectOp.refreshed : EffectOp.added;
       f.buffs.set(e.id, { effect: e, until: now + e.ms });
-      return this.buffsChanged(s, [effectFrame(c.id, op, e, e.ms)], now);
+      return this.statsChanged(s, [effectFrame(c.id, op, e, e.ms)], now);
     }
     const had = f.effects.has(e.id);
     if (e.ms > 0) f.effects.set(e.id, { effect: e, until: now + e.ms });
@@ -177,11 +185,11 @@ export class CombatService {
     const over = [...f.buffs.values()].filter(ends);
     if (!over.length) return;
     for (const { effect } of over) f.buffs.delete(effect.id);
-    this.buffsChanged(f.s, over.map(({ effect }) => effectFrame(f.s.charId, EffectOp.removed, effect, 0)), now);
+    this.statsChanged(f.s, over.map(({ effect }) => effectFrame(f.s.charId, EffectOp.removed, effect, 0)), now);
   }
 
   /** Shows the frames to everybody who sees the player, and what the change makes of its stats. */
-  private buffsChanged(s: GameSession, frames: Frame[], now: number): void {
+  statsChanged(s: GameSession, frames: Frame[], now: number): void {
     const c = s.char;
     const p = this.w.playerOf(s);
     if (!c || !p) return;
@@ -462,6 +470,7 @@ export class CombatService {
     const result = { objectId: target.id, outcome: critical ? Outcome.critical : Outcome.hit, value, hp: c.hp, mp: c.mp };
     this.w.emit(m, monsterAttack(m.id, m.hp, m.mp, m.at(now), result));
     target.session.send(hpMp(c.id, c.hp, c.mp, d.maxHp, d.maxMp));
+    this.acted(target.session, "hurt");
     if (c.hp === 0) this.die(target.session, m.id, now);
     else spaceGatesOf(this.ctx).stop(target.session, "hit");
   }

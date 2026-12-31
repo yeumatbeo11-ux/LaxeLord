@@ -168,6 +168,7 @@ export class WorldService {
       const o = w.obj;
       const beside = w.mapId !== v.player.mapId;
       out.push(this.wrap(v, w.mapId, o.create(present || beside, now, this.ctx.enc)));
+      if (o instanceof PlayerObject) out.push(...o.also.map((f) => this.wrap(v, w.mapId, f)));
       if (o.moving(now)) out.push(this.wrap(v, w.mapId, moveFrame(o.id, o.to, o.at(now), o.kind === Kind.player ? 1 : 0)));
     }
     return out;
@@ -369,7 +370,7 @@ export class WorldService {
     v.player.moveTo(v.player.to, now);
     v.player.look = look;
     v.player.speed = unitsPerMs(v.player.look.moveSpeed);
-    this.emit(v.player, [destroyFrame(v.player.id), v.player.create(true, now, this.ctx.enc)]);
+    this.emit(v.player, [destroyFrame(v.player.id), v.player.create(true, now, this.ctx.enc), ...v.player.also]);
   }
 
   playerOf(s: GameSession): PlayerObject | undefined {

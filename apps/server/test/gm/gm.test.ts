@@ -135,6 +135,7 @@ test("bad arguments are answered and change nothing", async () => {
     [`/give ${POTION} 0`, /starts at 1/],
     [`/give ${POTION} 2000000000`, /no room/],
     ["/spawn 1", /no monster/],
+    ["/mount 1", /no mount/],
     ["/spawn wolf", /^Usage/],
     ["/level 1", /only go up/],
     ["/level 101", /only go up/],

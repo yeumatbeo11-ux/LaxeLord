@@ -4,6 +4,7 @@ import { combatOf } from "../combat/index.js";
 import { GOLD } from "../items/data.js";
 import { Inventory, itemData } from "../items/index.js";
 import { EMPTY_SLOT, ItemOp, itemUpdate } from "../items/wire.js";
+import { MOUNTS, mountsOf } from "../mounts/index.js";
 import { bagChanged } from "../npc/index.js";
 import { CELL } from "../world/objects.js";
 import { worldOf } from "../world/index.js";
@@ -27,6 +28,7 @@ const COMMANDS = new Map<string, Command>([
   ["gold", { usage: "/gold <amount>", takes: [1], run: gold }],
   ["level", { usage: "/level <n>", takes: [1], run: level }],
   ["spawn", { usage: "/spawn <monsterId>", takes: [1], run: spawn }],
+  ["mount", { usage: `/mount <${MOUNTS.map((m) => m.id).join("|")}>`, takes: [1], run: mount }],
   ["heal", { usage: "/heal", takes: [0], run: heal }],
 ]);
 
@@ -87,6 +89,14 @@ async function give(ctx: ServerContext, s: GameSession, [itemId = 0, count = 1]:
   );
   await bagChanged(ctx, s);
   return `Gave ${count} of item ${itemId}.`;
+}
+
+async function mount(ctx: ServerContext, s: GameSession, [id = 0]: number[]): Promise<string> {
+  const m = MOUNTS.find((o) => o.id === id);
+  if (!m) return `There is no mount ${id}.`;
+  await mountsOf(ctx).tame(ctx.db, s.charId, id);
+  await mountsOf(ctx).tellOwned(s, id);
+  return `${m.name}: ${await give(ctx, s, [m.item])}`;
 }
 
 async function gold(ctx: ServerContext, s: GameSession, [amount = 0]: number[]): Promise<string> {

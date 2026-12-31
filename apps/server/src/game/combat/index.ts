@@ -105,6 +105,7 @@ async function attack(combat: CombatService, s: GameSession, r: Reader, f: Frame
     if (helped && !helped.length) return refuse(Err.gone);
     fighter.ready.set(code, now + info.cooldownMs);
     combat.setVitals(s, c.hp - info.costHp, c.mp - info.costMp, false);
+    combat.acted(s, helped ? "help" : "attack");
     if (helped) {
       for (const o of helped) combat.help(o, info, now, c.id);
       return reply(combat, s, f, helped.map((o) => untouched(combat.w.playerOf(o)!)), fighter, false);
@@ -120,6 +121,7 @@ async function attack(combat: CombatService, s: GameSession, r: Reader, f: Frame
   } else {
     if (now - fighter.lastBasic < d.attackSpeed * BASIC_PACE) return refuse(Err.notNow);
     fighter.lastBasic = now;
+    combat.acted(s, "attack");
   }
   const here = p.at(now);
   const reach = (Math.max(rangeCells, 1) + REACH_SLACK) * CELL;

@@ -162,6 +162,7 @@ async function arrive(w: WorldService, s: GameSession, v: Viewer): Promise<boole
   s.sendAll([
     warpFrame(v.player.id, Math.floor(t.x / CELL), Math.floor(t.y / CELL), WarpKind.loaded, t.mapId),
     hpMp(v.player.id, Math.min(c.hp, d.maxHp), Math.min(c.mp, d.maxMp), d.maxHp, d.maxMp),
+    ...v.player.also,
     ...w.snapshot(v, now),
   ]);
   return true;

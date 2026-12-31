@@ -34,7 +34,7 @@ export const NAME_COMMANDS = {
 } as const;
 
 /** The server answers these and decides who may use them: COMMANDS in its game/gm/service.ts. */
-const GM_COMMANDS = new Set(["tp", "give", "gold", "level", "spawn", "heal"]);
+const GM_COMMANDS = new Set(["tp", "give", "gold", "level", "spawn", "mount", "heal"]);
 
 export type NameCommand = (typeof NAME_COMMANDS)[keyof typeof NAME_COMMANDS];
 

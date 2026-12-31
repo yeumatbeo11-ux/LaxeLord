@@ -9,6 +9,8 @@ import { loadConfig, REPO_ROOT } from "../../src/config.js";
 import { worldOf } from "../../src/game/world/index.js";
 import { npcOf } from "../../src/game/npc/service.js";
 import { book, quests } from "../../src/game/npc/quests.js";
+import { gmCommand } from "../../src/game/gm/service.js";
+import { MOUNTS, mountsOf } from "../../src/game/mounts/index.js";
 import { BOUNTY_NPC, listedBounties } from "../../src/game/npc/bounty-data.js";
 import type { Browser, Page } from "playwright-core";
 import type { Game, State } from "./drive/game.ts";
@@ -475,6 +477,28 @@ test("player script on our own server", { timeout: 900_000 }, async (t) => {
     assert.equal(listedBounties.get(taken)!.title, titles[0]);
     await until("in the tracker", async () => (await page.locator(".lw-tracker").innerText()).includes(titles[0]!));
     await page.keyboard.press("Escape");
+  });
+
+  await t.test("get a wolf, ride it faster than on foot, and get off", async () => {
+    const was = putBacks;
+    const { session, player } = [...worldOf(app.ctx).viewers.values()][0]!;
+    const [wolf] = MOUNTS;
+    app.ctx.config.staff.push(NAME);
+    assert.match((await gmCommand(app.ctx, session, `/mount ${wolf!.id}`)) ?? "", /^Wolf: Gave 1 /);
+    app.ctx.config.staff.pop();
+    const [slot] = await until("the wolf in the bag", async () => (await bag()).bag.find(([, id]) => id === wolf!.item));
+    assert.equal(await store("(s, id) => s.tables.item(id).name", wolf!.item), wolf!.name);
+    const speed = (): Promise<number> => page.evaluate(() => (globalThis as any).laxe.game.world.sim.entity((globalThis as any).laxe.game.world.sim.self.id).moveSpeed);
+    const foot = await speed();
+    await store("(s, slot) => s.use(slot)", slot);
+    await until("riding", async () => mountsOf(app.ctx).mountOf(session.charId) === wolf && (await speed()) > foot);
+    assert.equal(await speed(), player.look.moveSpeed);
+    const { x, y } = (await g.state()).self!;
+    await g.travel(x, y + 12, 2);
+    await g.travel(x, y, 2);
+    await store("(s, slot) => s.use(slot)", slot);
+    await until("on foot", async () => (await speed()) === foot);
+    assert.equal(putBacks, was, "honest riding was put back");
   });
 
   await t.test("go to the neighboring map and back", async () => {

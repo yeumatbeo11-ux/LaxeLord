@@ -401,3 +401,8 @@ Task 2 of `prompt/MAP-PORTAL-TASK.md`. All NEW content, not original game data.
 ### Q5 world boss — done
 - Every `WORLD_BOSS_MINUTES` (120, 0 = off), rotating 5 maps, leaves after 30
   min; loot in `monsters/world-bosses.json`. Not seen in a browser.
+
+### M1 mounts — done (taming skipped)
+- Quest 15900 from Danvian (level 10+) or `/mount <id>`; 3 s cast, dismount on
+  attack/hit, none in dungeons. New table `character_mounts` (migration 0004).
+  Duels (M3) must end the ride.

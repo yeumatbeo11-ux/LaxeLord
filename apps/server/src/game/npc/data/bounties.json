@@ -1,9 +1,17 @@
 {
-  "about": "Daily bounties, NEW: not original game data. A character gets 3 a day (00:00 UTC) out of the pool of its level, the highest band it reaches. Rewards are worth the hunt once more: the monster's kill exp and 10 gold per level, times the kills it takes (2.5 per item at the 40% drop rate). Ids are free ones that the quest book can mark as completed: a multiple of 10 from 10000 to 20230. A kill counts for the exact monster id only. npc is Danvian in Mioden.",
+  "about": "Daily bounties, NEW: not original game data. A character gets 3 a day (00:00 UTC) out of the pool of its level, the highest band it reaches. Rewards are worth the hunt once more: the monster's kill exp and 10 gold per level, times the kills it takes (2.5 per item at the 40% drop rate). Ids are free ones that the quest book can mark as completed: a multiple of 10 from 10000 to 20230. A kill counts for the exact monster id only. npc is Danvian in Mioden. mountQuest is hers too, once per character: the reward is the animal and its item, paid like 15 of her Minig.",
   "npc": 41340,
   "offer": "I pay for this today. Every day I have three jobs, and new ones after midnight (UTC).",
   "progress": "Not done yet? A job you have taken stays yours, also after today.",
   "complete": "Well done. Here is your pay. Come back tomorrow for more.",
+  "mountQuest": {
+    "id": 15900, "level": 10, "do": "kill", "need": [10171, 15], "exp": 2400, "money": 1500, "mount": 10090,
+    "title": "A Wolf to Ride",
+    "goal": "Kill 15 Minig of level 10 in Wind Forest.",
+    "offer": "I raised a wolf, and it needs a rider with steady hands. Minig keep stealing its food in Wind Forest. Drive off 15 of them and it is yours.",
+    "progress": "The Minig are still at the food. Drive off 15 of them in Wind Forest.",
+    "complete": "It trusts you already. Use the wolf in your bag to ride, and again to get off. It is no fighter: it leaves you when you attack or get hit."
+  },
   "bands": [
     {
       "level": 1,

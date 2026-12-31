@@ -5,6 +5,7 @@ import type { Db } from "../../db/client.js";
 import { rated } from "../../config.js";
 import type { CharacterRow, GameSession } from "../../core/session.js";
 import { announce, questBook } from "../../core/wire.js";
+import { mountsOf } from "../mounts/service.js";
 import { characterQuests } from "./schema.js";
 import { Box, type Change, type Container } from "./bag.js";
 import { QuestWhat, type NpcData, type QuestDef } from "./data.js";
@@ -158,6 +159,11 @@ async function completeQuest(n: NpcService, op: Op, r: Reader): Promise<Frame[]>
   const { expRate, goldRate } = n.ctx.config;
   c.money += rated(q.money, goldRate);
   out.push(money(s.charId, c.money), ...(await n.gainExp(op, rated(q.exp, expRate))));
+  if (q.mount) {
+    const mounts = mountsOf(n.ctx);
+    await mounts.tame(op.db, c.id, q.mount);
+    op.onCommit(() => void mounts.tellOwned(s, q.mount).catch((e: unknown) => console.error("[npc] mount:", e)));
+  }
   st.state = DONE;
   st.progress = [];
   await save(op, q.id, st);

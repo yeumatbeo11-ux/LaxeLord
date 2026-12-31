@@ -5,14 +5,14 @@ import type { GameSession } from "../../core/session.js";
 import type { MonsterObject } from "../world/index.js";
 import { Box } from "./bag.js";
 import { QuestWhat } from "./data.js";
-import { BOUNTY_NPC } from "./bounty-data.js";
+import { BOUNTY_NPC, mountQuest } from "./bounty-data.js";
 import { dailyBounties } from "./bounties.js";
 import { REFUSED, abandon, accept, advance, complete, questItems } from "./quests.js";
 import { npcOf, type NpcService } from "./service.js";
 import { ItemError, buy, buyBack, refuse, repair, sell } from "./shop.js";
 import { SkillError, learn } from "./skills.js";
 import { moveMoney, moveStored, openStorage } from "./storage.js";
-import { NpcMessage, Process, ItemOp, money, processEcho, skillBook } from "./wire.js";
+import { NpcMessage, Process, ItemOp, money, processEcho, questList, skillBook } from "./wire.js";
 
 export { npcOf, NpcService } from "./service.js";
 export { seedNpc } from "./seed.js";
@@ -37,7 +37,8 @@ export function register(ctx: ServerContext): void {
 
   ctx.onEnterWorld(async (s) => {
     Object.assign(n.session(s), { quests: undefined, bounties: undefined, toldBounties: new Set() });
-    await reply(s, () => dailyBounties(n, s));
+    // Before the book that comes with the bounties: with it the client redraws.
+    await reply(s, async () => [questList(s.charId, [mountQuest]), ...(await dailyBounties(n, s))]);
   });
   ctx.onLeaveWorld((s) => s.dropState("npc"));
 
