@@ -6,3 +6,5 @@ export * from "../game/combat/schema.js";
 export * from "../game/guild/schema.js";
 export * from "../game/mounts/schema.js";
 export * from "../game/craft/schema.js";
+export * from "../game/friends/schema.js";
+export * from "../game/trade/schema.js";

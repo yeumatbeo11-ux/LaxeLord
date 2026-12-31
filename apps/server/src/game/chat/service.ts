@@ -6,6 +6,7 @@ import type { GameSession } from "../../core/session.js";
 import { clean } from "../../core/text.js";
 import { announce } from "../../core/wire.js";
 import { gmCommand } from "../gm/service.js";
+import { friendsOf } from "../friends/index.js";
 import { TEXT as GUILD_TEXT, guildOf } from "../guild/index.js";
 import { partyOf } from "../party/index.js";
 import { worldOf } from "../world/index.js";
@@ -52,7 +53,7 @@ export async function say(ctx: ServerContext, s: GameSession, said: Chat): Promi
       const name = clean(said.target);
       if (!name) return;
       const to = ctx.inWorld(name);
-      if (!to) return tell(`${name} is not online.`);
+      if (!to || friendsOf(ctx).blocks(to.charId, me.id)) return tell(`${name} is not online.`);
       const f = frame(to.char!.name);
       // The sender's client shows its own whisper only when it comes back.
       for (const o of new Set([s, to])) o.send(f);

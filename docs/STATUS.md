@@ -417,3 +417,9 @@ Task 2 of `prompt/MAP-PORTAL-TASK.md`. All NEW content, not original game data.
 - `game/craft/enhance.ts`, tables `craft_stones`, `item_options` (migration
   0006). Numbers from `craft.json`; damage-reduction-only items cannot be
   enhanced. Open: Freedom War Scythe craft-and-sell gains ~16 gold.
+
+### M3 friends/block and trade — done
+- `game/friends/`, `game/trade/`, tables `character_relations`, `trade_log`
+  (migration 0007). Bag and gold frozen while trading. Keep trade and friends
+  registered first in `game/index.ts`. Trade still needs a separate review
+  before any public use; not played in a browser.

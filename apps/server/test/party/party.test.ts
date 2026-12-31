@@ -229,7 +229,7 @@ test("nobody gets into a party without having accepted, whatever a client writes
 
   await raw(a!, PartyMessage.handshake, ask1);
   await raw(b!, PartyMessage.handshake, accept);
-  const { invites } = partyOf(server.app.ctx) as unknown as { invites: Map<number, { until: number }> };
+  const { invites } = partyOf(server.app.ctx).invites as unknown as { invites: Map<number, { until: number }> };
   invites.get(a!.id)!.until -= INVITE_MS;
   await none("too late");
 

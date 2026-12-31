@@ -49,24 +49,52 @@ export class CharacterSaves {
    * the live row gets those fields only after the commit, so a failure leaves memory and DB as they were.
    */
   transact<T>(c: CharacterRow, work: (t: CharacterTx) => Promise<T>): Promise<T> {
-    return this.run(c.id, async () => {
-      const start = { ...c };
-      const draft = { ...c };
-      const committed: (() => void)[] = [];
-      const changed = (): (keyof CharacterRow)[] => (Object.keys(draft) as (keyof CharacterRow)[]).filter((k) => draft[k] !== start[k]);
-      const out = await this.db.transaction(async (db) => {
-        const result = await work({ db, c: draft, onCommit: (fn) => void committed.push(fn) });
-        if (changed().length) await saveCharacter(db, draft);
-        return result;
+    return this.run(c.id, () => this.commit([c], ([t]) => work(t!)));
+  }
+
+  /**
+   * The same for two characters: both change or neither. Both queues are joined in the same instant, so
+   * two pairs with a character in common are in the same order in each and never wait on each other.
+   */
+  transactPair<T>(a: CharacterRow, b: CharacterRow, work: (a: CharacterTx, b: CharacterTx) => Promise<T>): Promise<T> {
+    if (a.id === b.id) throw new Error(`character ${a.id} cannot be both sides`);
+    let release!: () => void;
+    const done = new Promise<void>((resolve) => (release = resolve));
+    const held = new Promise<void>((resolve) => {
+      void this.run(b.id, () => {
+        resolve();
+        return done;
       });
-      if (changed().length) {
-        // Only the changed fields: HP and position move on in the live row meanwhile.
-        Object.assign(c, Object.fromEntries(changed().map((k) => [k, draft[k]])));
-        this.written.set(c, JSON.stringify(draft));
-      }
-      for (const fn of committed) fn();
-      return out;
     });
+    return this.run(a.id, async () => {
+      try {
+        await held;
+        return await this.commit([a, b], ([x, y]) => work(x!, y!));
+      } finally {
+        release();
+      }
+    });
+  }
+
+  private async commit<T>(rows: CharacterRow[], work: (t: CharacterTx[]) => Promise<T>): Promise<T> {
+    const parts = rows.map((live) => ({ live, start: { ...live }, draft: { ...live } }));
+    const committed: (() => void)[] = [];
+    const changed = ({ start, draft }: (typeof parts)[number]): (keyof CharacterRow)[] =>
+      (Object.keys(draft) as (keyof CharacterRow)[]).filter((k) => draft[k] !== start[k]);
+    const out = await this.db.transaction(async (db) => {
+      const result = await work(parts.map(({ draft }) => ({ db, c: draft, onCommit: (fn) => void committed.push(fn) })));
+      for (const p of parts) if (changed(p).length) await saveCharacter(db, p.draft);
+      return result;
+    });
+    for (const p of parts) {
+      const keys = changed(p);
+      if (!keys.length) continue;
+      // Only the changed fields: HP and position move on in the live row meanwhile.
+      Object.assign(p.live, Object.fromEntries(keys.map((k) => [k, p.draft[k]])));
+      this.written.set(p.live, JSON.stringify(p.draft));
+    }
+    for (const fn of committed) fn();
+    return out;
   }
 
   /** For callers that must not wait on the DB; after a failure the next autosave tries again. */

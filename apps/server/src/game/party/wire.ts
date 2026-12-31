@@ -1,6 +1,5 @@
 import type { Frame } from "@laxelore/protocol/framing.js";
 import {
-  HandshakeType,
   PartyMessage,
   encodeHandshake,
   encodePartyInfo,
@@ -15,9 +14,9 @@ import {
 } from "@laxelore/protocol/party.js";
 import type { TextCodec } from "@laxelore/protocol/text-codec.js";
 
-export const inviteFrame = (h: Omit<Handshake, "type">, enc: TextCodec): Frame => ({
+export const inviteFrame = (h: Handshake, enc: TextCodec): Frame => ({
   id: PartyMessage.handshake,
-  body: encodeHandshake(h.senderKey ?? 0, { ...h, type: HandshakeType.party }, enc),
+  body: encodeHandshake(h.senderKey ?? 0, h, enc),
 });
 
 export const requestFrame = (subtype: number, args: RequestArgs, enc: TextCodec): Frame => ({

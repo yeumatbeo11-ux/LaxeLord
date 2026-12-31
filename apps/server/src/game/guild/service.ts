@@ -23,6 +23,7 @@ import { characters } from "../../core/schema.js";
 import type { GameSession } from "../../core/session.js";
 import { clean } from "../../core/text.js";
 import { announce } from "../../core/wire.js";
+import { friendsOf } from "../friends/index.js";
 import { moneyFrame } from "../world/wire.js";
 import {
   ALL_RIGHTS,
@@ -250,7 +251,7 @@ export class GuildService {
     if (guild.members.length >= GUILD_MAX) return TEXT.full;
     if (!withinLimit(s, "guild.invite", INVITES)) return TEXT.tooFast;
     const to = this.ctx.inWorld(name);
-    if (!to) return TEXT.notOnline(name);
+    if (!to || friendsOf(this.ctx).blocks(to.charId, s.charId)) return TEXT.notOnline(name);
     const other = to.char!;
     if (this.of(other.id)) return TEXT.otherInGuild(other.name);
     const now = performance.now();

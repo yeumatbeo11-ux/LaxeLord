@@ -11,6 +11,7 @@ import { partyOf } from "./service.js";
 
 export { partyOf, PartyService } from "./service.js";
 export { EACH_PERCENT } from "./data.js";
+export { Invitations } from "./invites.js";
 
 const REQUESTS = new Set<number>(Object.values(PartyRequest));
 
@@ -24,7 +25,7 @@ export function register(ctx: ServerContext): void {
   ctx.on(PartyMessage.handshake, (s, r) => {
     const h = decodeHandshake(r);
     if (h.type !== HandshakeType.party || !s.char) return false;
-    parties.handshake(s, h);
+    parties.invites.handshake(s, h);
     return true;
   });
   // The id is also the one of quitting, reviving and quests, which their own handlers answer.

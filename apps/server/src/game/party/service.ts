@@ -1,26 +1,24 @@
 import type { Frame } from "@laxelore/protocol/framing.js";
 import {
   HandshakeResult,
-  HandshakeStage,
+  HandshakeType,
   LootRule,
   PARTY_MAX,
   PartyRequest,
-  type Handshake,
   type PartyMember,
   type PartyTarget,
   type RequestReply,
 } from "@laxelore/protocol/party.js";
 import type { ServerContext } from "../../core/context.js";
-import { withinLimit } from "../../core/rate.js";
 import type { GameSession } from "../../core/session.js";
 import { CELL } from "../world/objects.js";
 import { worldOf, type WorldService } from "../world/service.js";
 import type { XY } from "../world/wire.js";
-import { INVITES, INVITE_MS, NEWS_MS, OFFLINE_KEEP_MS, SHARE_CELLS } from "./data.js";
-import { infoFrame, inviteFrame, memberFrame, requestFrame, targetFrame } from "./wire.js";
+import { NEWS_MS, OFFLINE_KEEP_MS, SHARE_CELLS } from "./data.js";
+import { Invitations } from "./invites.js";
+import { infoFrame, memberFrame, requestFrame, targetFrame } from "./wire.js";
 
 const REFUSED = 1;
-const RESULTS = new Set<number>(Object.values(HandshakeResult));
 const LOOT_RULES = new Set<number>(Object.values(LootRule));
 
 interface Member {
@@ -43,21 +41,13 @@ export interface Party {
   members: Member[];
 }
 
-interface Invite {
-  from: GameSession;
-  to: GameSession;
-  accepted: boolean;
-  until: number;
-}
-
 /** Parties live in memory only: a restart of the server ends them. */
 export class PartyService {
   readonly ctx: ServerContext;
   readonly w: WorldService;
   /** By character id; a character is in one party at most. */
   private readonly parties = new Map<number, Party>();
-  /** By who asks. */
-  private readonly invites = new Map<number, Invite>();
+  readonly invites: Invitations;
   private lastId = 0;
   private drops = 0;
   rng: () => number = Math.random;
@@ -66,6 +56,7 @@ export class PartyService {
   constructor(ctx: ServerContext) {
     this.ctx = ctx;
     this.w = worldOf(ctx);
+    this.invites = new Invitations(ctx, HandshakeType.party, (s, to) => this.mayAsk(s, to));
   }
 
   of(s: GameSession): Party | undefined {
@@ -102,55 +93,10 @@ export class PartyService {
     return { ownerId: next.id, partyId: 0 };
   }
 
-  handshake(s: GameSession, h: Required<Handshake>): void {
-    if (h.stage === HandshakeStage.ask) return this.invite(s, h.targetName.trim());
-    if (h.stage === HandshakeStage.cancel) return this.withdraw(s);
-    if (h.stage !== HandshakeStage.prompted && h.stage !== HandshakeStage.answer) return;
-    const invite = this.pending(h.senderKey);
-    if (!invite || invite.to !== s || invite.accepted) return;
-    let result: number = HandshakeResult.none;
-    if (h.stage === HandshakeStage.answer) {
-      result = RESULTS.has(h.result) ? h.result : HandshakeResult.declined;
-      if (result === HandshakeResult.none) invite.accepted = true;
-      else this.invites.delete(h.senderKey);
-    }
-    this.pass(invite, invite.from, h.stage, result);
-  }
-
-  private invite(s: GameSession, name: string): void {
-    const now = this.w.now();
-    const refuse = (result: number): void =>
-      s.send(inviteFrame({ senderKey: s.charId, senderName: s.char!.name, targetName: name, stage: HandshakeStage.answer, result }, this.ctx.enc));
-    if (!withinLimit(s, "party.invite", INVITES)) return refuse(HandshakeResult.busy);
-    this.withdraw(s);
+  private mayAsk(s: GameSession, to: GameSession): number {
     const party = this.of(s);
-    if (party && (party.leaderId !== s.charId || party.members.length >= PARTY_MAX)) return refuse(HandshakeResult.declined);
-    const to = this.ctx.inWorld(name);
-    if (!to || to === s) return refuse(HandshakeResult.notFound);
-    if (this.of(to)) return refuse(HandshakeResult.hasParty);
-    if ([...this.invites.values()].some((i) => i.to === to && i.until > now)) return refuse(HandshakeResult.busy);
-    const invite = { from: s, to, accepted: false, until: now + INVITE_MS };
-    this.invites.set(s.charId, invite);
-    this.pass(invite, to, HandshakeStage.ask);
-  }
-
-  private withdraw(s: GameSession): void {
-    const invite = this.pending(s.charId);
-    if (!invite) return;
-    this.invites.delete(s.charId);
-    this.pass(invite, invite.to, HandshakeStage.cancel);
-  }
-
-  private pending(askerId: number): Invite | undefined {
-    const invite = this.invites.get(askerId);
-    if (!invite || invite.until > this.w.now()) return invite;
-    this.invites.delete(askerId);
-    return undefined;
-  }
-
-  private pass({ from, to }: Invite, receiver: GameSession, stage: number, result = 0): void {
-    const names = { senderKey: from.charId, senderName: from.char!.name, targetKey: to.charId, targetName: to.char!.name };
-    receiver.send(inviteFrame({ ...names, stage, result }, this.ctx.enc));
+    if (party && (party.leaderId !== s.charId || party.members.length >= PARTY_MAX)) return HandshakeResult.declined;
+    return this.of(to) ? HandshakeResult.hasParty : HandshakeResult.none;
   }
 
   request(s: GameSession, q: RequestReply): void {
@@ -187,16 +133,15 @@ export class PartyService {
 
   /** The one who asked says so after the answer: only an invite that was accepted here counts, never what the client writes. */
   private join(s: GameSession): boolean {
-    const invite = this.pending(s.charId);
-    if (!invite?.accepted) return false;
-    this.invites.delete(s.charId);
+    const to = this.invites.take(s);
+    if (!to) return false;
     let party = this.of(s);
-    if (this.of(invite.to) || (party && (party.leaderId !== s.charId || party.members.length >= PARTY_MAX))) return false;
+    if (this.of(to) || (party && (party.leaderId !== s.charId || party.members.length >= PARTY_MAX))) return false;
     if (!party) {
       party = { id: ++this.lastId, leaderId: s.charId, loot: LootRule.free, members: [] };
       this.add(party, s);
     }
-    this.add(party, invite.to);
+    this.add(party, to);
     for (const m of party.members) if (m.session) this.sendInfo(party, m.session);
     return true;
   }
@@ -241,12 +186,7 @@ export class PartyService {
   }
 
   leave(s: GameSession): void {
-    this.withdraw(s);
-    for (const [askerId, invite] of this.invites) {
-      if (invite.to !== s) continue;
-      this.invites.delete(askerId);
-      this.pass(invite, invite.from, HandshakeStage.answer, HandshakeResult.notFound);
-    }
+    this.invites.leave(s);
     const party = this.of(s);
     const me = party?.members.find((m) => m.session === s);
     if (!party || !me) return;

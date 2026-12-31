@@ -64,8 +64,8 @@ function party(a: Player, ...others: Player[]): void {
   const parties = partyOf(server.app.ctx);
   for (const b of others) {
     const names = { type: HandshakeType.party, senderKey: a.id, senderName: a.s.char!.name, targetKey: b.id, targetName: b.s.char!.name, bet: 0, flags: 0 };
-    parties.handshake(a.s, { ...names, stage: HandshakeStage.ask, result: 0 });
-    parties.handshake(b.s, { ...names, stage: HandshakeStage.answer, result: HandshakeResult.none });
+    parties.invites.handshake(a.s, { ...names, stage: HandshakeStage.ask, result: 0 });
+    parties.invites.handshake(b.s, { ...names, stage: HandshakeStage.answer, result: HandshakeResult.none });
     parties.request(a.s, { result: 0, subtype: PartyRequest.partyJoin, keyA: 0, nameA: "", keyB: 0, nameB: "", arg: 0, arg2: 0 });
   }
   assert.equal(parties.online(a.s)!.length, 1 + others.length);
