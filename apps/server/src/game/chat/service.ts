@@ -7,6 +7,7 @@ import { clean } from "../../core/text.js";
 import { announce } from "../../core/wire.js";
 import { gmCommand } from "../gm/service.js";
 import { friendsOf } from "../friends/index.js";
+import { guildBossesOf } from "../guild-boss/index.js";
 import { TEXT as GUILD_TEXT, guildOf } from "../guild/index.js";
 import { partyOf } from "../party/index.js";
 import { worldOf } from "../world/index.js";
@@ -41,7 +42,7 @@ export async function say(ctx: ServerContext, s: GameSession, said: Chat): Promi
     case ChatType.normal: {
       // Never spoken aloud. The client sends ".word" as typed, and of "/word" only the GM commands.
       if (COMMAND.test(text)) {
-        const answer = (await guildOf(ctx).command(s, text)) ?? (await gmCommand(ctx, s, text)) ?? TEXT.noCommand;
+        const answer = (await guildOf(ctx).command(s, text)) ?? (await guildBossesOf(ctx).command(s, text)) ?? (await gmCommand(ctx, s, text)) ?? TEXT.noCommand;
         return answer ? tell(answer) : undefined;
       }
       const w = worldOf(ctx);

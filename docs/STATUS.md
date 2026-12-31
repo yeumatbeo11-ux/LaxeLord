@@ -453,3 +453,16 @@ Task 2 of `prompt/MAP-PORTAL-TASK.md`. All NEW content, not original game data.
 - `game/market/`, tables market_* (migration 0010), fee `MARKET_FEE` 0%. Not
   tested on real PostgreSQL (row locks untested under parallel load). Deleting a
   character deletes its shop contents.
+
+### B3 guild boss and buff — done
+- `.gboss` (master/vice calls, members join), daily; kill gives the guild +10%
+  exp and gold to end of next UTC day. Table `guild_boss_days`, column
+  `guilds.boss_day` (migration 0011). Not tried in a browser; unbalanced.
+- Fixed two intermittent test failures (NPC movement shared the enhance dice;
+  fixed-time waits in npc.test). Same kind of wait remains in combat/world tests.
+
+## Bring the local DB up to date (after the 2026-12-31 run)
+1. Stop the server; back up `apps/server/.data`.
+2. `node tools/clone-map.mjs`
+3. `pnpm --filter @laxelore/server seed` (applies migrations; keeps characters)
+4. `pnpm build`, `pnpm --filter @laxelore/server start`, reload the browser.

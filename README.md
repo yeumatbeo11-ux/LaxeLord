@@ -73,6 +73,10 @@ The server reads `apps/server/.env` (see `apps/server/.env.example`):
 | `SPAWN_EDITOR_TOKEN` | none | Turns on the spawn editor for this machine only; at least 16 characters. See [docs/NEW-MAP.md](docs/NEW-MAP.md#moving-monsters-the-spawn-editor). Leave it unset on a public server |
 | `STAFF` | none | Character names, separated by commas, that get the `[GM]` tag and the GM commands |
 
+## Guild boss
+
+Once a day (00:00 UTC) the master or a vice master of a guild types `.gboss` in the chat. The other members type it too, from anywhere, to join in the guild's own arena; typed again it leads back to where one was. The strongest member's level decides which boss comes, the loot is that of the world boss of the same name, and exp and loot are shared by party as everywhere. After the kill every member has 10% more exp and gold from kills until the end of the next day (UTC). A boss that is not slain within 30 minutes can be called again; a character can take part in one slain boss a day, whatever guild it is in. The numbers are in `apps/server/src/game/guild-boss/data.ts` and `BLESSING` in `apps/server/src/game/guild/data.ts`.
+
 ## GM commands
 
 Create the character first, then put its exact name in `STAFF` and restart the server: a name in `STAFF` can no longer be created by anyone. The commands are typed into the chat, act on the GM's own character, and are written to the server log with account and time, refused tries too.
@@ -110,4 +114,4 @@ The end-to-end test opens the client in headless Chromium and plays a short sess
 
 ## What is missing
 
-The original's own damage formulas, drop rates and monster AI (this server uses its own); monsters in the West Wing dungeon and a way to the Training Island; cards, taming and the crypt; passive skills and item set bonuses; walls in the server's movement check; most GM tools.
+The original's own damage formulas, drop rates and monster AI (this server uses its own); monsters in the West Wing dungeon and a way to the Training Island; cards and taming (mounts come from a quest); parts of the crypt (Soul Light, titles, interrupts, cut scenes); guild territory; bets in duels; passive skills, item set bonuses, hit rate, and skills that use the gauge, hit several times, ignore defense or steal life; walls in the server's movement check; GM tools beyond the commands above and the spawn editor.

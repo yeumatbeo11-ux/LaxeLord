@@ -49,6 +49,8 @@ const tHelp = namespace("help", {
   guild2:
     "Members can have a title, and there is room for three notices. The master can hand the guild over to another member.",
   guild3: "After leaving or disbanding a guild you have to wait before you can join or found another one.",
+  guild4:
+    "Once a day the master or a vice master can call the guild boss: type .gboss in the chat, also to join or leave the fight. Once it is slain, every member gets 10% more exp and gold from kills until the end of the next day.",
   duel1:
     "Select a player and choose {duel}. You decide about the time, the kind of duel, and whether one win is enough or two of three.",
   duel2: "Nobody dies: the loser is left with 1 HP. Whoever stays outside the duel area loses.",
@@ -194,7 +196,7 @@ const TOPICS: Record<string, Topic> = {
   guild: {
     part: "basics",
     title: () => hostText("guild"),
-    lines: ["guild1", "guild2", "guild3"],
+    lines: ["guild1", "guild2", "guild3", "guild4"],
     mouse: () => [[keyLabel("guild"), hostText("guild")]],
   },
   duel: { part: "basics", title: () => tSocial("duel"), lines: ["duel1", "duel2", "duel3", "duel4"] },

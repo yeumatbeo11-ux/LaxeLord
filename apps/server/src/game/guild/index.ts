@@ -11,7 +11,7 @@ import type { ServerContext } from "../../core/context.js";
 import { guildOf } from "./service.js";
 
 export { guildOf } from "./service.js";
-export { TEXT } from "./data.js";
+export { BLESSING, TEXT, today } from "./data.js";
 
 /** A notice of 60 characters, each written as \uXXXX pairs, is well below it. */
 const MAX_REQUEST = 1024;

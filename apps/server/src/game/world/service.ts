@@ -45,6 +45,7 @@ export class WorldService {
   private copies = 0;
   /** As the file was when the server started. */
   readonly spawnOverrides: SpawnOverrides;
+  /** For outcomes only. Who walks where has its own, or every step on a map would take a roll from it. */
   rng: () => number = Math.random;
   readonly onReach: ((m: MonsterObject, target: MapObject, now: number) => void)[] = [];
   nextTarget: (m: MonsterObject) => PlayerObject | undefined = () => undefined;
@@ -84,9 +85,9 @@ export class WorldService {
   }
 
   /** A private copy of a map, without its gates. Its `id` is its own, so nobody in it meets anybody or anything of the map or another copy. */
-  async openCopy(mapId: number): Promise<MapInstance | undefined> {
+  async openCopy(mapId: number, monsters = true): Promise<MapInstance | undefined> {
     const data = await loadMap(this.ctx.db, mapId, this.spawnOverrides);
-    return data && this.start({ ...data, id: copyOf(mapId, ++this.copies), gates: [] });
+    return data && this.start({ ...data, id: copyOf(mapId, ++this.copies), gates: [], spawns: monsters ? data.spawns : [] });
   }
 
   /** Only when nobody is in it or on the way there any more. */
@@ -103,7 +104,6 @@ export class WorldService {
       levels,
       nextId: (k) => this.nextId(k),
       timing: this.timing,
-      rng: () => this.rng(),
       events: {
         moved: (o, now) => this.emitMove(o, now),
         removed: (o) => this.forget(o),

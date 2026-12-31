@@ -15,7 +15,7 @@ import { characterItems } from "../../src/game/items/schema.js";
 import { npcOf } from "../../src/game/npc/service.js";
 import { worldOf } from "../../src/game/world/index.js";
 import { startTestServer, whileFailing, type TestServer } from "../helpers.js";
-import { ask, join, state, type Player } from "../security/player.js";
+import { MIODEN, ask, join, state, type Player } from "../security/player.js";
 
 interface ClientEffect {
   id: number;
@@ -230,4 +230,16 @@ test("gear from a shop sells for more than the powder it is taken apart into", a
       assert.ok(2 * worth(apartPowder(rule.level)) < rule.price / 5, String(itemId));
     }
   assert.ok(gear > 100);
+});
+
+test("who walks about takes no roll from what is enhanced", async () => {
+  await join(server, "watcher");
+  const w = worldOf(ctx());
+  let taken = 0;
+  await rolling([0], async () => {
+    const roll = w.rng;
+    w.rng = () => (taken++, roll());
+    for (let now = w.now(), k = 0; k < 600; k++) w.loaded(MIODEN)!.tick((now += 100));
+  });
+  assert.equal(taken, 0);
 });

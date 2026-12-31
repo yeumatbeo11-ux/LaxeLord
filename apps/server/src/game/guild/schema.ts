@@ -15,6 +15,8 @@ export const guilds = pgTable(
     names: jsonb("names").$type<string[]>().notNull().default(["", "", "", "", "", ""]),
     rights: jsonb("rights").$type<number[]>().notNull(),
     notices: jsonb("notices").$type<string[]>().notNull().default(["", "", ""]),
+    /** Day since 1970, UTC, on which it last slew its guild boss. */
+    bossDay: integer("boss_day").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex("guilds_name_lower").on(sql`lower(${t.name})`)],

@@ -28,6 +28,7 @@ import { worldOf } from "../world/service.js";
 import { moneyFrame } from "../world/wire.js";
 import {
   ALL_RIGHTS,
+  BLESSING,
   CHANGES,
   FIRST_RIGHTS,
   FORMER_MASTER_RANK,
@@ -37,6 +38,7 @@ import {
   NEWS_MS,
   NEW_MEMBER_RANK,
   TEXT,
+  today,
 } from "./data.js";
 import { guildMembers, guilds } from "./schema.js";
 import { infoFrame, notFoundedFrame, outFrame } from "./wire.js";
@@ -56,6 +58,7 @@ export interface Guild {
   names: string[];
   rights: number[];
   notices: string[];
+  bossDay: number;
   /** In the order they joined. */
   members: Member[];
   /** The roster as the members were last told. */
@@ -89,8 +92,8 @@ export class GuildService {
 
   async load(): Promise<void> {
     const { db } = this.ctx;
-    for (const { id, name, names, rights, notices } of await db.select().from(guilds)) {
-      this.guilds.set(id, { id, name, names, rights, notices, members: [], told: "" });
+    for (const { id, name, names, rights, notices, bossDay } of await db.select().from(guilds)) {
+      this.guilds.set(id, { id, name, names, rights, notices, bossDay, members: [], told: "" });
     }
     const rows = await db
       .select({
@@ -116,6 +119,21 @@ export class GuildService {
   /** Everybody of the guild who is online, `s` too; undefined without a guild. */
   online(s: GameSession): GameSession[] | undefined {
     return this.of(s.charId)?.members.flatMap((m) => m.session ?? []);
+  }
+
+  /** Times the exp and gold of the character's kills. */
+  blessing(charId: number): number {
+    const guild = this.of(charId);
+    return guild && today() <= guild.bossDay + 1 ? BLESSING : 1;
+  }
+
+  /** Its boss is slain: no other one today, and the blessing begins. */
+  bossSlain(guild: Guild): Promise<void> {
+    // In memory first: a failed write must not give the guild a second boss.
+    const bossDay = (guild.bossDay = today());
+    return this.change(async () => {
+      await this.ctx.db.update(guilds).set({ bossDay }).where(eq(guilds.id, guild.id));
+    });
   }
 
   /** Who reads what `s` says to its guild; undefined when it may not. */
@@ -239,8 +257,8 @@ export class GuildService {
     if (!row) return TEXT.cost(cost);
     if (cost) s.send(moneyFrame(c.id, c.money));
     this.invites.delete(c.id);
-    const { id, names, rights, notices } = row;
-    const guild: Guild = { id, name, names, rights, notices, members: [], told: "" };
+    const { id, names, rights, notices, bossDay } = row;
+    const guild: Guild = { id, name, names, rights, notices, bossDay, members: [], told: "" };
     this.guilds.set(id, guild);
     this.add(guild, this.memberOf(s, 0));
     this.label(s, name);
@@ -460,7 +478,7 @@ export class GuildService {
     for (const m of guild.members) this.sendTo(guild, m, roster);
   }
 
-  private tellAll(guild: Guild, text: string): void {
+  tellAll(guild: Guild, text: string): void {
     for (const { session } of guild.members) if (session) this.tell(session, text);
   }
 

@@ -13,9 +13,9 @@ import {
   encodeLogin,
   encodeProcessRequest,
   encodeSelectCharacter,
-  encodeWarp,
 } from "@laxelore/protocol/wire.js";
 import { ACCOUNT, PASSWORD, RawClient, whileFailing } from "../helpers.js";
+import { ask, loaded } from "../security/player.js";
 import { startApp, type App } from "../../src/app.js";
 import { openDatabase, type Database } from "../../src/db/client.js";
 import { seedAccount, seedGameData } from "../../src/db/seed-data.js";
@@ -142,19 +142,6 @@ async function leave(c: RawClient): Promise<void> {
   await new Promise((r) => setTimeout(r, 50));
 }
 
-async function drain(c: RawClient, ms: number): Promise<void> {
-  const end = Date.now() + ms;
-  for (;;) {
-    const left = end - Date.now();
-    if (left <= 0) return;
-    try {
-      await c.next(left);
-    } catch {
-      return;
-    }
-  }
-}
-
 async function enter(): Promise<RawClient> {
   const enc = app.ctx.enc;
   const login = await RawClient.open(`${base}/login`);
@@ -168,8 +155,8 @@ async function enter(): Promise<RawClient> {
   await game.next();
   game.send(3205, encodeSelectCharacter(ACCOUNT, token, 1, CHAR, enc));
   await game.next();
-  game.send(34003, encodeWarp({ charId: CHAR, serial: 0, tileX: 0, tileY: 0, type: 2, mapId: 0 }));
-  await drain(game, 300);
+  // Until the server is done with it, however long that takes: a frame of the arrival left over would count as an answer.
+  await ask(game, loaded());
   return game;
 }
 
@@ -467,8 +454,7 @@ test("the rates multiply what a quest gives, and only that", async (t) => {
   const c = await enter();
   besideNpc(41325);
   const request = frameAt("nia", 7392);
-  c.send(request.id, bytes(request));
-  await drain(c, 300);
+  await ask(c, { id: request.id, body: bytes(request) });
   const { exp, money } = app.ctx.online.get(accountId)!.char!;
   assert.deepEqual([exp, money], [13, 10 + 0xffffffff]);
   await leave(c);
@@ -492,16 +478,14 @@ test("a level from a quest heals the living, and who is dead or dies meanwhile s
   };
   const staysDeadUntilRevived = async (): Promise<void> => {
     assert.deepEqual([live.hp, live.state], [0, 9]);
-    c.send(ClientMessage.ProcessRequest, encodeProcessRequest(CHAR, ProcessRequest.reviveOnTheSpot));
-    await drain(c, 200);
+    await ask(c, { id: ClientMessage.ProcessRequest, body: encodeProcessRequest(CHAR, ProcessRequest.reviveOnTheSpot) });
     assert.ok(live.hp > 0 && live.state === 0, "revived");
   };
   try {
     Object.assign(q, { exp: 5000 });
     die();
     const request = frameAt("nia", 7392);
-    c.send(request.id, bytes(request));
-    await drain(c, 300);
+    await ask(c, { id: request.id, body: bytes(request) });
     assert.equal(live.exp, 5000);
     assert.ok(live.level > 1);
     await staysDeadUntilRevived();
