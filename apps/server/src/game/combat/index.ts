@@ -6,9 +6,10 @@ import { ProcessRequest } from "@laxelore/protocol/wire.js";
 import type { ServerContext } from "../../core/context.js";
 import type { GameSession } from "../../core/session.js";
 import { errorCode } from "../../core/wire.js";
+import type { Effect } from "../items/data.js";
 import { CELL, MonsterObject } from "../world/objects.js";
 import { worldOf } from "../world/service.js";
-import { combatOf, untouched, GAUGE_MAX, GAUGE_STEP, REACH_SLACK, type CombatService, type Fighter } from "./service.js";
+import { amountOf, combatOf, untouched, Effects, GAUGE_MAX, GAUGE_STEP, REACH_SLACK, type CombatService, type Fighter } from "./service.js";
 import { LEAP_SKILLS } from "./data.js";
 import { installRules, loadBonus } from "./stats.js";
 import { MAX_TARGETS, Outcome, attackReply, gaugeFrame, resurrectFrame, type TargetResult } from "./wire.js";
@@ -21,7 +22,8 @@ const Err = { gone: 54, notNow: 125, cannot: 213 } as const;
 const BASIC_PACE = 0.7;
 const COOLDOWN_SLACK_MS = 300;
 const LEAP_MS = 2000;
-const DAMAGE_EFFECTS = new Set([10070, 10071, 10072]);
+/** Any, physical, melee, ranged and magic damage: the client's effect texts. */
+const DAMAGE_EFFECTS = new Set([10070, 10071, 10072, 10073, 10074]);
 
 export const isAttackCode = (code: number): boolean => code === 0 || Math.floor(code / 1_000_000) === 1;
 
@@ -52,6 +54,14 @@ export function register(ctx: ServerContext): void {
     const req = r.u32(20);
     if (req !== ProcessRequest.reviveOnTheSpot && req !== ProcessRequest.reviveAtReturnPoint) return false;
     return revive(combat, s, req === ProcessRequest.reviveOnTheSpot);
+  });
+
+  ctx.on(ClientMessage.Resurrect, async (s, r) => {
+    const f = combat.fighter(s);
+    const offer = f?.riseOffer;
+    if (!f || !offer || offer.casterId !== r.u32(25)) return true;
+    f.riseOffer = undefined;
+    return revive(combat, s, true, offer.effects);
   });
 
   ctx.on(ItemMessage.statPoint, async (s, r) => {
@@ -85,6 +95,7 @@ async function attack(combat: CombatService, s: GameSession, r: Reader, f: Frame
   let extra = 0;
   let rangeCells = d.weaponRange;
   let magic = false;
+  let harmless = false;
   if (skill) {
     const info = (await combat.data()).skills.get(code);
     if (!info || info.passive || !c.skills.includes(code)) return refuse(Err.cannot);
@@ -94,14 +105,17 @@ async function attack(combat: CombatService, s: GameSession, r: Reader, f: Frame
     fighter.ready.set(code, now + info.cooldownMs);
     combat.setVitals(s, c.hp - info.costHp, c.mp - info.costMp, false);
     if (helped) {
-      for (const o of helped) combat.help(o, info, now);
+      for (const o of helped) combat.help(o, info, now, c.id);
       return reply(combat, s, f, helped.map((o) => untouched(combat.w.playerOf(o)!)), fighter, false);
     }
-    if (info.rangeCells > 0) rangeCells = info.rangeCells;
+    // An area is around the caster, as the client picks its targets.
+    if (info.target === "area") rangeCells = info.areaCells;
+    else if (info.rangeCells > 0) rangeCells = info.rangeCells;
     const [lo, hi] = d.meleeAttack;
     for (const e of info.effects) if (DAMAGE_EFFECTS.has(e.id)) extra += e.p0 === 1 ? e.p1 : Math.round((((lo + hi) / 2) * e.p1) / 100);
     magic = c.classId % 8 === 7 || c.classId % 8 === 0;
-    if (info.target !== "enemy") return reply(combat, s, f, echoTargets(r), fighter, false);
+    // Such as Flash, which only stuns and blinds.
+    harmless = info.target === "area" && !info.effects.some((e) => DAMAGE_EFFECTS.has(e.id));
   } else {
     if (now - fighter.lastBasic < d.attackSpeed * BASIC_PACE) return refuse(Err.notNow);
     fighter.lastBasic = now;
@@ -114,7 +128,7 @@ async function attack(combat: CombatService, s: GameSession, r: Reader, f: Frame
     const o = combat.w.object(id);
     if (!o || o.mapId !== p.mapId) continue;
     const at = o.at(now);
-    if (Math.hypot(at.x - here.x, at.y - here.y) > reach) {
+    if (harmless || Math.hypot(at.x - here.x, at.y - here.y) > reach) {
       results.push(untouched(o));
       continue;
     }
@@ -153,17 +167,17 @@ async function reply(
 const targetIds = (r: Reader): number[] =>
   [...new Set(Array.from({ length: Math.min(r.u8(64), MAX_TARGETS) }, (_, i) => r.u32(65 + i * 20)))].filter((id) => id !== 0);
 
-const echoTargets = (r: Reader): TargetResult[] =>
-  targetIds(r).map((objectId) => ({ objectId, outcome: Outcome.none, value: 0, hp: 0, mp: 0 }));
-
-async function revive(combat: CombatService, s: GameSession, here: boolean): Promise<true> {
+/** With `given`, the effects of the skill that revives: they decide the HP and MP. */
+async function revive(combat: CombatService, s: GameSession, here: boolean, given?: Effect[]): Promise<true> {
   const c = s.char;
   const p = combat.w.playerOf(s);
   if (!c || !p || c.hp > 0) return true;
   const d = combat.derived(s);
   c.state = 0;
   const share = here ? 0.3 : 1;
-  combat.setVitals(s, Math.max(1, d.maxHp * share), d.maxMp * share, false);
+  const sum = (id: number, max: number): number => given!.reduce((n, e) => (e.id === id ? n + amountOf(e, max) : n), 0);
+  const [hp, mp] = given ? [sum(Effects.restoreHp, d.maxHp), c.mp + sum(Effects.restoreMp, d.maxMp)] : [d.maxHp * share, d.maxMp * share];
+  combat.setVitals(s, Math.max(1, hp), mp, false);
   combat.w.emit(p, resurrectFrame(c.id, here ? 1 : 2, c.hp, c.mp, c.exp, p.mapId), { self: true });
   const point = c.points[c.defaultPoint];
   if (!here && point?.unlocked && point.mapId) {

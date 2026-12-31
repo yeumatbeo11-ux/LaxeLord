@@ -358,3 +358,12 @@ Task 2 of `prompt/MAP-PORTAL-TASK.md`. All NEW content, not original game data.
   status effects (stealth, evasion, barriers, cleanse, and so on).
 - Durability: owner reports fast loss, but no code lowers it. Waiting for item,
   numbers and time.
+
+## Magic/ranged bonus, area skills, resurrection — done 2026-12-31 (uncommitted)
+- Attack skills now add their listed magic (10074) and ranged (10073) damage.
+- "Area" skills damage monsters the server accepts; resurrection works with the
+  client's confirm prompt. No protocol or DB change.
+- Owner to decide: what Sacrifice's HP price (16150) is a share of. It costs
+  only MP for now.
+- No effect yet: stun/slow/poison on area skills. Not tried in a browser: area
+  skills and the resurrection prompt.

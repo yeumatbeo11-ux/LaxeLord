@@ -22,6 +22,7 @@ import {
   gaugeFrame,
   levelFrame,
   monsterAttack,
+  resurrectFrame,
   skillBookFrame,
   type TargetResult,
 } from "./wire.js";
@@ -62,6 +63,8 @@ export class Fighter {
   /** Stat effects by effect id; they outlast the session. */
   readonly buffs: Map<number, Buff>;
   protectedUntil = 0;
+  /** A skill that would revive it, until it accepts or dies anew. */
+  riseOffer: { casterId: number; effects: Effect[] } | undefined;
 
   constructor(s: GameSession, buffs: Map<number, Buff>) {
     this.s = s;
@@ -145,7 +148,7 @@ export class CombatService {
     const c = s.char;
     if (!f || !c) return;
     const d = this.derived(s);
-    const amount = (max: number): number => (e.p0 === 1 ? e.p1 : Math.round((max * e.p1) / 100));
+    const amount = (max: number): number => amountOf(e, max);
     if (e.id === Effects.restoreHp) return this.setVitals(s, c.hp + amount(d.maxHp), c.mp);
     if (e.id === Effects.restoreMp) return this.setVitals(s, c.hp, c.mp + amount(d.maxMp));
     if (isBuff(e)) {
@@ -192,7 +195,7 @@ export class CombatService {
 
   /**
    * Whom a skill that helps players reaches; undefined for any other skill. `chosen` is all that is taken from the client,
-   * and it has to be a living player on the same map within the skill's range.
+   * and it has to be a living player, or a dead one for a skill that revives, on the same map within the skill's range.
    */
   helped(s: GameSession, info: SkillInfo, chosen: number | undefined, now: number): GameSession[] | undefined {
     const p = this.w.standing(s);
@@ -200,15 +203,23 @@ export class CombatService {
     const here = p.at(now);
     if (info.target === "self") return [s];
     if (info.target === "party") return partyOf(this.ctx).sharers(s, p.mapId, here, now, info.areaCells);
-    if (info.target !== "ally") return undefined;
+    const revives = info.target === "dead";
+    if (info.target !== "ally" && !revives) return undefined;
     const o = chosen === undefined ? p : this.w.object(chosen);
-    if (!(o instanceof PlayerObject) || o.mapId !== p.mapId || (o.session.char?.hp ?? 0) <= 0) return [];
+    if (!(o instanceof PlayerObject) || o.mapId !== p.mapId || (o.session.char?.hp ?? 0) <= 0 !== revives) return [];
     const at = o.at(now);
     return Math.hypot(at.x - here.x, at.y - here.y) <= (info.rangeCells + REACH_SLACK) * CELL ? [o.session] : [];
   }
 
   /** Effects without a rule here are left out, so no icon shows for them. */
-  help(s: GameSession, info: SkillInfo, now: number): void {
+  help(s: GameSession, info: SkillInfo, now: number, casterId: number): void {
+    if (info.target === "dead") {
+      const f = this.fighters.get(s);
+      if (!f || !s.char) return;
+      // The client asks its player and answers with the same message. Sacrifice's price in HP is not taken: it has no rule yet.
+      f.riseOffer = { casterId, effects: info.effects };
+      return s.send(resurrectFrame(s.char.id, 3, 0, s.char.mp, s.char.exp, s.char.mapId, casterId));
+    }
     // Its price in HP has no rule yet, and without it the skill would be free.
     if (info.effects.some((e) => e.id === Effects.hpLoss)) return;
     for (const e of info.effects) if (isBuff(e) || RESTORES.has(e.id)) this.addEffect(s, e, now);
@@ -379,7 +390,7 @@ export class CombatService {
     c.state = DEAD;
     spaceGatesOf(this.ctx).stop(s, "dead");
     const f = this.fighters.get(s);
-    if (f) f.overTime = [];
+    if (f) Object.assign(f, { overTime: [], riseOffer: undefined });
     this.w.emit(p, dieFrame(p.id, killerId), { self: true });
     if (f) this.endBuffs(f, now, () => true);
     const here = this.w.loaded(p.mapId);
@@ -395,6 +406,9 @@ export function killExp(level: number, m: Pick<MonsterObject, "level" | "templat
 }
 
 export const expShare = (solo: number, sharing: number): number => Math.max(1, Math.floor((solo * EACH_PERCENT[sharing - 1]!) / 100));
+
+/** An effect's flat amount, or its percentage of the maximum. */
+export const amountOf = (e: Effect, max: number): number => (e.p0 === 1 ? e.p1 : Math.round((max * e.p1) / 100));
 
 export function untouched(o: MapObject): TargetResult {
   const v = o instanceof MonsterObject ? { hp: o.hp, mp: o.mp } : o instanceof PlayerObject ? { hp: o.look.hp, mp: o.look.mp } : { hp: 0, mp: 0 };

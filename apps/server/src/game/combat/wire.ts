@@ -82,10 +82,11 @@ export function skillBookFrame(charId: number, skills: number[], skillPoints: nu
   return frame(CombatMessage.skillBook, w.u16(96, skillPoints).body);
 }
 
-export const resurrectFrame = (charId: number, type: number, hp: number, mp: number, exp: number, mapId: number): Frame =>
+/** Type 1 on the spot, 2 at the return point, 3 only offers it, by the caster. */
+export const resurrectFrame = (charId: number, type: number, hp: number, mp: number, exp: number, mapId: number, casterId = 0): Frame =>
   frame(
     ServerMessage.Resurrect,
-    new Writer(52).header(charId).u8(24, type).u16(33, hp).u16(37, mp).u32(41, exp >>> 0).u32(45, mapId).body,
+    new Writer(52).header(charId).u8(24, type).u32(25, casterId).u16(33, hp).u16(37, mp).u32(41, exp >>> 0).u32(45, mapId).body,
   );
 
 export function charUiFrame(c: CharacterRow, d: DerivedStats, weight: number): Frame {
