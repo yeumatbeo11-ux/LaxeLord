@@ -5,8 +5,9 @@ import type { GameSession } from "../../core/session.js";
 import { errorCode } from "../../core/wire.js";
 import { worldOf } from "../world/service.js";
 import { CELL, GroundObject } from "../world/objects.js";
+import { spaceGatesOf } from "../world/space-gates.js";
 import { moneyFrame } from "../world/wire.js";
-import { combatOf } from "../combat/service.js";
+import { Effects, combatOf } from "../combat/service.js";
 import { isAttackCode } from "../combat/index.js";
 import { loadBonus } from "../combat/stats.js";
 import { partyOf } from "../party/index.js";
@@ -131,11 +132,14 @@ export function register(ctx: ServerContext): void {
     if (!rule || rule.type !== ItemType.usable || !effects.length) return reply(Err.cannot);
     const now = w.now();
     if (now < (cools(s).get(code) ?? 0)) return reply(Err.notNow);
+    const warp = effects.find((e) => e.id === Effects.teleport);
+    // Used up only once it has worked.
+    if (warp && !(await spaceGatesOf(ctx).carry(s, warp.p1, [useItemReply(c.id, code, 0, c.hp, c.mp)]))) return reply(Err.cannot);
     if (rule.cooldownMs > 0) cools(s).set(code, now + rule.cooldownMs);
     const left = await inv.setCount(Box.bag, slot, item.count - 1);
-    reply(0);
+    if (!warp) reply(0);
     s.send(itemUpdate(c.id, ItemOp.count, 0, EMPTY_SLOT, slotOf(s, left)));
-    for (const e of effects) combat.addEffect(s, e, now);
+    for (const e of effects) if (e !== warp) combat.addEffect(s, e, now);
     return true;
   });
 

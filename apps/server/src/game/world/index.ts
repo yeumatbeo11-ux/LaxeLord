@@ -1,15 +1,18 @@
 import type { Reader } from "@laxelore/protocol/reader.js";
 import type { Frame } from "@laxelore/protocol/framing.js";
-import { ClientMessage } from "@laxelore/protocol/ids.js";
+import { ClientMessage, SPACE_GATE } from "@laxelore/protocol/ids.js";
+import { decodeGateTravel } from "@laxelore/protocol/space-gate.js";
 import type { ServerContext } from "../../core/context.js";
 import type { GameSession } from "../../core/session.js";
 import { changeMotion, errorCode, hpMp } from "../../core/wire.js";
 import { gateBetween, gatePlace, gateShift, applyShift } from "./gates.js";
 import { CELL, NpcObject } from "./objects.js";
 import { worldOf, type Viewer, type WorldService } from "./service.js";
+import { spaceGatesOf } from "./space-gates.js";
 import { WarpKind, WorldMessage, gateFrame, moneyFrame, warpFrame, type XY } from "./wire.js";
 
 export { worldOf, WorldService } from "./service.js";
+export { spaceGatesOf } from "./space-gates.js";
 export { Kind, MonsterObject, NpcObject, NodeObject, GroundObject, PlayerObject, MapObject } from "./objects.js";
 
 const LINKED = 1;
@@ -21,10 +24,20 @@ const GATE_REACH = 70;
 
 export function register(ctx: ServerContext): void {
   const w = worldOf(ctx);
+  const gates = spaceGatesOf(ctx);
 
   ctx.onEnterWorld((s) => w.enter(s));
+  ctx.onEnterWorld((s) => gates.enter(s));
+  ctx.onLeaveWorld((s) => gates.leave(s));
   ctx.onLeaveWorld((s) => w.leave(s));
   ctx.onTick((_dt, now) => w.tick(now));
+  ctx.onTick((_dt, now) => gates.tick(now));
+
+  ctx.on(SPACE_GATE, async (s, r) => {
+    const to = decodeGateTravel(r);
+    if (to === 0) gates.stop(s, "stopped");
+    else await gates.travel(s, to);
+  });
 
   const inWorld = (s: GameSession): Viewer | undefined => {
     const v = w.viewer(s);

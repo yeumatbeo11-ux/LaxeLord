@@ -5,7 +5,16 @@ import { eq } from "drizzle-orm";
 import { Reader } from "@laxelore/protocol/reader.js";
 import type { Frame } from "@laxelore/protocol/framing.js";
 import { decodeInitCharacter, decodeInventory, makeItem, type Item } from "@laxelore/protocol/item-codec.js";
-import { decodeMyCharacter, encodeGameServerLogin, encodeLogin, encodeSelectCharacter, encodeWarp } from "@laxelore/protocol/wire.js";
+import { ClientMessage } from "@laxelore/protocol/ids.js";
+import {
+  ProcessRequest,
+  decodeMyCharacter,
+  encodeGameServerLogin,
+  encodeLogin,
+  encodeProcessRequest,
+  encodeSelectCharacter,
+  encodeWarp,
+} from "@laxelore/protocol/wire.js";
 import { ACCOUNT, PASSWORD, RawClient, whileFailing } from "../helpers.js";
 import { startApp, type App } from "../../src/app.js";
 import { openDatabase, type Database } from "../../src/db/client.js";
@@ -14,6 +23,7 @@ import { loadConfig } from "../../src/config.js";
 import { insertCharacter, type NewItemRow } from "../../src/core/characters.js";
 import { characters } from "../../src/core/schema.js";
 import { NpcObject, worldOf } from "../../src/game/world/index.js";
+import { combatOf } from "../../src/game/combat/index.js";
 import { npcOf, questKill } from "../../src/game/npc/index.js";
 import { Container } from "../../src/game/npc/bag.js";
 import { characterQuests, characterStorage } from "../../src/game/npc/schema.js";
@@ -417,6 +427,58 @@ test("a quest turn-in that fails or has no room for every reward grants nothing"
     const { quest, ...row } = live();
     assert.deepEqual(row, { money: after.money, exp: after.exp, level: after.level, statPoints: after.statPoints, skillPoints: after.skillPoints, skills: after.skills });
     assert.equal(quest!.state, 2);
+  } finally {
+    Object.assign(q, real);
+    await leave(c);
+  }
+});
+
+test("a level from a quest heals the living, and who is dead or dies meanwhile stays dead and can revive", async () => {
+  await makeLxteste1({ level: 1, exp: 0, at: [357, 450] });
+  await app.ctx.db.insert(characterQuests).values({ characterId: CHAR, questId: 10010, state: 1, progress: [0, 0, 0, 0] });
+  const n = npcOf(app.ctx);
+  const combat = combatOf(app.ctx);
+  const q = (await n.tables()).quests.get(10010)!;
+  const real = { ...q };
+  const c = await enter();
+  besideNpc(41325);
+  const s = app.ctx.online.get(accountId)!;
+  const live = s.char!;
+  const die = (): void => {
+    combat.setVitals(s, 0, live.mp);
+    combat.die(s, 0);
+  };
+  const staysDeadUntilRevived = async (): Promise<void> => {
+    assert.deepEqual([live.hp, live.state], [0, 9]);
+    c.send(ClientMessage.ProcessRequest, encodeProcessRequest(CHAR, ProcessRequest.reviveOnTheSpot));
+    await drain(c, 200);
+    assert.ok(live.hp > 0 && live.state === 0, "revived");
+  };
+  try {
+    Object.assign(q, { exp: 5000 });
+    die();
+    const request = frameAt("nia", 7392);
+    c.send(request.id, bytes(request));
+    await drain(c, 300);
+    assert.equal(live.exp, 5000);
+    assert.ok(live.level > 1);
+    await staysDeadUntilRevived();
+
+    let was = live.level;
+    await n.transact(s, async (op) => {
+      const out = await n.gainExp(op, 50_000);
+      die();
+      return out;
+    });
+    assert.ok(live.level > was);
+    await staysDeadUntilRevived();
+
+    was = live.level;
+    await n.transact(s, (op) => n.gainExp(op, 500_000));
+    assert.ok(live.level > was);
+    const { maxHp, maxMp } = app.ctx.rules.deriveStats(live);
+    const { look } = worldOf(app.ctx).playerOf(s)!;
+    assert.deepEqual([live.hp, live.mp, look.hp, look.maxHp], [maxHp, maxMp, maxHp, maxHp]);
   } finally {
     Object.assign(q, real);
     await leave(c);

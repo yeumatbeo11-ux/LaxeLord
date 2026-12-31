@@ -38,7 +38,7 @@ const BINDABLE =
   /^(?:Key[A-Z]|F(?:[1-9]|10|12)|Digit\d|Numpad(?:Add|Subtract|Multiply|Divide|Decimal)|Space|Tab|Enter|Backspace|Backquote|Minus|Equal|Bracket(?:Left|Right)|Backslash|Semicolon|Quote|Comma|Period|Slash|Intl(?:Backslash|Ro|Yen)|Insert|Delete|Home|End|NumLock|PageUp|PageDown)$/;
 const SHIFT = "Shift+";
 
-export const keyCode = (event: KeyboardEvent): string => (event.shiftKey ? SHIFT : "") + event.code;
+export const keyCode = (event: { shiftKey: boolean; code: string }): string => (event.shiftKey ? SHIFT : "") + event.code;
 
 export const allowsShift = (action: string): boolean => action === "previousTarget";
 
@@ -93,7 +93,9 @@ class KeyBindings {
     return this.#codes.get(action) ?? "";
   }
 
-  at(code: string): string | undefined {
+  /** Browser autofill and extensions send key events that have no `code`. */
+  at(code: string | undefined): string | undefined {
+    if (!code) return undefined;
     return (
       this.#actions.get(code) ??
       (code.startsWith(SHIFT) ? this.at(code.slice(6)) : undefined) ??

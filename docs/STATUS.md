@@ -300,5 +300,26 @@ Open items
 - There is no friends or block list, no trade and no duel on the server, so
   invites cannot respect a block list yet.
 - An invite left open by a change of map keeps the asked player "busy" up to 40 s.
-- Read in the code, not tried: a dead player who turns in a quest and levels up
-  gets HP but stays marked as dead (`game/npc/service.ts`, gainExp).
+- Fixed 2026-12-31: a dead player who levels up from a quest stays dead and can revive.
+
+## Crash fix, dead level-up, Space-Time Gates — done 2026-12-31 (uncommitted)
+- `startsWith` crash: a `keyup` with no `code` (autofill, extensions) now has no
+  action (`input/bindings.ts`). Needs a new client build to reach the site.
+- A quest level-up no longer heals a dead player (`game/npc/service.ts`).
+- Task 1 of `prompt/MAP-PORTAL-TASK.md`: server side of message 310000 and
+  teleport scrolls. New `packages/protocol/src/space-gate.ts`; no existing id or
+  field order changed, no DB change.
+- Gates (`game/world/data/space-gates.json`): Mioden 50, Elf Island 50, Twilight
+  Forest 75, Ghost Island 100 (as captured), Wind Forest 50 (NEW, position and
+  price invented). Min level 1, cast 3 s, Mioden-Elf Island open, Elf
+  Island-Ghost Island free.
+- Owner decisions: all gates always open (no found/unlock saved); scrolls work,
+  Wind Forest one arrives at the new gate.
+- Checks: typecheck, build, server tests 176/176 (rerun by the main session);
+  e2e 17/17 (coder's run, with `LAXE_CHROME` set to the installed Chrome).
+- Not tried: two browsers side by side, clicking a scroll in game. One
+  untraced 404 during a Ghost Island trip.
+- Open: Storm Forest is not reachable on foot from Ghost Island (the server's
+  `GATES` table lacks the walking gate). Auto-run may offer a paid gate where a
+  free walk is longer. `p.look.level` is not updated after a quest level-up.
+- Next: owner tests the gates in game, then Task 2 (new map).

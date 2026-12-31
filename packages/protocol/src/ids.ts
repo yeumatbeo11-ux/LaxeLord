@@ -67,3 +67,5 @@ export const ClientMessage = {
 
 export const OPEN_TEXT = 48120;
 export const PLAYERS_FIGHT = 48191;
+/** Space-Time Gates, both ways. Not WorldMessage.gates (48270), which is the walking gate between two lands. */
+export const SPACE_GATE = 310000;

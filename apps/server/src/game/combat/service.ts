@@ -3,6 +3,7 @@ import type { ServerContext } from "../../core/context.js";
 import type { GameSession } from "../../core/session.js";
 import { hpMp } from "../../core/wire.js";
 import { worldOf, type WorldService } from "../world/service.js";
+import { spaceGatesOf } from "../world/space-gates.js";
 import { CELL, MonsterObject, PlayerObject, type MapObject } from "../world/objects.js";
 import { dieFrame } from "../world/wire.js";
 import { GOLD, type Effect } from "../items/data.js";
@@ -24,7 +25,7 @@ import {
   type TargetResult,
 } from "./wire.js";
 
-export const Effects = { arrival: 19990, restoreHp: 11000, hpOverTime: 11001, restoreMp: 11010, mpOverTime: 11011 } as const;
+export const Effects = { arrival: 19990, restoreHp: 11000, hpOverTime: 11001, restoreMp: 11010, mpOverTime: 11011, teleport: 11100 } as const;
 export const ARRIVAL_MS = 3000;
 export const GAUGE_STEP = 12;
 export const GAUGE_MAX = 3000;
@@ -296,6 +297,7 @@ export class CombatService {
     this.w.emit(m, monsterAttack(m.id, m.hp, m.mp, m.at(now), result));
     target.session.send(hpMp(c.id, c.hp, c.mp, d.maxHp, d.maxMp));
     if (c.hp === 0) this.die(target.session, m.id, now);
+    else spaceGatesOf(this.ctx).stop(target.session, "hit");
   }
 
   die(s: GameSession, killerId: number, now = this.w.now()): void {
@@ -303,6 +305,7 @@ export class CombatService {
     const p = this.w.playerOf(s);
     if (!c || !p) return;
     c.state = DEAD;
+    spaceGatesOf(this.ctx).stop(s, "dead");
     const f = this.fighters.get(s);
     if (f) f.overTime = [];
     this.w.emit(p, dieFrame(p.id, killerId), { self: true });

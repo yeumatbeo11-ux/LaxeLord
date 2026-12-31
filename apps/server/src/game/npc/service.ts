@@ -3,6 +3,7 @@ import type { ItemSlot } from "@laxelore/protocol/item-codec.js";
 import type { ServerContext } from "../../core/context.js";
 import type { CharacterTx } from "../../core/saves.js";
 import type { GameSession } from "../../core/session.js";
+import { combatOf } from "../combat/index.js";
 import { NpcObject, worldOf, type WorldService } from "../world/index.js";
 import { Box, Container, type Change } from "./bag.js";
 import { NpcData, type NpcInfo } from "./data.js";
@@ -129,10 +130,11 @@ export class NpcService {
     c.statPoints += STAT_POINTS_PER_LEVEL * gained;
     c.skillPoints += SKILL_POINTS_PER_LEVEL * gained;
     const d = this.ctx.rules.deriveStats(c);
-    c.hp = d.maxHp;
-    c.mp = d.maxMp;
-    out.push(level(c.id, c.level, c.exp, c.statPoints), await this.charUi(op), skillBook(c.id, c.skills, c.skillPoints));
+    const healed = c.hp > 0 ? { ...c, hp: d.maxHp, mp: d.maxMp } : c;
+    out.push(level(c.id, c.level, c.exp, c.statPoints), await this.charUi({ ...op, c: healed }), skillBook(c.id, c.skills, c.skillPoints));
     op.onCommit(() => {
+      // Healed on the live row, not the draft: who died meanwhile stays dead, with HP it could not revive.
+      if (s.char && s.char.hp > 0) combatOf(this.ctx).setVitals(s, d.maxHp, d.maxMp, false);
       const me = this.world.playerOf(s);
       if (me) this.world.emit(me, level(c.id, c.level));
     });

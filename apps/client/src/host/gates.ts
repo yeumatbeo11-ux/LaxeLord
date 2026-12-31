@@ -1,5 +1,15 @@
 import type { Camera, Vector3 } from "three";
 import type { Frame } from "@laxelore/protocol/framing.js";
+import {
+  decodeGateNews,
+  encodeGateTravel,
+  isFreeWay,
+  isOpenWay,
+  type GateNews,
+  type GateQuest,
+  type GatesState,
+  type SpaceGate as Gate,
+} from "@laxelore/protocol/space-gate.js";
 import { button, closeButton, el, setText, setVar, stopButton } from "../ui/dom.js";
 import { dataText, namespace } from "../i18n/i18n.js";
 import { viewportSize } from "../ui/size.js";
@@ -69,83 +79,13 @@ export class GuideSign {
   }
 }
 
-const GATE_FRAME = 310000;
-const JSON_AT = 12;
-
-function decodeGates({ id, body }: Frame): GateNews | null {
-  if (id !== 310000 || body.byteLength <= JSON_AT) return null;
-  try {
-    return JSON.parse(new TextDecoder().decode(body.subarray(JSON_AT))) as GateNews;
-  } catch {
-    return null;
-  }
-}
-
-function travelMessage(to: number): Frame {
-  const body = new Uint8Array(16);
-  const view = new DataView(body.buffer);
-  view.setUint32(0, body.byteLength + 4, true);
-  view.setUint32(JSON_AT, to, true);
-  return { id: GATE_FRAME, body };
-}
-
 const gatesText = namespace("gates", gateTexts as Record<string, string>);
-
-export interface Gate {
-  map: number;
-  name: string;
-  warning?: string;
-  at: number[];
-  radius: number;
-  price: number;
-  minLevel: number;
-}
-
-interface GuideQuest {
-  id: number;
-  level: number;
-  title: string;
-  goal: string;
-  start: number;
-  end: number;
-  exp: number;
-  money: number;
-  after?: number;
-  do: "kill" | "collect" | "findGates";
-  count: number;
-  need: [number, number][];
-  offer: string;
-  progress: string;
-  complete: string;
-}
-
-interface GatesState {
-  gates: Gate[];
-  found: number[];
-  free?: [number, number][];
-  open?: [number, number][];
-  unlocked?: boolean;
-  range?: number;
-  quests?: GuideQuest[];
-}
-
-type GateNews =
-  | ({ t: "state" } & GatesState)
-  | { t: "found"; map: number }
-  | { t: "cast"; who: number; map: number; ms: number }
-  | { t: "stop"; who: number; why: string }
-  | { t: "leave"; who: number; x: number; y: number }
-  | { t: "arrive"; who: number; face: number }
-  | { t: "refused"; why: string };
 
 const localGate = (gate: Gate): Gate => ({
   ...gate,
-  name: dataText(`gate.${gate.map}.name`, gate.name),
+  name: dataText(`gate.${gate.map}.name`, dataText(`map.${gate.map}`, gate.name)),
   ...(gate.warning && { warning: dataText(`gate.${gate.map}.warning`, gate.warning) }),
 });
-
-const hasPair = (pairs: [number, number][] | undefined, a: number, b: number): boolean =>
-  pairs?.some(([x, y]) => (x === a && y === b) || (x === b && y === a)) === true;
 
 export type Closed = "gold" | "level" | "unknown" | "locked" | null;
 
@@ -167,11 +107,11 @@ class GatesModel {
   }
 
   isFree(a: number, b: number): boolean {
-    return hasPair(this.state?.free, a, b);
+    return this.state !== null && isFreeWay(this.state, a, b);
   }
 
   isOpen(a: number, b: number): boolean {
-    return hasPair(this.state?.open, a, b);
+    return this.state !== null && isOpenWay(this.state, a, b);
   }
 
   ways(here: number, self: { level: number; money: number }): GateWay[] {
@@ -207,7 +147,7 @@ class GatesModel {
 
 const QUEST_KINDS: Record<string, number> = { kill: 1400, collect: 1600, findGates: 4900 };
 
-function guideQuests(quests: GuideQuest[], itemName: (id: number) => string | undefined) {
+function guideQuests(quests: GateQuest[], itemName: (id: number) => string | undefined) {
   return {
     quests: quests.map((q) => ({
       id: q.id,
@@ -342,10 +282,12 @@ class GatesView {
       );
     };
     const someLocked = ways.some((w) => w.closed === "locked");
+    const other = o.other();
+    const otherHasGate = other.map === o.here().map || ways.some((w) => w.gate.map === other.map);
     const region = createRegionMap(
       [
         { ...o.here(), state: "here" },
-        { ...o.other(), state: "land" },
+        ...(otherHasGate ? [] : [{ ...other, state: "land" }]),
         ...ways.map(({ gate, closed }) => ({
           map: gate.map,
           name: gate.name,
@@ -483,10 +425,10 @@ export class Gates {
       unlocked: () => this.model.state?.unlocked === true,
       travel: (to) => {
         this.#asked = performance.now();
-        o.send(travelMessage(to));
+        o.send(encodeGateTravel(to));
       },
       approach: () => this.use(),
-      stop: () => o.send(travelMessage(0)),
+      stop: () => o.send(encodeGateTravel(0)),
     });
   }
 
@@ -555,7 +497,7 @@ export class Gates {
   }
 
   receive(frame: Frame, now = performance.now()): void {
-    const news = decodeGates(frame);
+    const news = decodeGateNews(frame);
     if (news) this.#handle(news, now);
   }
 

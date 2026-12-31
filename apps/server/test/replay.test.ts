@@ -23,6 +23,7 @@ const frames = fixture.frames.map((f) => ({ ...f, bytes: new Uint8Array(Buffer.f
 const first = (path: string, dir: string, id: number) => frames.find((f) => f.path === path && f.dir === dir && f.id === id)!;
 const reader = (id: number, body: Uint8Array): Reader => new Reader({ id, body });
 
+/** 310000 is sent, but later and with every gate open (owner's decision): world/space-gates.test.ts holds it against this capture. */
 const NOT_YET = new Set([310011, 310009, 310000]);
 
 const MASKS: Record<number, [number, number][]> = {
