@@ -12,8 +12,9 @@ import { spaceGatesOf } from "./space-gates.js";
 import { WarpKind, WorldMessage, gateFrame, isCopy, moneyFrame, warpFrame, type XY } from "./wire.js";
 
 export { worldOf, WorldService } from "./service.js";
+export { isOffGround, type MapData } from "./data.js";
 export { spaceGatesOf } from "./space-gates.js";
-export { baseMap } from "./wire.js";
+export { baseMap, type XY } from "./wire.js";
 export { checkCustomMaps, customMaps } from "./custom-maps.js";
 export { mapAdditions } from "./map-additions.js";
 export { checkSpawnOverrides, withOverrides } from "./custom-spawns.js";

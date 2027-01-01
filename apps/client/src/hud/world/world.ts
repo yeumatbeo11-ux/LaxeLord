@@ -1,5 +1,6 @@
 import { addToMaps, loadCustomMaps, loadMapAdditions } from "../../data/game-data.js";
 import { fetchTexts, pair } from "../../i18n/i18n.js";
+import { encodeQuestGo } from "@laxelore/protocol/quest-go.js";
 import { encodeMove } from "@laxelore/protocol/wire.js";
 import type {
   Bearing,
@@ -19,7 +20,7 @@ import type {
 import { MARKET_KEEPER_ID, createWorldData, keeperGreetings } from "./data.js";
 import type { MapGate, QuestDef, WorldCoreJson } from "./data.js";
 import { GuideMemory } from "./guide-memory.js";
-import { bearingTo, guideHint, planGuide } from "./guide.js";
+import { bearingTo, guideHint, isFar, planGuide } from "./guide.js";
 import { MARKER_EFFECTS, WorldModel, refusalText } from "./model.js";
 import type { Goal, MarkerState, WorldEvent, WorldNpc } from "./model.js";
 import {
@@ -409,6 +410,9 @@ export function createWorld(options: WorldOptions): World {
       ui.tracker.show(questId);
       guiding.follow(questId);
       options.run?.(questId);
+      // It sets out on foot all the same: that is what is left when the server refuses or knows no place.
+      const self = me();
+      if (guide && self && isFar(guide, model.mapId, self)) send(encodeQuestGo(questId));
     },
   };
 

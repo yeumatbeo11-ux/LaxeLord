@@ -6,7 +6,7 @@ import { Container, bySlot, loadItems } from "../../core/characters.js";
 import { EQUIPMENT_SLOTS, hpMp } from "../../core/wire.js";
 import type { LevelDrop } from "../monsters/index.js";
 import { readSpawnOverrides, type SpawnOverrides } from "./custom-spawns.js";
-import { loadMap, loadMonsterLevels, loadPortals, type MapData, type PortalData } from "./data.js";
+import { loadMap, loadMaps, loadMonsterLevels, loadPortals, type MapData, type PortalData } from "./data.js";
 import { applyShift, gateBetween, gateShift, stepGate } from "./gates.js";
 import { MapInstance, type Timing } from "./maps.js";
 import { CELL, GroundObject, Kind, MonsterObject, PlayerObject, unitsPerMs, type MapObject, type PlayerLook } from "./objects.js";
@@ -42,6 +42,7 @@ export class WorldService {
   private readonly ready = new Map<number, MapInstance>();
   private portals: Promise<Map<number, PortalData>> | undefined;
   private levels: Promise<Map<number, number>> | undefined;
+  private all: Promise<MapData[]> | undefined;
   private serial = FIRST_SERIAL;
   private copies = 0;
   /** As the file was when the server started. */
@@ -83,6 +84,11 @@ export class WorldService {
   private async load(id: number): Promise<MapInstance | undefined> {
     const data = await loadMap(this.ctx.db, id, this.spawnOverrides);
     return data && this.start(data);
+  }
+
+  /** Every map as it is in the data, to look something up without starting them all. */
+  atlas(): Promise<MapData[]> {
+    return (this.all ??= loadMaps(this.ctx.db, this.spawnOverrides));
   }
 
   /** A private copy of a map, without its gates. Its `id` is its own, so nobody in it meets anybody or anything of the map or another copy. */

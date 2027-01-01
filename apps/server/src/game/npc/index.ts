@@ -1,5 +1,7 @@
 import type { Frame } from "@laxelore/protocol/framing.js";
+import { QUEST_GO } from "@laxelore/protocol/ids.js";
 import { decodeItemUpdate } from "@laxelore/protocol/item-codec.js";
+import { decodeQuestGo } from "@laxelore/protocol/quest-go.js";
 import type { ServerContext } from "../../core/context.js";
 import type { GameSession } from "../../core/session.js";
 import { combatOf } from "../combat/index.js";
@@ -11,6 +13,7 @@ import { QuestWhat } from "./data.js";
 import { BOUNTY_NPC, mountQuest, today } from "./bounty-data.js";
 import { dailyBounties } from "./bounties.js";
 import { REFUSED, abandon, accept, advance, complete, questItems } from "./quests.js";
+import { travelTo } from "./quest-travel.js";
 import { npcOf, type NpcService } from "./service.js";
 import { ItemError, buy, buyBack, refuse, repair, sell } from "./shop.js";
 import { SkillError, learn } from "./skills.js";
@@ -106,6 +109,8 @@ export function register(ctx: ServerContext): void {
         return false;
     }
   });
+
+  ctx.on(QUEST_GO, (s, r) => travelTo(n, s, decodeQuestGo(r)));
 
   ctx.on(NpcMessage.skillBook, (s, r) => {
     const c = s.char;

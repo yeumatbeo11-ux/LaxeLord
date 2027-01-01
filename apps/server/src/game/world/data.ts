@@ -79,6 +79,16 @@ export async function loadMap(db: Db, id: number, overrides: SpawnOverrides = {}
   };
 }
 
+/** Centres of original spawn circles that are in water, rock or the like: nobody is to be put there. The server has no terrain; quest-go.test.ts checks the list against it. */
+const offGround = JSON.parse(readFileSync(new URL("./data/off-ground.json", import.meta.url), "utf8")) as Record<string, [number, number][]>;
+
+export const isOffGround = (mapId: number, x: number, y: number): boolean => offGround[mapId]?.some(([a, b]) => a === x && b === y) === true;
+
+export async function loadMaps(db: Db, overrides: SpawnOverrides = {}): Promise<MapData[]> {
+  const ids = await db.select({ id: maps.id }).from(maps).orderBy(asc(maps.id));
+  return (await Promise.all(ids.map((m) => loadMap(db, m.id, overrides)))).filter((m) => m !== undefined);
+}
+
 export async function loadPortals(db: Db): Promise<Map<number, PortalData>> {
   const rows = await db.select().from(portals);
   return new Map(rows.map((p) => [p.id, p]));

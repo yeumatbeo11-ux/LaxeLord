@@ -1142,6 +1142,8 @@ export class Host {
     this.#crypt.show(on);
     if (this.#world?.model) this.#world.el.hidden = !on;
     if (on) rideState.trip?.("arrives");
+    // Taken to another place, maybe of the same map: the way it was walking is no longer the one.
+    if (on && this.#run.questId) this.#run.start(this.#run.questId);
   }
   #raw(bytes: Uint8Array): void {
     if (!this.#social || !this.#world) return;

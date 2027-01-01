@@ -7,7 +7,7 @@ import { customMaps, lacksFiles } from "./custom-maps.js";
 import { maps } from "./schema.js";
 import { CELL } from "./objects.js";
 import { worldOf, type WorldService } from "./service.js";
-import { moneyFrame, type XY } from "./wire.js";
+import { isCopy, moneyFrame, type XY } from "./wire.js";
 
 export interface SpaceGateData {
   castMs: number;
@@ -118,9 +118,8 @@ export class SpaceGates {
     if (!gate || far(at, { x: gate.at[0] * CELL, y: gate.at[1] * CELL }) > (state.range! + RANGE_SLACK) * CELL) return refuse("far");
     if (target === from) return refuse("here");
     if (!to || !there) return refuse("closed");
-    const free = isFreeWay(state, from, target);
-    const price = free ? 0 : to.price;
-    if (!free && !isOpenWay(state, from, target) && c.level < to.minLevel) return refuse("level");
+    const price = isFreeWay(state, from, target) ? 0 : to.price;
+    if (this.tooLow(state, from, to, c.level)) return refuse("level");
     if (c.money < price) return refuse("gold");
     const ms = state.castMs!;
     this.trips.set(s, { from, to, price, at, until: now + ms, leaving: false });
@@ -167,6 +166,24 @@ export class SpaceGates {
     }
     c.money += trip.price;
     s.send(encodeGateNews({ t: "refused", why: "closed" }));
+  }
+
+  private tooLow(state: GatesState, from: number, to: SpaceGate, level: number): boolean {
+    return from !== to.map && !isFreeWay(state, from, to.map) && !isOpenWay(state, from, to.map) && level < to.minLevel;
+  }
+
+  /** At once and free, to a place of a map that has a gate, with the level limit of that gate; or says why not. Never into or out of a private copy. */
+  async take(s: GameSession, target: number, at: XY): Promise<string | undefined> {
+    const state = await this.state;
+    const to = state.gates.find((g) => g.map === target);
+    const p = this.w.standing(s);
+    if (!s.char || !p || this.trips.has(s)) return "wait";
+    if (!to || isCopy(p.mapId)) return "closed";
+    if (this.tooLow(state, p.mapId, to, s.char.level)) return "level";
+    if (!(await this.w.map(to.map))) return "closed";
+    // After the map was read: a blow may have fallen meanwhile.
+    if (s.char.hp <= 0) return "dead";
+    return (await this.w.teleport(s, target, at)) ? undefined : "wait";
   }
 
   /** What a teleport scroll does: at once and free, to where the gate of that map lets people out. False when it cannot be now. */

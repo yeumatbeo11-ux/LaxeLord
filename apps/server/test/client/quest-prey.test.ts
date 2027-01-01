@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 // Not literals, as in auto-skill.test.ts: their types need the browser's.
 const world: string = "../../../client/src/hud/world/";
 const { createWorldData, QuestWhat } = await import(`${world}data.js`);
-const { questPlaces, questPrey } = await import(`${world}guide.js`);
+const { isFar, questPlaces, questPrey } = await import(`${world}guide.js`);
 const { WorldModel } = await import(`${world}model.js`);
 
 const [DIGS, OTHER_DIGS, WOLF] = [10, 12, 20];
@@ -39,4 +39,12 @@ test("a collect quest is after what drops its items; one without such a monster,
   assert.deepEqual(follow(QuestWhat.collect, [[HIDE, 5]], [2, 0, 0]).prey, { monsters: [WOLF, DIGS], items: [HIDE] });
   assert.equal(follow(QuestWhat.collect, [[HERB, 5]], [2, 0, 0]).prey, null);
   assert.equal(follow(QuestWhat.combo, [[WOLF, 5]], [2, 0, 0]).prey, null);
+});
+
+test("far is another map, or on this one more than a short walk from the edge of the place", () => {
+  const guide = { place: { map: 7 }, aims: [{ x: 100, y: 100, r: 30 }, { x: 900, y: 100, r: 0 }] };
+  assert.equal(isFar(guide, 7, { x: 200, y: 100 }), false);
+  assert.equal(isFar(guide, 7, { x: 201, y: 100 }), true);
+  assert.equal(isFar(guide, 7, { x: 900, y: 160 }), false);
+  assert.equal(isFar(guide, 8, { x: 100, y: 100 }), true);
 });

@@ -184,6 +184,13 @@ export function planGuide(ctx: GuideContext, quest: QuestDef): Guide | null {
   return places[0] ? { quest, done, place: places[0], way: null, aims: [] } : null;
 }
 
+/** In tiles, about two screens: from here on the guide calls it more than "a short walk" (WALK_STEPS). */
+const TELEPORT_BEYOND = 70;
+
+/** Auto-run asks the server to be taken there instead of walking. */
+export const isFar = ({ place, aims }: Guide, mapId: number, me: Spot): boolean =>
+  place.map !== mapId || (bearingTo(aims, me, undefined)?.far ?? 0) > TELEPORT_BEYOND;
+
 const THERE_DISTANCE = 5;
 const STICKY = 0.75;
 

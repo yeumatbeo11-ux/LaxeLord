@@ -1,4 +1,4 @@
-import { ClientMessage, SPACE_GATE } from "@laxelore/protocol/ids.js";
+import { ClientMessage, QUEST_GO, SPACE_GATE } from "@laxelore/protocol/ids.js";
 import { ItemMessage, decodeItemUpdate } from "@laxelore/protocol/item-codec.js";
 import { SORT_FRAME_ID, sortReply } from "@laxelore/protocol/item-sort.js";
 import { HandshakeType, PartyMessage, decodeHandshake, decodeRequest } from "@laxelore/protocol/party.js";
@@ -106,6 +106,10 @@ function freeze(ctx: ServerContext, busy: (s: GameSession) => boolean): void {
   on(SPACE_GATE, (s, r) => {
     if (decodeGateTravel(r) === 0) return false;
     s.send(encodeGateNews({ t: "refused", why: "wait" }));
+    return true;
+  });
+  on(QUEST_GO, (s) => {
+    s.send(encodeGateNews({ t: "refused", why: "busy" }));
     return true;
   });
   on(ClientMessage.Warp, (s, r) => {
