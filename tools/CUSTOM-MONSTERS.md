@@ -162,7 +162,7 @@ number; without a maximum in the table it is 2147483647.
 | `exp` | whole, from 1 | Per kill |
 | `gold` | `[least, most]`, whole, from 0 | Dropped per kill. `[0, 0]` for none |
 | `drops[].itemId` | whole, must exist (section 8) | Dropped item, one piece |
-| `drops[].rate` | 0 to 1 | Chance per kill, each item on its own. 0.05 is 5% |
+| `drops[].rate` | 0 to 1 | Chance per kill, each item on its own. 0.05 is 5%, times `DROP_RATE` of the server (10 when unset), so 50% in game |
 | `spawns[].mapId` | whole, must exist (section 8) | Map |
 | `spawns[].x`, `y` | 0 to 65535 | Center, in cells |
 | `spawns[].radius` | 0 to 1000 | Monsters appear anywhere in this circle, in cells |
@@ -345,7 +345,7 @@ What the original monsters have. Use it as a start; balance is the owner's decis
 
 In between: atk = 4 + 3 x level, def = 2 x level - 2, exp = 10 + 6 x level,
 gold = 5 to 10 x level, HP about 1.5 x level² + 34.5 x level + 64. Original
-drops have a rate of 0.1.
+quest drops have a rate of 0.4, which `DROP_RATE` does not change.
 
 For a boss, raise HP first: the level 14 monster 20180 has 6728 HP instead of
 841. Raise `def` with care, because weak players then do 1 damage per hit.

@@ -31,6 +31,8 @@ export interface Config {
   expRate: number;
   /** Times the gold that monsters drop and quests give. */
   goldRate: number;
+  /** Times the chance of each item monsters drop; not of quest items, nor in the crypt and the guild boss's arena. */
+  dropRate: number;
   /** Percent of each sale of a player's shop that nobody gets. */
   marketFee: number;
   /** From one world boss to the next; 0 for none. */
@@ -96,6 +98,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     guildCost: Math.max(0, Math.floor(Number(env.GUILD_COST) || 0)),
     expRate: rate(env, "EXP_RATE"),
     goldRate: rate(env, "GOLD_RATE"),
+    dropRate: rate(env, "DROP_RATE", "10"),
     marketFee: percent(env, "MARKET_FEE"),
     worldBossMinutes: rate(env, "WORLD_BOSS_MINUTES", "120"),
     moveSlack: Number(env.MOVE_SLACK) || 300,

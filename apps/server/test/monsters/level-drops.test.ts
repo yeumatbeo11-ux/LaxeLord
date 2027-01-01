@@ -82,3 +82,34 @@ test("a boss has 8 times the HP, exp, gold and chance of a level drop, and hits 
   const [, ...items] = await dropsOf(BLACK_WOLF, 0.39);
   assert.deepEqual(items.map(([id]) => id), [...(await quest(BLACK_WOLF)), 5111002], "a quest item at 40%, a potion of 5% at 8 times that");
 });
+
+test("DROP_RATE multiplies level drops and boss loot, not gold, quest items or what falls in a private copy", async (t) => {
+  const { ctx } = server.app;
+  const p = await join(server, "ratehunter");
+  const w = worldOf(ctx);
+  const combat = combatOf(ctx);
+  const { rng } = combat;
+  t.after(() => void (Object.assign(ctx.config, { dropRate: 1 }), (combat.rng = rng)));
+  p.s.char!.level = 30;
+  const loot = [{ itemId: 1111301, name: "Rare Narrow Sword", rate: 0.05, announce: true }];
+  // 0.45: over the 40% of a quest item, of a potion (5% x 8 for a boss) and of the loot's 5%, under ten times the last two.
+  combat.rng = () => 0.45;
+  const fallen = async (mapId: number, dropRate: number): Promise<number[][]> => {
+    ctx.config.dropRate = dropRate;
+    const m = (await w.spawnOnceAt(mapId, w.playerOf(p.s)!.at(w.now()), BLACK_WOLF, loot))!;
+    const ground = (): GroundObject[] => [...w.loaded(mapId)!.objects.values()].filter((o) => o instanceof GroundObject);
+    const before = new Set(ground());
+    await combat.killed(p.s, m);
+    return ground().filter((g) => !before.has(g)).map((g) => [g.itemId, g.count]);
+  };
+  const [gold, ...none] = await fallen(MIODEN, 1);
+  assert.deepEqual([gold![0], none], [GOLD, []]);
+  const [sameGold, ...items] = await fallen(MIODEN, 10);
+  assert.deepEqual(sameGold, gold);
+  const ids = items.map(([id]) => id!);
+  assert.ok(ids.includes(loot[0]!.itemId) && ids.length > 1, "the loot and level drops");
+  for (const id of (await combat.data()).drops.get(BLACK_WOLF)!) assert.ok(!ids.includes(id), "no quest item");
+  const copy = (await w.openCopy(MIODEN, false))!;
+  assert.deepEqual(await fallen(copy.id, 10), [gold]);
+  w.closeCopy(copy.id);
+});

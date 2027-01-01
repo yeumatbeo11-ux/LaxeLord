@@ -67,6 +67,8 @@ test("the other weapon set counts for the attack, is seen by others, saved and t
   const id = await armed("setswitch");
   const q = await join(server, "setwatch");
   const p = await enter(server, "setswitch", id);
+  // Those around are told of who comes at the next tick of the world.
+  while (!worldOf(ctx()).viewer(q.s)!.known.has(id)) await new Promise((r) => setTimeout(r, 10));
   await worldOf(ctx()).relook(p.s);
   const attack = () => combatOf(ctx()).weaponAttack(p.s);
   const sword = attack();

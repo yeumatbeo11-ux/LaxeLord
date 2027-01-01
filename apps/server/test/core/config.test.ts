@@ -13,6 +13,12 @@ test("EXP_RATE and GOLD_RATE: 1 when unset, any number from 0 up, and garbage st
   }
 });
 
+test("DROP_RATE: 10 when unset, 0 for none, and garbage stops the server", () => {
+  const drops = (text?: string): number => loadConfig({ DROP_RATE: text }).dropRate;
+  assert.deepEqual([drops(), drops(""), drops("0"), drops("2.5")], [10, 10, 0, 2.5]);
+  assert.throws(() => drops("-1"), /DROP_RATE must be a number from 0 up/);
+});
+
 test("WORLD_BOSS_MINUTES: 120 when unset, 0 for none, and garbage stops the server", () => {
   const minutes = (text?: string): number => loadConfig({ WORLD_BOSS_MINUTES: text }).worldBossMinutes;
   assert.deepEqual([minutes(), minutes(""), minutes("0"), minutes("30")], [120, 120, 0, 30]);

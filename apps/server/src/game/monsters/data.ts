@@ -27,7 +27,7 @@ export interface CustomMonster {
   exp: number;
   /** Least and most. */
   gold: [number, number];
-  /** Rate is the chance per kill, 0 to 1. These replace the seeded drops. */
+  /** Rate is the chance per kill, 0 to 1, before DROP_RATE. These replace the seeded drops. */
   drops: Drop[];
   spawns: CustomSpawn[];
 }
@@ -174,7 +174,7 @@ export interface WorldBoss {
   /** In cells, like the seeded spawns. */
   x: number;
   y: number;
-  /** On top of what every monster of its kind and level drops; the rates are not multiplied. */
+  /** On top of what every monster of its kind and level drops; the rates are not multiplied by BOSS_TIMES, only by DROP_RATE. */
   drops: LevelDrop[];
 }
 

@@ -7,7 +7,7 @@ import { announce, changeMotion, hpMp } from "../../core/wire.js";
 import { worldOf, type WorldService } from "../world/service.js";
 import { spaceGatesOf } from "../world/space-gates.js";
 import { CELL, HOLDS, MonsterObject, PlayerObject, type Buff, type MapObject } from "../world/objects.js";
-import { baseMap, dieFrame, type XY } from "../world/wire.js";
+import { baseMap, dieFrame, isCopy, type XY } from "../world/wire.js";
 import { GOLD, type Effect } from "../items/data.js";
 import { weightOf } from "../items/inventory.js";
 import { guildOf } from "../guild/index.js";
@@ -543,13 +543,15 @@ export class CombatService {
     const [least, most] = custom?.gold ?? [m.level * 5 * times, m.level * 10 * times];
     const gold = rated(Math.round(least + this.rng() * (most - least)), goldRate * guilds.blessing(c.id));
     if (gold > 0) drop(GOLD, gold);
-    const drops = custom?.drops ?? ((await this.data()).drops.get(m.templateId) ?? []).map((itemId) => ({ itemId, rate: QUEST_ITEM_RATE }));
+    // Private copies (crypt, guild boss) keep the rates of their data.
+    const dropRate = isCopy(m.mapId) ? 1 : this.ctx.config.dropRate;
+    const drops = custom?.drops.map((d) => ({ ...d, rate: d.rate * dropRate })) ?? ((await this.data()).drops.get(m.templateId) ?? []).map((itemId) => ({ itemId, rate: QUEST_ITEM_RATE }));
     for (const { itemId, rate } of drops) {
       if (this.rng() < rate) drop(itemId, 1);
     }
     const usual = custom ? [] : levelDrops(m.level).map((d) => ({ ...d, rate: d.rate * times }));
     for (const { itemId, rate, name, announce: rare } of [...usual, ...(m.home.loot ?? [])]) {
-      if (this.rng() >= rate) continue;
+      if (this.rng() >= rate * dropRate) continue;
       const ownerId = drop(itemId, 1);
       if (rare) this.tellRareDrop(sharers.find((o) => o.charId === ownerId) ?? s, name);
     }
