@@ -14,6 +14,13 @@ first when starting or resuming; it is the source of truth after compaction.
   (Playwright's own Chromium is not installed).
 - An intermittent native V8 crash (Node 24.24.0) can fail one test file; rerun.
 
+## Quest teleport and drop rate x10 (2027-01-01)
+
+- "Go" teleports to a far quest target, free (`game/npc/quest-travel.ts`).
+- Item drops x10 via `DROP_RATE` (gold and original quest drops unchanged).
+- Server tests 414/414, typecheck OK. Owner tests both in play.
+- Open: return points (map window) have no server handler (ids 304101-304104).
+
 ## Outfit sets, stack split, quest item drop — done 2027-01-01 (uncommitted)
 
 - Sets 1/2 switch and persist (`characters.weapon_set`, migration 0012, applied

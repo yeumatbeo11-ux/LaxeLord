@@ -3,6 +3,7 @@ import { ServerMessage } from "@laxelore/protocol/ids.js";
 import { writeItem, type Item } from "@laxelore/protocol/item-codec.js";
 import type { TextCodec } from "@laxelore/protocol/text-codec.js";
 import type { Frame } from "@laxelore/protocol/framing.js";
+import type { SavedPoint } from "../../core/schema.js";
 import type { Effect } from "../items/data.js";
 
 export const WorldMessage = {
@@ -25,6 +26,9 @@ export const WorldMessage = {
   gates: 48270,
   cross: 48271,
   beside: 48272,
+  savePoint: 304101,
+  warpToPoint: 304103,
+  defaultPoint: 304104,
 } as const;
 
 export const WarpKind = { loaded: 2, portal: 4 } as const;
@@ -186,6 +190,16 @@ export const warpFrame = (charId: number, tileX: number, tileY: number, kind: nu
     WorldMessage.warp,
     new Writer(30).header(charId).u32(16, charId).u16(22, tileX).u16(24, tileY).u16(26, kind).u16(28, baseMap(mapId) & 0xffff).body,
   );
+
+/** What a slot of the return points holds now; map 0 is an empty one. */
+export const pointFrame = (charId: number, slot: number, p: SavedPoint, enc: TextCodec): Frame =>
+  frame(
+    WorldMessage.savePoint,
+    new Writer(70, enc).header(charId).u8(24, slot).u8(25, p.unlocked ? 1 : 0).u32(26, p.mapId).u32(30, p.tileX).u32(34, p.tileY).text(38, 32, p.name).body,
+  );
+
+export const defaultPointFrame = (charId: number, slot: number, result = 0): Frame =>
+  frame(WorldMessage.defaultPoint, new Writer(25).header(charId).u32(20, result).u8(24, slot).body);
 
 export const moneyFrame = (charId: number, total: number): Frame =>
   frame(

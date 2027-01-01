@@ -32,8 +32,6 @@ import {
   defaultPointMessage,
   readClassQuests,
   releaseTargetMessage,
-  removePointMessage,
-  savePointMessage,
   selectTargetMessage,
   travelMessage,
   warpToPointMessage,
@@ -194,7 +192,6 @@ export function createWorld(options: WorldOptions): World {
   let talking: WorldNpc | null = null;
   let walking: WorldNpc | null = null;
   let travelAt = 0;
-  let byScroll = false;
   let previousMap = 0;
   let guidedAt = 0;
   let ranFor = 0;
@@ -296,20 +293,10 @@ export function createWorld(options: WorldOptions): World {
     travel: (from, to) => {
       if (options.stays?.()) return;
       travelAt = performance.now();
-      byScroll = false;
       send(travelMessage(model.self.charId, model.self.serial, from, to));
     },
-    savePoint(name) {
-      const self = me();
-      if (self) {
-        send(savePointMessage(model.self.charId, { mapId: model.mapId, tileX: Math.floor(self.x), tileY: Math.floor(self.y), name }));
-      }
-    },
-    removePoint: (slot) => send(removePointMessage(model.self.charId, slot)),
     warpToPoint: (slot) => {
       if (options.stays?.()) return;
-      travelAt = performance.now();
-      byScroll = true;
       send(warpToPointMessage(model.self.charId, slot));
     },
     defaultPoint: (slot) => send(defaultPointMessage(model.self.charId, slot)),
@@ -461,7 +448,7 @@ export function createWorld(options: WorldOptions): World {
       case "error":
         if (travelling()) {
           travelAt = 0;
-          say(byScroll && event.code === 101 ? worldText("noTeleportScroll") : refusalText(event.code), true);
+          say(refusalText(event.code), true);
           ui.travel.changed();
           ui.stillClosed();
           emit({ t: "travelRefused" });

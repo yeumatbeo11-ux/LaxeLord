@@ -309,14 +309,5 @@ const pointMessage =
     body: new Writer(25).header(charId).u8(24, slot).body,
   });
 
-export const removePointMessage = pointMessage(WorldOpcode.removePoint);
 export const warpToPointMessage = pointMessage(WorldOpcode.warpToPoint);
 export const defaultPointMessage = pointMessage(WorldOpcode.defaultPoint);
-
-export function savePointMessage(
-  charId: number,
-  point: { mapId: number; tileX: number; tileY: number; name: string },
-): { id: number; body: Uint8Array } {
-  const w = new Writer(70).header(charId);
-  return { id: WorldOpcode.savePoint, body: w.u32(26, point.mapId).u32(30, point.tileX).u32(34, point.tileY).text(38, 32, point.name).body };
-}

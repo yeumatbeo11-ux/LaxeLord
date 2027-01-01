@@ -155,7 +155,7 @@ export class WorldModel {
         ];
       case "pointSaved":
         if (msg.result !== 0) return [{ t: "pointFailed", result: msg.result }];
-        this.points = this.points.map((point) => (point.slot === msg.point.slot ? { ...msg.point, unlocked: point.unlocked } : point));
+        this.points = this.points.map((point) => (point.slot === msg.point.slot ? msg.point : point));
         return [{ t: "points" }];
       case "pointRemoved":
         if (msg.result !== 0) return [{ t: "pointFailed", result: msg.result }];
@@ -341,10 +341,6 @@ export class WorldModel {
 
   npcMap(npcId: number): number | null {
     return this.npcPlace(npcId) ? this.mapId : (NPC_SEARCH_MAPS.find((mapId) => this.npcPlace(npcId, mapId)) ?? null);
-  }
-
-  usable(point: ReturnPoint): boolean {
-    return point.slot < 3 || point.unlocked;
   }
 }
 

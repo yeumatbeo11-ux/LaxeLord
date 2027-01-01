@@ -108,8 +108,6 @@ export interface WorldActions {
   service(service: string): void;
   reset(kind: string): void;
   travel(from: number, to: number): void;
-  savePoint(name: string): void;
-  removePoint(slot: number): void;
   warpToPoint(slot: number): void;
   defaultPoint(slot: number): void;
   wayBack(): void;

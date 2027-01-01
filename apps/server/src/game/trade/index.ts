@@ -108,10 +108,12 @@ function freeze(ctx: ServerContext, busy: (s: GameSession) => boolean): void {
     s.send(encodeGateNews({ t: "refused", why: "wait" }));
     return true;
   });
-  on(QUEST_GO, (s) => {
-    s.send(encodeGateNews({ t: "refused", why: "busy" }));
-    return true;
-  });
+  for (const id of [QUEST_GO, WorldMessage.warpToPoint]) {
+    on(id, (s) => {
+      s.send(encodeGateNews({ t: "refused", why: "busy" }));
+      return true;
+    });
+  }
   on(ClientMessage.Warp, (s, r) => {
     if (r.u16(26) !== WarpKind.portal) return false;
     s.send(errorCode(s.charId, WorldMessage.warp, REFUSED));

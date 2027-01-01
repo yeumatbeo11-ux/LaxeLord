@@ -1,5 +1,5 @@
 import { dataText, unitList } from "../../i18n/i18n.js";
-import { button, el, setText } from "../../ui/dom.js";
+import { el, setText } from "../../ui/dom.js";
 import { renderName } from "../../ui/name-tags.js";
 import { socialText } from "../social-strings.js";
 import { TileReadout } from "./clock.js";
@@ -71,7 +71,6 @@ export class MapWindow {
   sheet: HTMLDivElement | null = null;
   me: HTMLSpanElement | null = null;
   at: TileReadout | null = null;
-  naming = false;
   mates = new Map<number, HTMLSpanElement>();
   mateRows = new Map<number, HTMLButtonElement>();
   mateList: HTMLDivElement | null = null;
@@ -90,7 +89,6 @@ export class MapWindow {
     this.shown = this.c.model.mapId;
     this.zoom = 0;
     this.picked = this.pickedMate = 0;
-    this.naming = false;
     this.quest = quest ?? null;
     const place = quest && this.c.guiding.of(quest)?.place;
     const area = place?.areas[0];
@@ -114,7 +112,7 @@ export class MapWindow {
   }
 
   changed(): void {
-    if (this.window.isOpen && !this.naming) this.render();
+    if (this.window.isOpen) this.render();
   }
 
   draw(): void {
@@ -490,20 +488,15 @@ export class MapWindow {
 
   points(): HTMLElement {
     const { model, act } = this.c;
-    const me = this.c.me();
-    const free = model.points.find((point) => point.mapId === 0 && model.usable(point));
     const list = el("div", "lw-points");
     for (const point of model.points) {
-      if (!model.usable(point)) {
-        list.append(el("div", "lw-point is-locked", {}, el("span", "", {}, worldText("lockedPlace"))));
-        continue;
-      }
       if (!point.mapId) {
         list.append(el("div", "lw-point is-empty", {}, el("span", "", {}, worldText("emptyPlace"))));
         continue;
       }
       const isDefault = point.slot === model.defaultPoint;
       const closed = !this.c.hasMap(point.mapId);
+      const name = model.mapName(point.mapId);
       const small = (label: string, onclick: () => void, props: { disabled?: boolean; title?: string } = {}): HTMLButtonElement =>
         el("button", "lw-small", { type: "button", onclick, ...props }, label);
       list.append(
@@ -511,64 +504,12 @@ export class MapWindow {
           "div",
           "lw-point",
           { attrs: { "data-slot": String(point.slot) } },
-          el(
-            "span",
-            "",
-            {},
-            el("b", "", {}, point.name || model.mapName(point.mapId)),
-            el("small", "", {}, isDefault ? worldText("risesHere", { map: model.mapName(point.mapId) }) : model.mapName(point.mapId)),
-          ),
-          small(worldText("travel"), () => act.warpToPoint(point.slot), {
-            disabled: closed,
-            title: worldText(closed ? "notInWeb" : "usesScroll"),
-          }),
+          el("span", "", {}, el("b", "", {}, name), isDefault && el("small", "", {}, worldText("risesHere", { map: name }))),
+          small(worldText("travel"), () => act.warpToPoint(point.slot), { disabled: closed, ...(closed && { title: worldText("notInWeb") }) }),
           !isDefault && small(worldText("riseHere"), () => act.defaultPoint(point.slot), { title: worldText("riseHereHint") }),
-          small(worldText("forget"), () => act.removePoint(point.slot)),
         ),
       );
     }
-    if (this.naming && me) {
-      const input = el("input", "lx-input", {
-        type: "text",
-        maxLength: 20,
-        value: (model.areaName(me.x, me.y) || model.mapName()).slice(0, 20),
-        attrs: { "aria-label": worldText("placeName") },
-      });
-      const save = (): void => {
-        const name = input.value.trim();
-        if (name) {
-          this.naming = false;
-          act.savePoint(name);
-          this.render();
-        }
-      };
-      list.prepend(
-        el(
-          "form",
-          "lw-naming",
-          {
-            onsubmit: (e: SubmitEvent) => {
-              e.preventDefault();
-              save();
-            },
-          },
-          input,
-          button(worldText("save"), "is-main", save),
-          button(worldText("cancel"), "", () => {
-            this.naming = false;
-            this.render();
-          }),
-        ),
-      );
-      setTimeout(() => input.select());
-    } else if (free && me) {
-      this.window.foot.append(
-        button(worldText("memorise"), "is-main", () => {
-          this.naming = true;
-          this.render();
-        }),
-      );
-    }
-    return el("div", "lw-points-page", {}, el("p", "lw-count", {}, worldText("memoriseHint")), list);
+    return el("div", "lw-points-page", {}, list);
   }
 }

@@ -172,15 +172,15 @@ export class SpaceGates {
     return from !== to.map && !isFreeWay(state, from, to.map) && !isOpenWay(state, from, to.map) && level < to.minLevel;
   }
 
-  /** At once and free, to a place of a map that has a gate, with the level limit of that gate; or says why not. Never into or out of a private copy. */
-  async take(s: GameSession, target: number, at: XY): Promise<string | undefined> {
+  /** At once and free, to a place of a map that has a gate, with the level limit of that gate; or says why not. Never into or out of a private copy. To a map without a gate only who has `been` there. */
+  async take(s: GameSession, target: number, at: XY, been = false): Promise<string | undefined> {
     const state = await this.state;
     const to = state.gates.find((g) => g.map === target);
     const p = this.w.standing(s);
     if (!s.char || !p || this.trips.has(s)) return "wait";
-    if (!to || isCopy(p.mapId)) return "closed";
-    if (this.tooLow(state, p.mapId, to, s.char.level)) return "level";
-    if (!(await this.w.map(to.map))) return "closed";
+    if ((!to && !been) || isCopy(p.mapId)) return "closed";
+    if (to && this.tooLow(state, p.mapId, to, s.char.level)) return "level";
+    if (!(await this.w.map(target))) return "closed";
     // After the map was read: a blow may have fallen meanwhile.
     if (s.char.hp <= 0) return "dead";
     return (await this.w.teleport(s, target, at)) ? undefined : "wait";

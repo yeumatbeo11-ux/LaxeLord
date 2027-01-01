@@ -593,6 +593,28 @@ test("player script on our own server", { timeout: 900_000 }, async (t) => {
     assert.equal(putBacks, was, "honest play was put back");
   });
 
+  await t.test("the return points list the maps visited; choose where to rise, and travel", async () => {
+    const was = putBacks;
+    const shown = (map: number) => g.waitFor(`map ${map}`, (s) => s.mapId === map && s.phase === "play" && !!s.self, 60_000);
+    const open = async (): Promise<string[]> => {
+      await page.keyboard.press("m");
+      await page.click('.lw-map [role="tab"]:has-text("Return points")');
+      return page.$$eval(".lw-map .lw-point b", (names) => names.map((b) => b.textContent ?? ""));
+    };
+    const names = await open();
+    assert.deepEqual([names[0], names.at(-1), names.length], ["Mioden", "Twilight Forest", 8]);
+    await page.click('.lw-map .lw-point:has-text("Mioden") button:has-text("Rise here")');
+    await page.waitForSelector('.lw-map .lw-point:has-text("you rise again here")');
+    await page.click('.lw-map .lw-point:has-text("Twilight Forest") button:has-text("Travel")');
+    assert.ok(near(await shown(TWILIGHT), 312, 662, 3));
+    assert.deepEqual((await open()).slice(0, 2), ["Twilight Forest", "Mioden"]);
+    assert.match((await page.textContent('.lw-map .lw-point[data-slot="1"]')) ?? "", /Mioden, you rise again here/);
+    await page.click('.lw-map .lw-point[data-slot="1"] button:has-text("Travel")');
+    assert.ok(near(await shown(MIODEN), 445, 355, 3));
+    await sleep(1500);
+    assert.equal(putBacks, was, "honest play was put back");
+  });
+
   await t.test("go into the crypt through its portal, open a chest, and leave by the exit", async () => {
     const was = putBacks;
     const w = worldOf(app.ctx);

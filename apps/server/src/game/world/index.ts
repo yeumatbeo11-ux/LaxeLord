@@ -8,6 +8,7 @@ import { changeMotion, errorCode, hpMp } from "../../core/wire.js";
 import { gateBetween, gatePlace, gateShift, applyShift } from "./gates.js";
 import { CELL, NpcObject } from "./objects.js";
 import { worldOf, type Viewer, type WorldService } from "./service.js";
+import { chooseRise, toPoint, visit } from "./return-points.js";
 import { spaceGatesOf } from "./space-gates.js";
 import { WarpKind, WorldMessage, gateFrame, isCopy, moneyFrame, warpFrame, type XY } from "./wire.js";
 
@@ -34,6 +35,7 @@ export function register(ctx: ServerContext): void {
 
   ctx.onEnterWorld((s) => w.enter(s));
   ctx.onEnterWorld((s) => gates.enter(s));
+  ctx.onEnterWorld((s) => visit(ctx, s));
   ctx.onLeaveWorld((s) => gates.leave(s));
   ctx.onLeaveWorld((s) => w.leave(s));
   ctx.onTick((_dt, now) => w.tick(now));
@@ -44,6 +46,8 @@ export function register(ctx: ServerContext): void {
     if (to === 0) gates.stop(s, "stopped");
     else await gates.travel(s, to);
   });
+  ctx.on(WorldMessage.warpToPoint, (s, r) => toPoint(ctx, s, r.u8(24)));
+  ctx.on(WorldMessage.defaultPoint, (s, r) => chooseRise(ctx, s, r.u8(24)));
 
   const inWorld = (s: GameSession): Viewer | undefined => {
     const v = w.viewer(s);
@@ -119,6 +123,7 @@ export function register(ctx: ServerContext): void {
     v.link = from;
     if (s.char) ctx.saves.saveSoon(s.char);
     s.sendAll([gateFrame(WorldMessage.cross, v.player.id, target, 0), ...w.snapshot(v, now)]);
+    await visit(ctx, s);
   });
 
   ctx.on(ClientMessage.Warp, async (s, r) => {
@@ -171,5 +176,6 @@ async function arrive(w: WorldService, s: GameSession, v: Viewer): Promise<boole
     ...v.player.also.values(),
     ...w.snapshot(v, now),
   ]);
+  await visit(w.ctx, s);
   return true;
 }
