@@ -297,6 +297,7 @@ export class WorldService {
     const there = await this.map(mapId);
     if (!there) return undefined;
     v.player.place(at, now);
+    v.player.arrivedAt = now;
     there.add(v.player, now);
     this.ctx.world.join(v.session, mapId);
     const c = v.session.char;

@@ -100,9 +100,15 @@ export function writeSpawnOverrides(file: string, overrides: SpawnOverrides): vo
   renameSync(`${file}.tmp`, file);
 }
 
-/** The client's guide replaces spawns by monster too, so it gets both in one. */
+/** The client's guide and map replace spawns by monster too, so they get these and those of custom-monsters.json in one. */
 export function withOverrides(additions: Record<string, MapAddition>, overrides: SpawnOverrides): Record<string, MapAddition> {
   const out = { ...additions };
+  for (const m of customMonsters.values()) {
+    for (const { mapId, x, y, radius } of m.spawns) {
+      const spawns = out[mapId]?.spawns;
+      out[mapId] = { ...out[mapId], spawns: { ...spawns, [m.templateId]: [...(spawns?.[m.templateId] ?? []), [x, y, radius]] } };
+    }
+  }
   for (const [map, spawns] of Object.entries(overrides)) out[map] = { ...out[map], spawns: { ...out[map]?.spawns, ...spawns } };
   return out;
 }

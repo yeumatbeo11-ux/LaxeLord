@@ -315,6 +315,8 @@ export class PlayerObject extends MapObject {
   look: PlayerLook;
   /** Told right after it appears to somebody, and to itself on a new map; by what it is about. */
   readonly also = new Map<"ride" | "guild" | "weapons", Frame>();
+  /** When it last came to a map, or by a teleport to another place on the same one. */
+  arrivedAt = -Infinity;
   /** When it was last put back, until its client tells a place from there. */
   putBackAt: number | undefined;
   private readonly maxSlack: number;

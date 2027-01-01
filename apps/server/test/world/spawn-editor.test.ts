@@ -8,7 +8,7 @@ import { startApp } from "../../src/app.js";
 import { loadConfig } from "../../src/config.js";
 import { customMonsters, parseCustomMonsters } from "../../src/game/monsters/index.js";
 import { MAX_ALL_PLACES, checkSpawnOverrides, parseSpawnOverrides, readSpawnOverrides, type Place } from "../../src/game/world/custom-spawns.js";
-import { MonsterObject, handleSpawnEditor, mapAdditions, worldOf } from "../../src/game/world/index.js";
+import { MonsterObject, handleSpawnEditor, mapAdditions, withOverrides, worldOf } from "../../src/game/world/index.js";
 import { startTestServer, type TestServer } from "../helpers.js";
 import { CELL, MIODEN, join } from "../security/player.js";
 
@@ -135,7 +135,10 @@ test("Cho'Gath moved in the editor: there after a restart and not before; the ot
   assert.equal(readFileSync(`${file}.bak`, "utf8"), "{}\n");
   assert.ok(!existsSync(`${file}.tmp`));
   assert.deepEqual(await homes(MIODEN, CHOGATH), [was[0]!.slice(0, 2)], "the running world is not changed");
-  assert.deepEqual(await (await fetch(`${http()}/api/map-additions`)).json(), mapAdditions);
+  assert.deepEqual(await (await fetch(`${http()}/api/map-additions`)).json(), withOverrides(mapAdditions, {}));
+
+  const before = (await (await fetch(`${http()}/api/map-additions`)).json()) as Record<string, { spawns?: object }>;
+  assert.deepEqual(before[MIODEN]!.spawns, { [CHOGATH]: [[352, 430, 4]] }, "the client's map shows our own monsters");
 
   await restart();
   assert.deepEqual(await homes(MIODEN, CHOGATH), [to.slice(0, 2)]);

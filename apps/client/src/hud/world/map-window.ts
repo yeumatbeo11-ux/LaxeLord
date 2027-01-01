@@ -1,12 +1,13 @@
-import { dataText, unitList } from "../../i18n/i18n.js";
+import { dataText, formatArgs, unitList } from "../../i18n/i18n.js";
 import { el, setText } from "../../ui/dom.js";
 import { renderName } from "../../ui/name-tags.js";
 import { socialText } from "../social-strings.js";
 import { TileReadout } from "./clock.js";
-import type { WorldContext } from "./context.js";
+import type { Aim, WorldContext } from "./context.js";
 import type { NpcDef } from "./data.js";
 import { LAST_ORIGINAL_MAP, REGION_LANDS, closedGateMarks, closedGateName, closedGates, createRegionMap, levelText } from "./gates-region.js";
 import type { RegionState } from "./gates-region.js";
+import { mergeAreas } from "./guide.js";
 import { ARROW_PICTURE, npcIconColumn } from "./minimap.js";
 import { bookIcon } from "./rich-text.js";
 import { worldText } from "./texts.js";
@@ -15,7 +16,7 @@ import type { QuestDef } from "./data.js";
 
 type MapContext = Pick<
   WorldContext,
-  "model" | "act" | "me" | "guiding" | "marks" | "party" | "marketArea" | "hour" | "walkable" | "hasMap" | "gates" | "mapPicture"
+  "model" | "act" | "me" | "guiding" | "marks" | "party" | "marketArea" | "hour" | "walkable" | "hasMap" | "gates" | "mapPicture" | "monsterLevel" | "monsterName"
 >;
 
 export function landsMap(
@@ -43,6 +44,9 @@ export function landMarks(c: Pick<WorldContext, "marks">, mapId: number): HTMLEl
 
 export const MAP_ZOOMS = [1, 2, 3.5];
 
+/** At the smallest zoom two monster names closer than this, as shares of the map, would lie over each other. */
+const NAME_ROOM = [0.24, 0.04] as const;
+
 export const SERVICE_SHORT: Record<string, Parameters<typeof worldText>[0]> = {
   shop: "smallShop",
   travel: "travel",
@@ -66,7 +70,8 @@ export class MapWindow {
   shown = 0;
   zoom = 0;
   middle: [number, number] = [0, 0];
-  picked = 0;
+  /** An NPC's id, or the label of a kind of monster. */
+  picked: number | string = 0;
   view: HTMLDivElement | null = null;
   sheet: HTMLDivElement | null = null;
   me: HTMLSpanElement | null = null;
@@ -262,6 +267,20 @@ export class MapWindow {
     return mark;
   }
 
+  /** What can be fought on the shown map, weakest first; kinds of the same name and level are one. */
+  monsters(): { label: string; level: number; areas: Aim[] }[] {
+    const kinds = new Map<string, { label: string; level: number; areas: Aim[] }>();
+    for (const [key, places] of Object.entries(this.c.model.data.map(this.shown)?.spawns ?? {})) {
+      if (!places.length) continue;
+      const level = this.c.monsterLevel(Number(key)) ?? 0;
+      const name = this.c.monsterName(Number(key));
+      const label = level ? `${name} (${formatArgs(socialText.level, level)})` : name;
+      const areas = places.map(([x, y, r = 30]) => ({ x, y, r }));
+      kinds.set(label, { label, level, areas: [...(kinds.get(label)?.areas ?? []), ...areas] });
+    }
+    return [...kinds.values()].map((kind) => ({ ...kind, areas: mergeAreas(kind.areas) })).sort((a, b) => a.level - b.level);
+  }
+
   area(): HTMLElement {
     const { model } = this.c;
     const map = model.data.map(this.shown);
@@ -281,6 +300,21 @@ export class MapWindow {
         backgroundImage: `url("${market.picture}")`,
       });
       sheet.append(ground);
+    }
+    const monsters = this.monsters();
+    const named: [number, number][] = [];
+    for (const { label, areas } of monsters) {
+      const roomy = areas.find((area) => {
+        const [x, y] = this.fraction(area.x, area.y);
+        return named.every(([a, b]) => Math.abs(a - x) > NAME_ROOM[0] || Math.abs(b - y) > NAME_ROOM[1]);
+      });
+      if (roomy) named.push(this.fraction(roomy.x, roomy.y));
+      for (const area of areas) {
+        const mark = this.mark(area.x, area.y, `is-prey${area === roomy ? " is-named" : ""}${label === this.picked ? " is-picked" : ""}`, label);
+        mark.dataset.pick = label;
+        mark.style.width = mark.style.height = `${Math.max(1.5, (200 * area.r) / (map.rect[2] - map.rect[0]))}%`;
+        sheet.append(mark);
+      }
     }
     const guide = this.quest ? this.c.guiding.of(this.quest) : this.c.guiding.guide;
     const goals: HTMLSpanElement[] = [];
@@ -309,7 +343,7 @@ export class MapWindow {
       sheet.append(this.mark((gate.rect[0] + gate.rect[2]) / 2, (gate.rect[1] + gate.rect[3]) / 2, "is-gate", model.mapName(gate.to)));
     }
     for (const { x, y, label } of closedGateMarks(this.shown)) sheet.append(this.mark(x, y, "is-gate is-shut", label));
-    const people: HTMLButtonElement[] = [];
+    const people: HTMLElement[] = [];
     const spots = new Map<number, [number, number]>();
     for (const [id, x, y] of here ? model.places() : model.posts(this.shown)) if (!spots.has(id)) spots.set(id, [x, y]);
     const rank = (id: number): number => {
@@ -329,7 +363,7 @@ export class MapWindow {
       if (!marker) icon.style.setProperty("--col", String(npcIconColumn(npc.icon)));
       const mark = this.mark(x, y, `is-npc${marker ? " has-quest" : ""}${id === this.picked ? " is-picked" : ""}`, npc.name, icon);
       const role = npcRole(id, npc);
-      mark.dataset.npc = String(id);
+      mark.dataset.pick = String(id);
       if (role) {
         mark.title = `${npc.name} \xB7 ${role}`;
         mark.lastElementChild!.append(el("small", "", {}, role));
@@ -358,6 +392,15 @@ export class MapWindow {
         );
       }
     }
+    const prey = monsters.map(({ label, areas: [first] }) =>
+      el(
+        "button",
+        "lw-choice",
+        { type: "button", onclick: () => this.show(label, first!.x, first!.y), attrs: { "aria-current": String(label === this.picked) } },
+        el("span", "", {}, label),
+      ),
+    );
+    if (prey.length) people.push(el("p", "lw-count", {}, worldText("monster")), ...prey);
     sheet.append(...goals);
     for (const mark of this.c.marks()) if (mark.mapId === this.shown) sheet.append(this.mark(mark.x, mark.y, `is-${mark.kind}`, mark.label));
     if (here && this.c.me()) {
@@ -396,12 +439,12 @@ export class MapWindow {
     );
   }
 
-  show(npcId: number, x: number, y: number): void {
-    this.picked = npcId;
+  show(pick: number | string, x: number, y: number): void {
+    this.picked = pick;
     this.middle = [x, y];
     if (this.zoom === 0) this.zoom = 1;
-    for (const mark of this.sheet?.querySelectorAll<HTMLElement>(".is-npc") ?? []) {
-      mark.classList.toggle("is-picked", mark.dataset.npc === String(npcId));
+    for (const mark of this.sheet?.querySelectorAll<HTMLElement>("[data-pick]") ?? []) {
+      mark.classList.toggle("is-picked", mark.dataset.pick === String(pick));
     }
     this.place();
   }

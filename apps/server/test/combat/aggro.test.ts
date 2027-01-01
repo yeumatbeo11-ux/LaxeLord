@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join as path } from "node:path";
 import { loadConfig } from "../../src/config.js";
-import { aggroCells } from "../../src/game/combat/aggro.js";
+import { PASSIVE, aggroCells } from "../../src/game/combat/aggro.js";
 import { combatOf } from "../../src/game/combat/index.js";
 import { isBoss } from "../../src/game/monsters/index.js";
 import type { MonsterObject } from "../../src/game/world/index.js";
@@ -11,9 +11,10 @@ import { worldOf } from "../../src/game/world/index.js";
 import { startTestServer, type TestServer } from "../helpers.js";
 import { CELL, join, place, type Player } from "../security/player.js";
 
-const DARK_RAFFLESIA = 10061; // level 10, attacks first
+const DARK_RAFFLESIA = 10061; // level 10, sees farther than others
 const TANISE = 20180; // a boss
-const GOBLIN = 10260; // only fights back
+const GOBLIN = 10260;
+const SCARECROW = 10001; // never fights
 const [X, Y] = [357, 450];
 
 let server: TestServer;
@@ -44,7 +45,8 @@ async function player(level = 1): Promise<Player> {
   players.push(p);
   await settle();
   const f = combat().fighter(p.s)!;
-  f.arrived.until = f.protectedUntil = 0;
+  f.protectedUntil = 0;
+  obj(p).arrivedAt = -Infinity;
   place(server, p, X * CELL, Y * CELL);
   return p;
 }
@@ -60,11 +62,11 @@ async function monster(p: Player, templateId: number, cells: number): Promise<Mo
   return m;
 }
 
-test("bosses attack first, and those of level 10 and up with a name of the dark ones", () => {
+test("all but the scarecrows attack first; bosses and the dark ones of level 10 and up see farther", () => {
   const { monsters } = JSON.parse(readFileSync(path(loadConfig().cacheDir, "data", "gamedata.json"), "utf8"));
   for (const { templateId, name, level } of monsters) {
-    const first = level >= 10 && /^(Dark|Evil|Hell|Soul-eating)\b/.test(name);
-    assert.equal(aggroCells(templateId), isBoss(templateId) ? 12 : first ? 8 : 0, `${templateId} ${name} ${level}`);
+    const fierce = level >= 10 && /^(Dark|Evil|Hell|Soul-eating)\b/.test(name);
+    assert.equal(aggroCells(templateId), PASSIVE.has(templateId) ? 0 : isBoss(templateId) ? 12 : fierce ? 8 : 5, `${templateId} ${name} ${level}`);
   }
 });
 
@@ -73,21 +75,20 @@ test("attacks first within its radius only", async () => {
   const near = await monster(p, DARK_RAFFLESIA, 7);
   const far = await monster(p, DARK_RAFFLESIA, 9);
   const boss = await monster(p, TANISE, 11);
-  const peaceful = await monster(p, GOBLIN, 3);
+  const usual = await monster(p, GOBLIN, 4);
+  const usualFar = await monster(p, GOBLIN, 6);
+  const scarecrow = await monster(p, SCARECROW, 2);
   await settle();
-  assert.deepEqual([near, far, boss, peaceful].map((m) => m.target), [obj(p), undefined, obj(p), undefined]);
+  assert.deepEqual([near, far, boss, usual, usualFar, scarecrow].map((m) => m.target), [obj(p), undefined, obj(p), obj(p), undefined, undefined]);
 });
 
-test("leaves alone who is 8 levels above it, just arrived or dead", async () => {
-  const strong = await player(18);
+test("leaves alone who just arrived or is dead, not who is far stronger", async () => {
+  const strong = await player(150);
+  obj(strong).arrivedAt = Infinity;
   const m = await monster(strong, DARK_RAFFLESIA, 5);
   await settle();
   assert.equal(m.target, undefined);
-  strong.s.char!.level = 17;
-  combat().fighter(strong.s)!.arrived.until = Infinity;
-  await settle();
-  assert.equal(m.target, undefined);
-  Object.assign(combat().fighter(strong.s)!.arrived, { until: 0 });
+  obj(strong).arrivedAt = -Infinity;
   strong.s.char!.hp = 0;
   await settle();
   assert.equal(m.target, undefined);
@@ -98,6 +99,8 @@ test("leaves alone who is 8 levels above it, just arrived or dead", async () => 
 
 test("after a chase it is whole again at home, and a hit on the way back starts no new one for 2 s", async () => {
   const p = await player();
+  // Only hits start a chase here.
+  obj(p).arrivedAt = Infinity;
   const m = await monster(p, GOBLIN, 3);
   combat().hit(p.s, m, 0);
   combat().provoke(m, obj(p));

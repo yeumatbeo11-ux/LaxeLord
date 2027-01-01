@@ -68,6 +68,7 @@ export interface WorldOptions {
   hour?(): number | null;
   walkable?(x: number, y: number): boolean;
   monsterLevel?(templateId: number): number | undefined;
+  monsterName?(templateId: number): string | undefined;
   project?(objectId: number): { x: number; y: number; above?: number; scale?: number } | null | undefined;
   cameraYaw?(): number;
   /** The quest auto-run walks for, or 0. */
@@ -555,6 +556,7 @@ export function createWorld(options: WorldOptions): World {
           hour: () => options.hour?.() ?? null,
           walkable: (x, y) => options.walkable?.((x + 0.5) * 25, (y + 0.5) * 25) ?? true,
           monsterLevel: (templateId) => options.monsterLevel?.(templateId),
+          monsterName: (templateId) => options.monsterName?.(templateId) || model.data.monsterName(templateId),
           itemIcon,
           hasMap,
           gates: () => options.gates?.(),

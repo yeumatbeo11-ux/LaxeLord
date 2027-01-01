@@ -949,6 +949,7 @@ export class Host {
       entities: () => this.game.sim()?.entities() ?? [],
       hasMap: (id: number) => this.game.assets.hasMap(id),
       monsterLevel: (id: number) => this.game.data.monster(id)?.level,
+      monsterName: (id: number) => this.game.data.monster(id)?.name,
       itemIcon: (id: number) => this.#itemIcon(id),
       project: (id: number) => this.game.project(id),
       marks: () => [...this.#market.marks(), ...this.#post.marks(), ...(this.#gates?.marks() ?? []), ...this.#crypt.marks()],

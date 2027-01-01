@@ -134,6 +134,8 @@ export interface WorldContext {
   hour(): number | null;
   walkable(x: number, y: number): boolean;
   monsterLevel(templateId: number): number | undefined;
+  /** Also of our own monsters, which the world data does not know. */
+  monsterName(templateId: number): string;
   itemIcon(itemId: number): ItemIcon | null;
   hasMap(mapId: number): boolean;
   gates(): GateWays | null | undefined;
