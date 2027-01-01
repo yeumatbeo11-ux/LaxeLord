@@ -17,14 +17,14 @@ import { charUiFrame, useItemReply } from "../combat/wire.js";
 import { isPlain } from "../npc/bag.js";
 import { bagChanged } from "../npc/index.js";
 import { GOLD, ItemType, itemData } from "./data.js";
-import { Box, Inventory, type Place } from "./inventory.js";
+import { Box, Inventory, weightOf, type Place } from "./inventory.js";
 import { sortPlace } from "./sort.js";
-import { EMPTY_SLOT, GROUND, ItemOp, MoneyKind, itemUpdate } from "./wire.js";
+import { EMPTY_SLOT, GROUND, ItemOp, MoneyKind, WEAPON_SETS, itemUpdate } from "./wire.js";
 
 export { itemData, ItemData } from "./data.js";
 export { Inventory, weightOf } from "./inventory.js";
 
-const Err = { tooFar: 40, gone: 54, notInBag: 101, cannot: 103, noRoom: 123, notNow: 125 } as const;
+const Err = { tooFar: 40, gone: 54, notInBag: 101, cannot: 103, noRoom: 123, notNow: 125, noDrop: 134 } as const;
 const PICK_REACH = 8 * CELL;
 const OWNER_MS = 30_000;
 /** Everybody near is told of each pile, and it lies there for minutes. */
@@ -90,6 +90,7 @@ export function register(ctx: ServerContext): void {
     const { mapId } = p;
     const at = p.at(w.now());
     const data = await itemData(ctx);
+    if (from.item && data.rule(from.item.id)?.type === ItemType.quest) return Err.noDrop;
     const left = await ctx.saves.transact(c, async ({ db, onCommit }) => {
       const inv = await Inventory.open(db, c.id, data);
       const have = inv.item(Box.bag, from.slot);
@@ -124,18 +125,59 @@ export function register(ctx: ServerContext): void {
   /** A failed write has been rolled back. */
   const orCannot = (work: Promise<number>): Promise<number> =>
     work.catch((e: unknown) => {
-      console.error("[items] drop:", e);
+      console.error("[items] not saved:", e);
       return Err.cannot;
     });
+
+  /** After what is worn or in hand changed. */
+  const regear = async (s: GameSession, c: NonNullable<GameSession["char"]>, weight: number): Promise<void> => {
+    await loadBonus(ctx, c);
+    const d = ctx.rules.deriveStats(c);
+    s.send(charUiFrame(c, d, weight));
+    if (c.hp > d.maxHp || c.mp > d.maxMp) combat.setVitals(s, c.hp, c.mp);
+    await w.relook(s);
+  };
+
+  const weaponsFrame = (c: NonNullable<GameSession["char"]>) => itemUpdate(c.id, c.weaponSet, 0, EMPTY_SLOT, EMPTY_SLOT);
+  /** A client takes a player that appears to have set 0 in hand. */
+  const showWeapons = (s: GameSession, c: NonNullable<GameSession["char"]>): void => {
+    const also = w.playerOf(s)?.also;
+    if (c.weaponSet === 0) also?.delete("weapons");
+    else also?.set("weapons", weaponsFrame(c));
+  };
+
+  ctx.onEnterWorld((s) => {
+    const c = s.char;
+    if (!c) return;
+    showWeapons(s, c);
+    const p = w.playerOf(s);
+    if (p) w.emit(p, weaponsFrame(c), { self: true });
+  });
+
+  /** What in the set is not met gives nothing: loadBonus asks for each piece. */
+  const chooseWeapons = async (s: GameSession, c: NonNullable<GameSession["char"]>, set: number): Promise<number> => {
+    if (c.hp <= 0) return Err.cannot;
+    const same = c.weaponSet === set;
+    if (!same) await ctx.saves.transact(c, async ({ c: draft }) => void (draft.weaponSet = set));
+    s.send(weaponsFrame(c));
+    if (same) return 0;
+    showWeapons(s, c);
+    await regear(s, c, await weightOf(ctx, c.id));
+    return 0;
+  };
 
   ctx.on(ItemMessage.updateItem, async (s, r) => {
     const u = decodeItemUpdate(r);
     const c = s.char;
-    if (!c || u.op !== ItemOp.move) return false;
+    if (!c || (u.op !== ItemOp.move && !WEAPON_SETS.includes(u.op))) return false;
     const fail = (error: number): true => {
       s.send(itemUpdate(c.id, ItemOp.moved, error, u.from, u.to));
       return true;
     };
+    if (u.op !== ItemOp.move) {
+      const error = await orCannot(chooseWeapons(s, c, u.op));
+      return error ? fail(error) : true;
+    }
     if (u.from.container === GROUND && u.to.container === Box.bag) {
       // The slot asked for is ignored: the client always names slot 0.
       const error = u.to.owner === c.id ? await pickUp(s, c, u.from.owner) : Err.cannot;
@@ -160,16 +202,12 @@ export function register(ctx: ServerContext): void {
       const why = inv.data.unmet(there.id, c);
       if (why) return fail(why);
     }
-    const moved = await inv.move(u.from.container, u.from.slot, u.to.container, u.to.slot);
+    const moved = await inv.move(u.from.container, u.from.slot, u.to.container, u.to.slot, u.from.item?.count);
     if (typeof moved === "number") return fail(moved);
     const [from, to] = moved;
     s.send(itemUpdate(c.id, ItemOp.moved, 0, slotOf(s, from), slotOf(s, to)));
     if (from.box === Box.equipment || to.box === Box.equipment) {
-      await loadBonus(ctx, c);
-      const d = ctx.rules.deriveStats(c);
-      s.send(charUiFrame(c, d, inv.weight()));
-      if (c.hp > d.maxHp || c.mp > d.maxMp) combat.setVitals(s, c.hp, c.mp);
-      await w.relook(s);
+      await regear(s, c, inv.weight());
     }
     return true;
   });

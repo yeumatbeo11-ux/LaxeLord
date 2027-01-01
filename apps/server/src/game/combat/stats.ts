@@ -125,8 +125,8 @@ export function bonusOf(ctx: ServerContext, charId: number): Bonus | undefined {
   return b;
 }
 
-const MAIN_WEAPON = 2;
-const OFF_SET = new Set([3, 4]);
+/** Off hand and main weapon by weapon set. */
+const WEAPON_SLOTS = [[1, 2], [3, 4]] as const;
 /** Spear and bow: their only attack value is the ranged one. */
 const RANGED_KINDS = new Set([6, 7]);
 
@@ -140,10 +140,11 @@ export async function loadBonus(ctx: ServerContext, c: CharacterRow): Promise<vo
   const data = await itemData(ctx);
   if (!data.ready) return void table(ctx).delete(c.id);
   const b = emptyBonus();
+  const [inHand, away] = c.weaponSet === 1 ? [WEAPON_SLOTS[1], WEAPON_SLOTS[0]] : WEAPON_SLOTS;
   for (const row of await loadItems(ctx.db, c.id, Container.equipment)) {
     const rule = data.rule(row.itemId);
-    if (!rule || OFF_SET.has(row.slot) || (rule.durability > 0 && row.durability === 0) || data.unmet(row.itemId, c)) continue;
-    if (row.slot === MAIN_WEAPON) Object.assign(b, { attackMs: rule.attackMs, shoots: RANGED_KINDS.has(rule.kind) });
+    if (!rule || row.slot === away[0] || row.slot === away[1] || (rule.durability > 0 && row.durability === 0) || data.unmet(row.itemId, c)) continue;
+    if (row.slot === inHand[1]) Object.assign(b, { attackMs: rule.attackMs, shoots: RANGED_KINDS.has(rule.kind) });
     const make = row.quality === EXCELLENT ? EXCELLENT_MAKE : 0;
     const enhanced = make + data.enhancedBy(row.options);
     for (const e of data.effects(row.itemId)) add(b, scaled(e, ENHANCED_EFFECTS.has(e.id) ? enhanced : make));

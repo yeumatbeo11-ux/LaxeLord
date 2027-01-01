@@ -74,6 +74,8 @@ export const characters = pgTable(
     recipes: jsonb("recipes").$type<number[]>().notNull().default([]),
     points: jsonb("points").$type<SavedPoint[]>().notNull().default([]),
     defaultPoint: smallint("default_point").notNull().default(0),
+    /** 0 or 1: which of the two weapon sets is in hand. */
+    weaponSet: smallint("weapon_set").notNull().default(0),
     playSeconds: integer("play_seconds").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),

@@ -3,6 +3,8 @@ import { ItemMessage, writeItemSlot, type ItemSlot } from "@laxelore/protocol/it
 import type { Frame } from "@laxelore/protocol/framing.js";
 
 export const ItemOp = { move: 2, moved: 3, count: 6, picked: 9 } as const;
+/** The ops that put a weapon set in hand; the op is the set. Both ways, and the slots stay empty. */
+export const WEAPON_SETS: readonly number[] = [0, 1];
 export const MoneyKind = { drop: 1, pickUp: 10 } as const;
 export const GROUND = 10;
 

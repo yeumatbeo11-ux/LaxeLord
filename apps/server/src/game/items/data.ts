@@ -15,7 +15,7 @@ export interface Effect {
 
 export const toEffect = ([id = 0, p0 = 0, p1 = 0, p2 = 0, ms = 0]: number[]): Effect => ({ id, p0, p1, p2, ms });
 
-export const ItemType = { equipment: 1, usable: 2 } as const;
+export const ItemType = { equipment: 1, usable: 2, quest: 3 } as const;
 export const GOLD = 70000;
 /** The effects an enhancement's percentage raises, whatever its name: BONUS_EFFECTS of the client's item card. */
 export const ENHANCED_EFFECTS: ReadonlySet<number> = new Set([13120, 13130, 13140, 10060]);

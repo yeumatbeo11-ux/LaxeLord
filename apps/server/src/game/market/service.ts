@@ -84,7 +84,7 @@ export class MarketService {
     const equip = Array<number>(EQUIPMENT_SLOTS).fill(0);
     for (const i of await loadItems(this.ctx.db, c.id, Box.equipment)) equip[i.slot] = i.itemId;
     const look = [c.gender, c.face, c.hairStyle, c.hairColor];
-    return { id: c.id, accountId: c.accountId, name, owner: c.name, x, y, facing, classId: c.classId, look, equip, weaponSet: 0, closesAt };
+    return { id: c.id, accountId: c.accountId, name, owner: c.name, x, y, facing, classId: c.classId, look, equip, weaponSet: c.weaponSet, closesAt };
   }
 
   private places(): Promise<Ground> {

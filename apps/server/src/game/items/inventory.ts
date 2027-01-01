@@ -65,20 +65,23 @@ export class Inventory {
     return n;
   }
 
-  async move(fromBox: number, fromSlot: number, toBox: number, toSlot: number): Promise<[Place, Place] | number> {
+  /** With a `count` below the whole stack, only that many: to an empty slot or a stack of the same. */
+  async move(fromBox: number, fromSlot: number, toBox: number, toSlot: number, count?: number): Promise<[Place, Place] | number> {
     const src = this.boxes.get(fromBox);
     const dst = this.boxes.get(toBox);
     if (!src || !dst || !this.valid(fromBox, fromSlot) || !this.valid(toBox, toSlot)) return 103;
     const a = src[fromSlot];
     const b = dst[toSlot];
     if (!a) return 101;
+    const wanted = count ?? a.count;
+    if (wanted < 1 || wanted > a.count) return 101;
     if (a === b) return [this.place(fromBox, fromSlot), this.place(toBox, toSlot)];
     const equip = this.list(Box.equipment);
     if (toBox === Box.equipment && !this.data.canWearAt(a.itemId, toSlot, equip)) return 103;
     if (b && fromBox === Box.equipment && !this.data.canWearAt(b.itemId, fromSlot, equip)) return 103;
     const most = this.data.maxStack(a.itemId);
     if (b && most > 1 && plain(a) && plain(b) && a.itemId === b.itemId && b.count < most) {
-      const n = Math.min(a.count, most - b.count);
+      const n = Math.min(wanted, most - b.count);
       const left = a.count - n;
       await this.db.transaction(async (tx) => {
         await tx.update(characterItems).set({ count: b.count + n }).where(eq(characterItems.id, b.id));
@@ -87,6 +90,17 @@ export class Inventory {
       });
       dst[toSlot] = { ...b, count: b.count + n };
       src[fromSlot] = left > 0 ? { ...a, count: left } : null;
+    } else if (wanted < a.count) {
+      if (b) return 123;
+      const { id: _id, ...rest } = a;
+      const part = { ...rest, container: toBox, slot: toSlot, count: wanted };
+      const left = a.count - wanted;
+      const made = await this.db.transaction(async (tx) => {
+        await tx.update(characterItems).set({ count: left }).where(eq(characterItems.id, a.id));
+        return (await tx.insert(characterItems).values(part).returning())[0]!;
+      });
+      dst[toSlot] = made;
+      src[fromSlot] = { ...a, count: left };
     } else {
       await this.db.transaction(async (tx) => {
         if (b) await tx.update(characterItems).set({ container: 0, slot: -1 }).where(eq(characterItems.id, b.id));

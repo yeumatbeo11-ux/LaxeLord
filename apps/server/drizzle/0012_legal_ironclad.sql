@@ -1,0 +1,1 @@
+ALTER TABLE "characters" ADD COLUMN "weapon_set" smallint DEFAULT 0 NOT NULL;

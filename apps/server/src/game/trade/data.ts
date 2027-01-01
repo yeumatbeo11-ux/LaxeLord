@@ -5,7 +5,7 @@ import { ItemType } from "../items/data.js";
 export const ASK_CELLS = 10;
 export const STAY_CELLS = 15;
 
-/** Not the quest items (3), nor vouchers and what the item table has no real type for. */
+/** Not the quest items, nor vouchers and what the item table has no real type for. */
 export const TRADABLE: ReadonlySet<number> = new Set([ItemType.equipment, ItemType.usable]);
 
 /** The client translates these: they are in its server-text.ts. */

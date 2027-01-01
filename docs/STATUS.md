@@ -14,6 +14,17 @@ first when starting or resuming; it is the source of truth after compaction.
   (Playwright's own Chromium is not installed).
 - An intermittent native V8 crash (Node 24.24.0) can fail one test file; rerun.
 
+## Outfit sets, stack split, quest item drop — done 2027-01-01 (uncommitted)
+
+- Sets 1/2 switch and persist (`characters.weapon_set`, migration 0012, applied
+  on server start); only the active set counts for stats and attacks.
+- Bag split honours the count; quest items cannot be dropped (error 134). This
+  closes the two "Open" items in the next section.
+- Checks (coder run): typecheck OK, build OK, server tests 404/404,
+  `play.e2e.ts` 24/24 on the second run (first run: crypt step timed out).
+- Open: `play.html` is browser-cached for 1 hour (`core/static.ts`), so hard
+  reload after a rebuild. Character select probably always shows set 1.
+
 ## Drop, sort, 5 bag pages — done 2027-01-01 (uncommitted)
 
 - Items and gold can be dropped; sort works for bag and storage

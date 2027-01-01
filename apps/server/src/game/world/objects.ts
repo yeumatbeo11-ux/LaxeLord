@@ -314,7 +314,7 @@ export class PlayerObject extends MapObject {
   readonly session: GameSession;
   look: PlayerLook;
   /** Told right after it appears to somebody, and to itself on a new map; by what it is about. */
-  readonly also = new Map<"ride" | "guild", Frame>();
+  readonly also = new Map<"ride" | "guild" | "weapons", Frame>();
   /** When it was last put back, until its client tells a place from there. */
   putBackAt: number | undefined;
   private readonly maxSlack: number;

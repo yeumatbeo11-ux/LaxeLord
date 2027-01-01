@@ -259,6 +259,23 @@ test("player script on our own server", { timeout: 900_000 }, async (t) => {
     await sort.click();
     await until("sorted", async () => (await bag()).bag.every(([slot], i) => slot === i));
     assert.equal((await bag()).bag.length, was.length);
+
+    const stack = (await bag()).bag.find(([, , n]) => n > 1)!;
+    await store("(s, from) => s.move({ place: \"bag\", slot: from }, { place: \"bag\", slot: 99 }, 1)", stack[0]);
+    const split = await until("one of the stack on the last page", async () => (await bag()).bag.some(([slot]) => slot === 99) && (await bag()).bag);
+    assert.deepEqual(split.filter(([slot]) => slot === stack[0] || slot === 99), [[stack[0], stack[1], stack[2] - 1], [99, stack[1], 1]]);
+    await store("(s) => s.sort(\"bag\")");
+    await until("the stack whole again", async () => (await bag()).bag.length === was.length);
+
+    for (const set of [1, 0]) {
+      await page.locator(`[aria-label="Weapon set ${set + 1}"]:visible`).click();
+      await until(`weapon set ${set + 1} in hand`, () =>
+        page.evaluate((set) => {
+          const { host, world } = (globalThis as any).laxe.game;
+          return host.items.store.weaponSet === set && world.sim.me.entity.look.weaponSet === set;
+        }, set),
+      );
+    }
     await page.keyboard.press("KeyI");
 
     const [[, itemId, count]] = (await bag()).bag as [[number, number, number]];
