@@ -75,7 +75,7 @@ The server reads `apps/server/.env` (see `apps/server/.env.example`):
 
 ## Guild boss
 
-Once a day (00:00 UTC) the master or a vice master of a guild types `.gboss` in the chat. The other members type it too, from anywhere, to join in the guild's own arena; typed again it leads back to where one was. The strongest member's level decides which boss comes, the loot is that of the world boss of the same name, and exp and loot are shared by party as everywhere. After the kill every member has 10% more exp and gold from kills until the end of the next day (UTC). A boss that is not slain within 30 minutes can be called again; a character can take part in one slain boss a day, whatever guild it is in. The numbers are in `apps/server/src/game/guild-boss/data.ts` and `BLESSING` in `apps/server/src/game/guild/data.ts`.
+Once a day (00:00 UTC) the master or a vice master of a guild types `.gboss` in the chat. The other members type it too, from anywhere, to join in the guild's own arena; typed again it leads back to where one was. The strongest member's level decides which boss comes, the loot is that of the world boss of the same name, and exp and loot are shared by party as everywhere. Nobody of a higher level than that can join once it is called. After the kill everyone who was in the arena has 10% more exp and gold from kills until the end of the next day (UTC). A boss that is not slain within 30 minutes can be called again; a character can take part in one slain boss a day, whatever guild it is in. The numbers are in `apps/server/src/game/guild-boss/data.ts` and `BLESSING` in `apps/server/src/game/guild/data.ts`.
 
 ## GM commands
 

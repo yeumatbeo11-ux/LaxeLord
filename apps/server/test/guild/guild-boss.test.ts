@@ -6,12 +6,11 @@ import { characters } from "../../src/core/schema.js";
 import { combatOf, killExp } from "../../src/game/combat/service.js";
 import { ARENA_MAP, BOSS_AT, EMPTY_MS, ENTRY, LIMIT_MS, LOOT_MS, TEXT } from "../../src/game/guild-boss/data.js";
 import { guildBossesOf } from "../../src/game/guild-boss/index.js";
-import { guildBossDays } from "../../src/game/guild-boss/schema.js";
 import { BLESSING, guildOf, today } from "../../src/game/guild/index.js";
-import { guilds } from "../../src/game/guild/schema.js";
+import { guildBossDays, guilds } from "../../src/game/guild/schema.js";
 import { GuildService } from "../../src/game/guild/service.js";
 import { MonsterObject, baseMap, worldOf } from "../../src/game/world/index.js";
-import { startTestServer, type TestServer } from "../helpers.js";
+import { startTestServer, whileFailing, type TestServer } from "../helpers.js";
 import { ask, create, loaded } from "../security/player.js";
 import { enterSocial, gone, said, settle, type Social } from "../social-client.js";
 import { walkableFrom } from "../world/walkable.js";
@@ -119,7 +118,7 @@ test("only the leaders call the boss, the members join it, nobody else gets in",
   await until("sent away", () => !inArena(other));
 });
 
-test("the slain boss blesses the guild until the end of the next day, once a day for guild and character", async () => {
+test("the slain boss blesses who fought it until the end of the next day, once a day for guild and character", async () => {
   const [master, other] = [await member("a"), await member("b")];
   await guildOfThese(`Win${round}`, master, other);
   await type(master);
@@ -128,31 +127,36 @@ test("the slain boss blesses the guild until the end of the next day, once a day
   const guild = guildOf(ctx()).of(master.id)!;
   assert.equal(guildOf(ctx()).blessing(master.id), 1);
   await combatOf(ctx()).killed(master.s, run.monster);
-  await until("won", () => run.won);
+  await until("won", () => guild.bossDay === today());
   assert.ok(run.closesAt <= world().now() + LOOT_MS);
   await settle(master, other);
   assert.ok(said(other).includes(TEXT.slain(guild.name, run.name)) && said(other).includes(TEXT.blessed));
-  assert.deepEqual([master, other].map((m) => guildOf(ctx()).blessing(m.id)), [BLESSING, BLESSING]);
+  assert.deepEqual([master, other].map((m) => guildOf(ctx()).blessing(m.id)), [BLESSING, 1], "only who was there");
   assert.ok((await type(other)).includes(TEXT.slainToday));
 
   // Written down: a server that starts now knows it too.
-  for (let i = 0; i < 100 && !(await ctx().db.select().from(guildBossDays)).length; i++) await sleep(20);
   assert.deepEqual(await ctx().db.select().from(guildBossDays), [{ characterId: master.id, day: today() }], "who was not there may still help another guild");
   assert.equal((await ctx().db.select().from(guilds).where(eq(guilds.id, guild.id)))[0]!.bossDay, today());
   const restarted = new GuildService(ctx());
   await restarted.load();
-  assert.equal(restarted.blessing(other.id), BLESSING);
+  assert.deepEqual([master, other].map((m) => restarted.blessing(m.id)), [BLESSING, 1]);
 
   // More exp from a kill.
-  const m = (await world().spawnOnce(other.s, 10013))!;
-  const { exp } = other.s.char!;
-  await combatOf(ctx()).killed(other.s, m);
-  assert.equal(other.s.char!.exp - exp, Math.round(killExp(30, m) * BLESSING));
+  for (const [who, times] of [[master, BLESSING], [other, 1]] as const) {
+    const m = (await world().spawnOnce(who.s, 10013))!;
+    const { exp } = who.s.char!;
+    await combatOf(ctx()).killed(who.s, m);
+    assert.equal(who.s.char!.exp - exp, Math.round(killExp(30, m) * times));
+  }
 
-  guild.bossDay = today() - 1;
-  assert.equal(guildOf(ctx()).blessing(master.id), BLESSING);
-  guild.bossDay = today() - 2;
-  assert.equal(guildOf(ctx()).blessing(master.id), 1);
+  for (const [ago, times] of [[1, BLESSING], [2, 1]] as const) {
+    const day = today() - ago;
+    await ctx().db.update(guilds).set({ bossDay: day }).where(eq(guilds.id, guild.id));
+    await ctx().db.update(guildBossDays).set({ day }).where(eq(guildBossDays.characterId, master.id));
+    const later = new GuildService(ctx());
+    await later.load();
+    assert.equal(later.blessing(master.id), times);
+  }
 
   // The time is over: out, and the copy is gone. A new guild gives the same character no second boss.
   run.closesAt = 0;
@@ -163,6 +167,50 @@ test("the slain boss blesses the guild until the end of the next day, once a day
   await guildOf(ctx()).quit(master.s, guild.id);
   await guildOfThese(`Again${round}`, master);
   assert.ok((await type(master)).includes(TEXT.onceADay));
+});
+
+test("who is stronger than anybody in the guild was when it was called does not get in, who was in it does again", async () => {
+  const [master, strong] = [await member("a", 10), await member("b", 60)];
+  await guildOfThese(`Lock${round}`, master);
+  await type(master);
+  await land(master);
+  const { strongest, monster } = runOf(master);
+  assert.equal(strongest, 10);
+  assert.ok(monster.level < 60);
+  limitsUsed.clear();
+  await guildOf(ctx()).command(master.s, `.ginvite ${strong.name}`);
+  await guildOf(ctx()).command(strong.s, ".gaccept");
+  assert.ok((await type(strong)).includes("You cannot do that now."));
+  assert.ok(!inArena(strong));
+
+  await type(master);
+  await land(master);
+  master.s.char!.level = 11;
+  await type(master);
+  assert.ok(inArena(master), "it rose a level in there");
+});
+
+test("a win is written as a whole or not at all, and tried again", async () => {
+  const master = await member("a");
+  await guildOfThese(`Whole${round}`, master);
+  await type(master);
+  await land(master);
+  const run = runOf(master);
+  const { db } = ctx();
+  const guild = guildOf(ctx()).of(master.id)!;
+  const written = async () => [
+    (await db.select().from(guilds).where(eq(guilds.id, guild.id)))[0]!.bossDay,
+    (await db.select().from(guildBossDays).where(eq(guildBossDays.characterId, master.id)))[0]?.day,
+  ];
+  await whileFailing(db, "insert", "guild_boss_days", async () => {
+    await combatOf(ctx()).killed(master.s, run.monster);
+    await sleep(1500);
+    assert.deepEqual(await written(), [0, undefined]);
+    assert.deepEqual([guild.bossDay, guildOf(ctx()).blessing(master.id)], [0, 1]);
+  });
+  await until("written", () => guild.bossDay === today());
+  assert.deepEqual(await written(), [today(), today()]);
+  assert.equal(guildOf(ctx()).blessing(master.id), BLESSING);
 });
 
 test("a boss that nobody slew can be called again, and the weakest one comes for a low guild", async () => {

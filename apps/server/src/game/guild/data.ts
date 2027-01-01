@@ -21,7 +21,7 @@ export const CHANGES: Limit = { burst: 20, everyMs: 1_000 };
 /** How often members hear who came, went, rose a level or changed maps. */
 export const NEWS_MS = 2_000;
 
-/** NEW, not original data: times the exp and gold of its members' kills, until the end of the day after the guild boss fell. */
+/** NEW, not original data: times the exp and gold of the kills of those who fought the guild boss, until the end of the day after it fell. */
 export const BLESSING = 1.1;
 /** Days since 1970, UTC. */
 export const today = (): number => Math.floor(Date.now() / 86_400_000);

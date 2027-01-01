@@ -18,9 +18,9 @@ export const TEXT = {
   fight: "You cannot do that in a fight.",
   full: "Too many guilds are fighting their boss. Please try again later.",
   onceADay: "You have already fought a guild boss today. The next one is at 00:00 UTC.",
-  slainToday: "Your guild has slain its boss today: 10% more exp and gold from kills until the end of tomorrow (UTC). The next boss is at 00:00 UTC.",
+  slainToday: "Your guild has slain its boss today: who fought it gets 10% more exp and gold from kills until the end of tomorrow (UTC). The next boss is at 00:00 UTC.",
   called: (name: string, boss: string, level: number) => `${name} has called the guild boss: ${boss} (level ${level})! Type .gboss to join within 30 minutes. A party shares exp and loot.`,
   slain: (guild: string, boss: string) => `The guild ${guild} has slain ${boss}!`,
-  blessed: "Guild blessing: 10% more exp and gold from kills for every member until the end of tomorrow (UTC). You leave the arena in 2 minutes; .gboss leaves now.",
+  blessed: "Guild blessing: 10% more exp and gold from kills for everyone who fought the boss, until the end of tomorrow (UTC). You leave the arena in 2 minutes; .gboss leaves now.",
   over: "The guild boss is gone. It can be called again.",
 } as const;

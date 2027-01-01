@@ -14,6 +14,8 @@ export type Hook = (s: GameSession) => void | Promise<void>;
 export class Hooks {
   readonly enterWorld: Hook[] = [];
   readonly leaveWorld: Hook[] = [];
+  /** Asked before anything of a character is deleted: 0, or the result code that tells its player why it stays. */
+  readonly mayDeleteCharacter: ((charId: number) => Promise<number>)[] = [];
   /** Run before the character is deleted; one that throws keeps it. */
   readonly deleteCharacter: ((charId: number) => Promise<void>)[] = [];
 
@@ -71,6 +73,10 @@ export class ServerContext {
 
   onLeaveWorld(fn: Hook): void {
     this.hooks.leaveWorld.push(fn);
+  }
+
+  onMayDeleteCharacter(fn: (charId: number) => Promise<number>): void {
+    this.hooks.mayDeleteCharacter.push(fn);
   }
 
   onDeleteCharacter(fn: (charId: number) => Promise<void>): void {

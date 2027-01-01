@@ -18,10 +18,12 @@ export type SpawnOverrides = Record<string, Record<string, Place[]>>;
 
 const FILE = "custom-spawns.json";
 const MAX_PLACES = 1000;
+/** On all maps together; the original world has about 800. */
+export const MAX_ALL_PLACES = 5000;
 const MAX_RADIUS = 1000;
 const MAX_CELL = 65_535;
 
-const entries = (value: unknown, where: string): [string, unknown][] => {
+export const entries = (value: unknown, where: string): [string, unknown][] => {
   if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error(`${where} is not an object`);
   for (const key of Object.keys(value)) if (!/^[1-9]\d{0,8}$/.test(key)) throw new Error(`${where}: "${key}" is not an id`);
   return Object.entries(value);
@@ -46,8 +48,16 @@ export function parseMapSpawns(json: unknown, where: string): Record<string, Pla
   return out;
 }
 
-export const parseSpawnOverrides = (json: unknown): SpawnOverrides =>
-  Object.fromEntries(entries(json, FILE).map(([map, spawns]) => [map, parseMapSpawns(spawns, `${FILE}: map ${map}`)]));
+export function checkTotal(overrides: SpawnOverrides): void {
+  const total = Object.values(overrides).flatMap((spawns) => Object.values(spawns)).reduce((n, places) => n + places.length, 0);
+  if (total > MAX_ALL_PLACES) throw new Error(`${FILE} would have ${total} places on all maps together, more than ${MAX_ALL_PLACES}`);
+}
+
+export function parseSpawnOverrides(json: unknown): SpawnOverrides {
+  const out = Object.fromEntries(entries(json, FILE).map(([map, spawns]) => [map, parseMapSpawns(spawns, `${FILE}: map ${map}`)]));
+  checkTotal(out);
+  return out;
+}
 
 export const readSpawnOverrides = (file: string): SpawnOverrides => parseSpawnOverrides(JSON.parse(readFileSync(file, "utf8")));
 

@@ -396,6 +396,8 @@ export interface GatesOwner {
   say(text: string): void;
   walkTo(to: { x: number; y: number }, radius: number, then: () => void): void;
   makeWay?: () => boolean;
+  /** The journey does not take place; the player has been told why. */
+  refused?: () => void;
 }
 
 export class Gates {
@@ -487,7 +489,11 @@ export class Gates {
   }
 
   get offered(): boolean {
-    return this.view.isOpen || this.#trip !== null || performance.now() - this.#asked < ANSWER_MS;
+    return this.view.isOpen || this.travelling;
+  }
+
+  get travelling(): boolean {
+    return this.#trip !== null || performance.now() - this.#asked < ANSWER_MS;
   }
 
   /** Why no gate leads to that map now, in the words of the gates. */
@@ -537,6 +543,7 @@ export class Gates {
           this.view.casting(null);
           const text = stopText(news.why);
           if (text) this.o.game.ui.toast(text);
+          this.o.refused?.();
         }
         break;
       case "leave":
@@ -557,6 +564,7 @@ export class Gates {
         this.#asked = -Infinity;
         this.o.game.ui.toast(refusedText(news.why));
         this.view.changed();
+        this.o.refused?.();
     }
   }
 

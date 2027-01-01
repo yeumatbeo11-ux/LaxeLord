@@ -49,7 +49,7 @@ export async function sell(n: NpcService, s: GameSession, from: ItemSlot, to: It
     const count = Math.min(from.item?.count ?? 0, have?.count ?? 0);
     if (!have || have.id !== from.item?.id || count < 1) return [refuse(s, ItemError.badCount)];
     if (data.unitPrice(have.id, c.tendency, npc.info) <= 0) return [refuse(s, ItemError.cannotSell)];
-    const price = data.sellPrice(have.id, count, c.tendency, npc.info);
+    const price = data.sellPrice(have.id, count, c.tendency, npc.info, have.text);
     const left = await bag.setCount(from.slot, have.count - count);
     c.money += price;
     const sold = { ...have, count };

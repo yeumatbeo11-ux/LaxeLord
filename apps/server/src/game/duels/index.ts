@@ -15,6 +15,7 @@ export function register(ctx: ServerContext): void {
   const duels = duelsOf(ctx);
   const combat = combatOf(ctx);
   combat.mayHurt = (s, target) => duels.mayHurt(s, target);
+  combat.mayHelp = (s, target) => duels.mayHelp(s, target);
   combat.onAct.push((s, act) => {
     if (act === "hurt") duels.hurt(s);
   });

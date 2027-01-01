@@ -68,6 +68,13 @@ function editorToken(text: string | undefined): string | undefined {
   return token;
 }
 
+/** What to shout at the start when the spawn editor is on where players may be: in production, or with a real database. */
+export function editorWarning({ spawnEditorToken, databaseUrl }: Pick<Config, "spawnEditorToken" | "databaseUrl">, env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const why = env.NODE_ENV === "production" ? "NODE_ENV is production" : databaseUrl ? "DATABASE_URL is set" : undefined;
+  if (!spawnEditorToken || !why) return undefined;
+  return `!!! WARNING: SPAWN_EDITOR_TOKEN is set and ${why}. Whoever has the token and reaches this machine can change the monsters of the game. Unset it on a public server. !!!`;
+}
+
 /** The amount times the rate, whole, and never more than the 32 bits gold on the ground has in its message. */
 export const rated = (amount: number, rate: number): number => Math.min(0xffffffff, Math.round(amount * rate));
 

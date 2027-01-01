@@ -75,6 +75,7 @@
     "fiveCharacters": "Zaten beş karakterin var.",
     "createFailed": "Karakter oluşturulamadı ({code}).",
     "deleteFailed": "Karakter silinemedi ({code}).",
+    "shopNotEmpty": "Bu karakterin pazardaki dükkânında hâlâ mal veya altın var. Karakteri silmeden önce dükkânı boşalt.",
     "selectMonster": "Önce bir canavar seç.",
     "targetGone": "Hedef ortadan kayboldu.",
     "noWay": "Buradan oraya gidemezsin.",

@@ -75,6 +75,7 @@
     "fiveCharacters": "Você já tem cinco personagens.",
     "createFailed": "Não foi possível criar o personagem ({code}).",
     "deleteFailed": "Não foi possível excluir o personagem ({code}).",
+    "shopNotEmpty": "A loja deste personagem no mercado ainda guarda mercadorias ou ouro. Esvazie-a antes de excluir o personagem.",
     "selectMonster": "Selecione um monstro primeiro.",
     "targetGone": "O alvo não está mais aqui.",
     "noWay": "Não dá para chegar lá a partir daqui.",

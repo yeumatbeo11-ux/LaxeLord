@@ -11,4 +11,3 @@ export * from "../game/trade/schema.js";
 export * from "../game/duels/schema.js";
 export * from "../game/crypt/schema.js";
 export * from "../game/market/schema.js";
-export * from "../game/guild-boss/schema.js";

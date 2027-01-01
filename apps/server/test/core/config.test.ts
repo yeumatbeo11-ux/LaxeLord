@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { loadConfig, rated } from "../../src/config.js";
+import { editorWarning, loadConfig, rated } from "../../src/config.js";
 
 test("EXP_RATE and GOLD_RATE: 1 when unset, any number from 0 up, and garbage stops the server", () => {
   const rates = (env: NodeJS.ProcessEnv): number[] => [loadConfig(env).expRate, loadConfig(env).goldRate];
@@ -21,4 +21,13 @@ test("WORLD_BOSS_MINUTES: 120 when unset, 0 for none, and garbage stops the serv
 
 test("a rated amount is whole and fits the 32 bits of the messages", () => {
   assert.deepEqual([rated(77, 1), rated(77, 2.5), rated(3, 0), rated(10, 1e300)], [77, 193, 0, 0xffffffff]);
+});
+
+test("the spawn editor is shouted about in production and with a real database, and only when it is on", () => {
+  const spawnEditorToken = "a-token-only-for-tests";
+  const databaseUrl = "postgres://db/laxelore";
+  assert.match(editorWarning({ spawnEditorToken, databaseUrl: undefined }, { NODE_ENV: "production" })!, /WARNING.*NODE_ENV is production/);
+  assert.match(editorWarning({ spawnEditorToken, databaseUrl }, {})!, /WARNING.*DATABASE_URL is set/);
+  assert.equal(editorWarning({ spawnEditorToken, databaseUrl: undefined }, {}), undefined);
+  assert.equal(editorWarning({ spawnEditorToken: undefined, databaseUrl }, { NODE_ENV: "production" }), undefined);
 });

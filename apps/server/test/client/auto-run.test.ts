@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { GridTerrain } from "../../../client/src/data/terrain.js";
-import type { RunGuide, RunWay } from "../../../client/src/host/auto-run.js";
+import type { Leg, RunGuide, RunWay } from "../../../client/src/host/auto-run.js";
 import { AutoRun, nextLeg, sidestep, stillLeads } from "../../../client/src/host/auto-run.js";
 import { ALL_GATES, gateFront } from "../../../client/src/game/shift.js";
 
@@ -19,7 +19,7 @@ const SHIP: RunWay = { map: MIODEN, to: ISLAND, kind: "ship", price: 30, x: 20, 
 
 /** A world where every step arrives on the next frame, unless `blocked`. */
 function stage(guides: Record<number, RunGuide | null>, money = 100) {
-  const s = { map: MIODEN, me: { x: 0, y: 0 }, money, now: 1000, blocked: false, held: false, open: false, nobody: false, noPath: false, fights: false, idle: true, prey: [] as { x: number; y: number }[] };
+  const s = { map: MIODEN, me: { x: 0, y: 0 }, money, now: 1000, blocked: false, held: false, open: false, paying: false, nobody: false, noPath: false, fights: false, idle: true, prey: [] as { x: number; y: number }[], endedOn: null as Leg | null };
   const log: string[] = [];
   let walk: { at: { x: number; y: number }; then: () => void } | null = null;
   const run = new AutoRun({
@@ -41,13 +41,21 @@ function stage(guides: Record<number, RunGuide | null>, money = 100) {
       return (s.open = !s.nobody);
     },
     offered: () => s.open,
+    paying: () => s.paying,
+    withdraw: () => {
+      log.push("withdraw");
+      s.open = false;
+    },
     hunt: (on) => {
       if (s.fights) log.push(on ? "fight" : "rest");
       return s.fights;
     },
     idle: () => s.idle && walk === null,
     prey: () => s.prey,
-    ended: (why) => log.push(why),
+    ended: (why, _guide, leg) => {
+      log.push(why);
+      s.endedOn = leg;
+    },
   });
   const frames = (n: number, ms = 100): void => {
     for (let i = 0; i < n; i++) {
@@ -182,6 +190,63 @@ test("a ship waits for the player to pay; closing the window or too little gold 
   assert.equal(alone.log.at(-1), "nobody");
 });
 
+test("another route or fare takes back the offer and makes a new one, but not once the player has agreed to pay", () => {
+  const guides = { [MIODEN]: across(SHIP) };
+  const { s, run, log, frames } = stage(guides);
+  frames(6);
+  log.length = 0;
+  guides[MIODEN] = across({ ...SHIP, price: 40 });
+  frames(6);
+  assert.deepEqual([log.filter((line) => !line.startsWith("walk")), run.leg?.way?.price], [["withdraw", `offer ${ISLAND}`], 40]);
+  log.length = 0;
+  s.paying = true;
+  guides[MIODEN] = across(GATE);
+  frames(3);
+  assert.deepEqual([log, run.leg?.way?.to], [[], ISLAND]);
+  s.paying = false;
+  frames(1);
+  assert.deepEqual([log[0], run.leg?.way?.to], ["withdraw", TWILIGHT]);
+  guides[MIODEN] = across({ ...SHIP, price: 101 });
+  frames(1);
+  assert.equal(log.at(-1), "noGold");
+});
+
+test("a journey the server refuses ends the offer and the run, and no other reason follows", () => {
+  const { s, run, log, frames } = stage({ [MIODEN]: across(SHIP) });
+  run.refused();
+  assert.equal(run.questId, QUEST, "nothing was offered yet");
+  frames(6);
+  log.length = 0;
+  run.refused();
+  frames(3);
+  assert.deepEqual([log, s.open, run.questId], [["withdraw"], false, 0]);
+  const poor = stage({ [MIODEN]: across(SHIP) });
+  poor.frames(6);
+  poor.s.money = 29;
+  poor.run.refused();
+  assert.deepEqual(poor.log.slice(-2), ["withdraw", "noGold"]);
+});
+
+test("a way that closes during the run is not taken for the one before it", () => {
+  const guides = { [MIODEN]: across(SHIP) };
+  const { s, log, frames } = stage(guides);
+  frames(1);
+  guides[MIODEN] = { ...toNpc(ISLAND, 0, 0), aims: [] };
+  frames(1);
+  assert.deepEqual([log.at(-1), s.endedOn], ["noWay", null]);
+});
+
+test("walking about without coming closer is being stuck", () => {
+  const { s, log, frames } = stage({ [MIODEN]: toNpc(MIODEN, 40, 0) });
+  frames(1);
+  s.blocked = true;
+  for (let i = 0; i < 45; i++) {
+    s.me = { x: 0, y: i % 2 ? 5 : -5 };
+    frames(1);
+  }
+  assert.equal(log.length, 2, "it steps aside");
+});
+
 test("stuck: one step aside, then it gives up; being stunned is not being stuck", () => {
   const { s, run, log, frames } = stage({ [MIODEN]: toNpc(MIODEN, 40, 0) });
   frames(1);
@@ -233,7 +298,8 @@ test("a leg stays while it leads on, and changes with the quest", () => {
   assert.ok(!stillLeads(leg, { ...toArea(near), done: true }, MIODEN));
   assert.ok(!stillLeads(leg, toArea(near), TWILIGHT));
   const way = nextLeg(across(SHIP), MIODEN, { x: 0, y: 0 })!;
-  assert.ok(stillLeads(way, across({ ...SHIP, to: TWILIGHT }), MIODEN));
+  assert.ok(stillLeads(way, across({ ...SHIP, x: 21 }), MIODEN));
+  for (const other of [{ to: TWILIGHT }, { price: 31 }, { kind: "portal" as const }]) assert.ok(!stillLeads(way, across({ ...SHIP, ...other }), MIODEN));
   assert.equal(sidestep({ x: 0, y: 0 }, { x: 9, y: 0 }, () => false), null);
   assert.deepEqual(sidestep({ x: 0, y: 0 }, { x: 9, y: 0 }, (_x, y) => y < -5)?.y, -6);
 });

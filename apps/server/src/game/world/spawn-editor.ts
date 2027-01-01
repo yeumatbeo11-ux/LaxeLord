@@ -8,7 +8,7 @@ import { readBody, reply } from "../../core/register.js";
 import { monsterTemplates } from "../combat/schema.js";
 import { customMonsters } from "../monsters/index.js";
 import { customMaps } from "./custom-maps.js";
-import { checkSpawnOverrides, parseMapSpawns, readSpawnOverrides, writeSpawnOverrides, type Place } from "./custom-spawns.js";
+import { checkSpawnOverrides, checkTotal, parseMapSpawns, readSpawnOverrides, writeSpawnOverrides, type Place } from "./custom-spawns.js";
 import { loadMap, type MapData } from "./data.js";
 import { maps } from "./schema.js";
 import { worldOf } from "./service.js";
@@ -96,6 +96,11 @@ export async function handleSpawnEditor(ctx: ServerContext, file: string, token:
   const before = readSpawnOverrides(file);
   const { [id]: _, ...after } = before;
   if (Object.keys(changed).length) after[id] = changed;
+  try {
+    checkTotal(after);
+  } catch (error) {
+    return reply(res, 400, { error: message(error) });
+  }
   if (!isDeepStrictEqual(before, after)) {
     writeSpawnOverrides(file, after);
     console.log(`[spawn-editor] map ${id} saved`);

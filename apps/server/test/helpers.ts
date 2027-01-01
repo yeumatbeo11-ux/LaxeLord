@@ -38,7 +38,7 @@ export async function startTestServer(config: Partial<Config> = {}): Promise<Tes
 }
 
 /** Every such write to the table fails inside the DB while `work` runs. */
-export async function whileFailing(db: Db, write: "insert" | "update", table: string, work: () => Promise<void>): Promise<void> {
+export async function whileFailing(db: Db, write: "insert" | "update" | "delete", table: string, work: () => Promise<void>): Promise<void> {
   await db.execute(sql`create or replace function test_fail() returns trigger language plpgsql as $$ begin raise exception 'simulated failure'; end $$`);
   await db.execute(sql.raw(`create trigger test_fail before ${write} on ${table} for each row execute function test_fail()`));
   try {

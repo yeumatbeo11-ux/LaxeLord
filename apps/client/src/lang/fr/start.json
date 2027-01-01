@@ -75,6 +75,7 @@
     "fiveCharacters": "Vous avez déjà cinq personnages.",
     "createFailed": "Le personnage n'a pas pu être créé ({code}).",
     "deleteFailed": "Le personnage n'a pas pu être supprimé ({code}).",
+    "shopNotEmpty": "La boutique de ce personnage au marché contient encore des marchandises ou de l'or. Videz-la avant de supprimer le personnage.",
     "selectMonster": "Choisissez d'abord un monstre.",
     "targetGone": "La cible a disparu.",
     "noWay": "Impossible d'y aller depuis ici.",

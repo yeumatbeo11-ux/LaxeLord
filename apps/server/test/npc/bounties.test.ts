@@ -11,10 +11,11 @@ import { characters } from "../../src/core/schema.js";
 import { seedGameData } from "../../src/db/seed-data.js";
 import { monsterTemplates } from "../../src/game/combat/schema.js";
 import { itemDrops, itemTemplates } from "../../src/game/items/schema.js";
-import { dailyBounties, today } from "../../src/game/npc/bounties.js";
-import { BOUNTY_NPC, bountiesOf, listedBounties } from "../../src/game/npc/bounty-data.js";
+import { dailyBounties } from "../../src/game/npc/bounties.js";
+import { BOUNTY_NPC, PER_DAY, bountiesOf, listedBounties, mountQuest, today } from "../../src/game/npc/bounty-data.js";
 import { npcOf, questKill } from "../../src/game/npc/index.js";
-import { characterBounties, questTemplates } from "../../src/game/npc/schema.js";
+import { ACTIVE, DONE } from "../../src/game/npc/quests.js";
+import { characterBounties, characterQuests, questTemplates } from "../../src/game/npc/schema.js";
 import { NpcMessage, Process } from "../../src/game/npc/wire.js";
 import { mapNpcs, mapSpawns, maps } from "../../src/game/world/schema.js";
 
@@ -91,7 +92,7 @@ test("three different ones a day from the pool of the level, both kinds, and oth
   assert.equal(listedBounties.get(bountiesOf(160, 1)[0]!)!.level, 30);
 });
 
-test("a day: accept, hunt, one reward each; the next day clears the done ones and keeps the one in progress", async () => {
+test("a day: accept, hunt, one reward each; the next day clears them all, also the one in progress", async () => {
   let p = await join(server, "bounty", { bag: [[6100038, 6], [6100039, 6]] });
   beside(server, p, BOUNTY_NPC);
   const ids = offered(p);
@@ -134,17 +135,62 @@ test("a day: accept, hunt, one reward each; the next day clears the done ones an
 
   const next = told(await dailyBounties(npc(), p.s, today() + 1));
   assert.deepEqual(offered(p), bountiesOf(12, today() + 1));
-  assert.deepEqual(next.quests.map((q) => q.id).sort(), [...offered(p), third].sort());
-  assert.deepEqual(next.active, [third]);
-  assert.deepEqual([...next.done].sort(), [kill.id, collect.id].sort(), "hidden from a client that knows them");
-  const kept = (await state(server, p)).quests;
-  assert.deepEqual(kept.map((q) => [q.questId, q.state]), [[third, 1]]);
-  assert.equal(await asked(p, Process.abandon, third), true);
+  assert.deepEqual(next.quests.map((q) => q.id).sort(), offered(p).sort());
+  assert.deepEqual(next.active, []);
+  assert.deepEqual([...next.done].sort(), [...ids].sort(), "hidden from a client that knows them");
+  assert.deepEqual((await state(server, p)).quests, []);
+  assert.equal(await asked(p, Process.complete, third), false);
   assert.equal(await asked(p, Process.accept, third), false, "it was of the day before");
 
   // A clock that was put back pays for no day twice.
   await dailyBounties(npc(), p.s, today());
   const [row] = await server.app.ctx.db.select().from(characterBounties).where(eq(characterBounties.characterId, p.id));
   assert.equal(row!.day, today() + 1);
+  p.c.close();
+});
+
+/** These states, in the DB and in the session. */
+async function having(p: Player, day: number, quests: number[], states: [number, number][]): Promise<void> {
+  const { db } = server.app.ctx;
+  await db.delete(characterQuests).where(eq(characterQuests.characterId, p.id));
+  await db.insert(characterQuests).values(states.map(([questId, s]) => ({ characterId: p.id, questId, state: s, progress: [0, 0, 0, 0] })));
+  await db.update(characterBounties).set({ day, quests }).where(eq(characterBounties.characterId, p.id));
+  const st = npc().session(p.s);
+  st.quests = new Map(states.map(([id, s]) => [id, { state: s, progress: [0, 0, 0, 0] }]));
+  st.bounties = { day, offered: quests };
+  for (const id of quests) st.toldBounties.add(id);
+}
+
+test("who is online over midnight can neither hand in nor accept a bounty of yesterday, and its client drops it", async () => {
+  const yesterday = bountiesOf(1, today() - 1);
+  const old = listedBounties.get(yesterday.find((id) => !bountiesOf(1, today()).includes(id))!)!;
+  const p = await join(server, "midnight", { bag: old.do === "collect" ? old.need : [] });
+  beside(server, p, BOUNTY_NPC);
+  const was = (await state(server, p)).row;
+  await having(p, today() - 1, yesterday, [[old.id, ACTIVE]]);
+  const out = await ask(p.c, request(p, Process.complete, old.id));
+  assert.notEqual(new Reader(out.find((f) => f.id === NpcMessage.process)!).i32(16), 0);
+  const at = out.findIndex((f) => f.id === NpcMessage.questList);
+  const now = told(out.slice(at, at + 2));
+  assert.deepEqual([now.active, now.done.includes(old.id)], [[], true]);
+  assert.deepEqual(offered(p), bountiesOf(1, today()));
+  const after = await state(server, p);
+  assert.deepEqual([after.row.money, after.row.exp, after.quests], [was.money, was.exp, []]);
+
+  await having(p, today() - 1, yesterday, [[mountQuest.id, DONE]]);
+  assert.equal(await asked(p, Process.accept, old.id), false);
+  p.c.close();
+});
+
+test("no more bounties are paid on a day than are offered", async () => {
+  const ids = bountiesOf(1, today());
+  const [mine] = ids.map((id) => listedBounties.get(id)!);
+  const others = all.filter((q) => !ids.includes(q.id)).slice(0, PER_DAY).map((q): [number, number] => [q.id, DONE]);
+  const p = await join(server, "greedy", { bag: mine!.do === "collect" ? mine!.need : [] });
+  beside(server, p, BOUNTY_NPC);
+  await having(p, today(), ids, [...others, [mine!.id, ACTIVE]]);
+  assert.equal(await asked(p, Process.complete, mine!.id), false);
+  await having(p, today(), ids, [...others.slice(1), [mine!.id, ACTIVE]]);
+  assert.equal(await asked(p, Process.complete, mine!.id), true);
   p.c.close();
 });

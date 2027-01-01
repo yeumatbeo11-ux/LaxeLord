@@ -52,6 +52,10 @@ export interface AutoRunDeps {
   offer(way: RunWay): boolean;
   /** That window is open, or the journey has begun. */
   offered(way: RunWay): boolean;
+  /** The player has agreed to pay and the server has not answered yet: where this journey leads is settled. */
+  paying(way: RunWay): boolean;
+  /** Closes that window. */
+  withdraw(): void;
   /** Turns auto attack for the quest on or off; false when fighting does not win the quest. */
   hunt(on: boolean): boolean;
   /** Auto attack has nothing in hand. */
@@ -95,10 +99,12 @@ export function nextLeg(guide: RunGuide, map: number, me: Spot): Leg | null {
   return { kind: place.kind, map, done, at, near, way: null };
 }
 
-/** The leg still leads where the guide points. Another way that became a little shorter is no reason to turn round. */
+/** The leg still leads where the guide points. Another way or fare than the player sees there is a new leg. */
 export function stillLeads(leg: Leg, guide: RunGuide, map: number): boolean {
-  if (leg.map !== map || leg.done !== guide.done || !leg.way !== !guide.way) return false;
-  return leg.way !== null || guide.aims.some((aim) => far(aim, leg.at) < (leg.kind === "npc" ? NPC_MOVED : 1));
+  const { way } = guide;
+  if (leg.map !== map || leg.done !== guide.done || !leg.way !== !way) return false;
+  if (leg.way && way) return leg.way.kind === way.kind && leg.way.to === way.to && leg.way.price === way.price;
+  return guide.aims.some((aim) => far(aim, leg.at) < (leg.kind === "npc" ? NPC_MOVED : 1));
 }
 
 /** A walkable place to the side of the way ahead, from which to try again. */
@@ -122,7 +128,8 @@ export class AutoRun {
   #path: Spot[] = [];
   #sidestepped = false;
   #aside = false;
-  #mark: { at: Spot; since: number } | null = null;
+  /** The nearest it has come to the corner ahead, and when. */
+  #mark: { aim: Spot; gap: number; since: number } | null = null;
   #gateSince = 0;
   #gateTried = 0;
   #struck = 0;
@@ -153,6 +160,17 @@ export class AutoRun {
     if (guide && this.hunting) this.#end("bagFull", guide);
   }
 
+  /** The server refused the journey and the player has been told so; its word may leave out that the gold is short. */
+  refused(): void {
+    if (!this.asks) return;
+    const guide = this.deps.guide(this.questId);
+    const short = this.leg!.way!.price > this.deps.money();
+    this.deps.withdraw();
+    if (guide && short) return this.#end("noGold", guide);
+    this.stop();
+    this.deps.halt();
+  }
+
   start(questId: number): void {
     this.questId = questId;
     this.leg = null;
@@ -167,9 +185,9 @@ export class AutoRun {
 
   /** The phase changes first: auto attack that ends during a hunt ends the run. */
   #calm(): void {
-    if (this.#phase !== "hunt") return;
+    const hunted = this.#phase === "hunt";
     this.#phase = "walk";
-    this.deps.hunt(false);
+    if (hunted) this.deps.hunt(false);
   }
 
   frame(now: number): void {
@@ -183,12 +201,13 @@ export class AutoRun {
       return;
     }
     const map = deps.mapId();
-    if (!this.leg || !stillLeads(this.leg, guide, map)) {
-      const leg = nextLeg(guide, map, me);
+    // A fee just paid changes what the guide advises, but not where the journey goes.
+    const settled = this.asks && this.leg?.map === map && deps.paying(this.leg.way!);
+    if (!this.leg || (!settled && !stillLeads(this.leg, guide, map))) {
+      if (this.asks) deps.withdraw();
+      const leg = (this.leg = nextLeg(guide, map, me));
       if (!leg) return this.#end("noWay", guide);
-      this.leg = leg;
       this.#calm();
-      this.#phase = "walk";
       this.#sidestepped = this.#aside = false;
       this.#mark = null;
       if (leg.way && leg.way.price > deps.money()) return this.#end("noGold", guide);
@@ -196,6 +215,7 @@ export class AutoRun {
       return;
     }
     const { leg } = this;
+    const aim = this.#path[0] ?? leg.at;
     if (this.#phase === "offer") {
       // Too little gold is no sign here: the fee may just have been paid.
       if (!deps.offered(leg.way!)) this.#end("declined", guide);
@@ -207,9 +227,9 @@ export class AutoRun {
         deps.walkTo(gate ? gateFront(gate, GATE_BEYOND) : leg.at, () => undefined);
       }
     } else if (this.#phase === "hunt") this.#hunt(me, guide, now);
-    else if (deps.held() || !this.#mark || far(me, this.#mark.at) > PROGRESS_TILES) this.#mark = { at: me, since: now };
+    else if (deps.held() || this.#mark?.aim !== aim || far(me, aim) < this.#mark.gap - PROGRESS_TILES) this.#mark = { aim, gap: far(me, aim), since: now };
     else if (now - this.#mark.since > STUCK_MS) {
-      const aside = this.#sidestepped ? null : sidestep(me, this.#path[0] ?? leg.at, deps.walkable);
+      const aside = this.#sidestepped ? null : sidestep(me, aim, deps.walkable);
       if (!aside) return this.#end("blocked", guide);
       this.#sidestepped = this.#aside = true;
       this.#mark = null;

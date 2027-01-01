@@ -20,11 +20,13 @@ import { startApp, type App } from "../../src/app.js";
 import { openDatabase, type Database } from "../../src/db/client.js";
 import { seedAccount, seedGameData } from "../../src/db/seed-data.js";
 import { loadConfig } from "../../src/config.js";
+import { enterBundle } from "../../src/core/enter.js";
 import { insertCharacter, type NewItemRow } from "../../src/core/characters.js";
 import { characters } from "../../src/core/schema.js";
 import { NpcObject, worldOf } from "../../src/game/world/index.js";
 import { combatOf } from "../../src/game/combat/index.js";
 import { npcOf, questKill } from "../../src/game/npc/index.js";
+import { weightOf } from "../../src/game/items/index.js";
 import { Box, Container } from "../../src/game/npc/bag.js";
 import { block } from "../../src/game/npc/quests.js";
 import { characterQuests, characterStorage } from "../../src/game/npc/schema.js";
@@ -204,7 +206,7 @@ interface Replay {
   weight?: boolean;
   skip?: (f: FixtureFrame) => boolean;
   ignore?: Set<number>;
-  then?: (f: FixtureFrame) => void;
+  then?: (f: FixtureFrame) => void | Promise<void>;
 }
 
 async function replay(c: RawClient, part: FixtureFrame[], opts: Replay = {}): Promise<number> {
@@ -233,20 +235,31 @@ async function replay(c: RawClient, part: FixtureFrame[], opts: Replay = {}): Pr
       assert.equal(hex(got[k]!.body, mask), hex(want, mask), `${e.id} from line ${e.line}`);
       compared++;
     });
-    opts.then?.(f);
+    await opts.then?.(f);
   }
   return compared;
 }
+
+/** The monster hit in the recording. */
+const HIT = 1222;
+const weightIn = (frames: Frame[]): number => reader(frames.findLast((f) => f.id === 34022)!).u32(WEIGHT[0]);
 
 test("Nia's quests: accept, skill progress, turn in and rewards", async () => {
   await makeLxteste1({ at: [357, 450] });
   const c = await enter();
   besideNpc(41325);
+  const w = worldOf(app.ctx);
+  const target = (await w.spawnOnce(app.ctx.online.get(accountId)!, 10001))!;
+  target.hp = target.maxHp = 10_000;
   const n = await replay(c, fixture.nia, {
     weight: true,
     ignore: new Set([7442]),
+    npcs: { [HIT]: target.id },
+    npcAt: { 34036: [65] },
     then: (f) => {
-      if (f.line === 7426) app.ctx.online.get(accountId)!.char!.exp += 16;
+      if (f.line !== 7426) return;
+      w.removeObject(target);
+      app.ctx.online.get(accountId)!.char!.exp += 16;
     },
   });
   assert.equal(n, 23);
@@ -262,8 +275,10 @@ test("Nia's quests: accept, skill progress, turn in and rewards", async () => {
   const m = await replay(c, fixture.nia2, {
     weight: true,
     // The rest was recorded at the next quest NPC.
-    then: (f) => {
+    then: async (f) => {
       if (f.line === 7819) besideNpc(41222);
+      // The weight with the quest's items, which the original did not tell.
+      if (f.line === 7819 || f.line === 7897) assert.equal(weightIn(await ours(c, 1)), await weightOf(app.ctx, CHAR));
     },
   });
   assert.equal(m, 24);
@@ -463,13 +478,9 @@ test("the rates multiply what a quest gives, and only that", async (t) => {
 
 test("a level from a quest heals the living, and who is dead or dies meanwhile stays dead and can revive", async () => {
   await makeLxteste1({ level: 1, exp: 0, at: [357, 450] });
-  await app.ctx.db.insert(characterQuests).values({ characterId: CHAR, questId: 10010, state: 1, progress: [0, 0, 0, 0] });
   const n = npcOf(app.ctx);
   const combat = combatOf(app.ctx);
-  const q = (await n.tables()).quests.get(10010)!;
-  const real = { ...q };
   const c = await enter();
-  besideNpc(41325);
   const s = app.ctx.online.get(accountId)!;
   const live = s.char!;
   const die = (): void => {
@@ -482,10 +493,8 @@ test("a level from a quest heals the living, and who is dead or dies meanwhile s
     assert.ok(live.hp > 0 && live.state === 0, "revived");
   };
   try {
-    Object.assign(q, { exp: 5000 });
     die();
-    const request = frameAt("nia", 7392);
-    await ask(c, { id: request.id, body: bytes(request) });
+    await n.transact(s, (op) => n.gainExp(op, 5000));
     assert.equal(live.exp, 5000);
     assert.ok(live.level > 1);
     await staysDeadUntilRevived();
@@ -506,7 +515,6 @@ test("a level from a quest heals the living, and who is dead or dies meanwhile s
     const { look } = worldOf(app.ctx).playerOf(s)!;
     assert.deepEqual([live.hp, live.mp, look.hp, look.maxHp], [maxHp, maxMp, maxHp, maxHp]);
   } finally {
-    Object.assign(q, real);
     await leave(c);
   }
 });
@@ -572,7 +580,11 @@ test("a collect quest counts its item as soon as it is picked up, and no longer 
   c.send(id, body);
   await counted(20);
   pick(5111002);
-  assert.deepEqual((await ours(c, 1)).map((f) => f.id), [34034]);
+  const got = await ours(c, 2);
+  assert.deepEqual(got.map((f) => f.id), [34034, 34022]);
+  const weight = await weightOf(app.ctx, CHAR);
+  assert.ok(weight > 0);
+  assert.equal(weightIn(got), weight, "the weight is told after a pick-up");
   await assert.rejects(ours(c, 1), /no frame in time/, "nothing changed for the quest");
   await leave(c);
 });
@@ -608,4 +620,139 @@ test("fits counts what stacks take before asking for free slots", async () => {
   assert.equal(box.fits([[5111002, 1], [5111002, 1], [2180001, 1]], data), false);
   assert.equal(box.fits([[5111002, most + 1]], data), true);
   assert.equal(box.fits([[5111002, most + 2]], data), false);
+});
+
+test("the dead use neither shop nor storage nor quest NPCs", async () => {
+  const bag: (Item | null)[] = Array(60).fill(null);
+  bag[0] = makeItem(5111001, 10);
+  bag[1] = { ...makeItem(2180001), durability: 5 };
+  await makeLxteste1({ bag, level: 3, exp: 519, money: 5000, at: [349, 296] });
+  await app.ctx.db.delete(characterStorage).where(eq(characterStorage.characterId, CHAR));
+  await app.ctx.db.insert(characterQuests).values({ characterId: CHAR, questId: 10010, state: 1, progress: [0, 0, 0, 0] });
+  const c = await enter();
+  const n = npcOf(app.ctx);
+  const s = app.ctx.online.get(accountId)!;
+  const pirro = besideNpc(41121);
+  n.remember(s, pirro, { item: makeItem(5111002, 1), price: 1 });
+  const slot = (owner: number, container: number, at: number, item: Item | null): ItemSlot => ({ owner, container, slot: at, item });
+  const process = (what: number, ...at: [number, number][]): Frame => {
+    const body = encodeProcessRequest(CHAR, what);
+    const v = new DataView(body.buffer, body.byteOffset);
+    for (const [a, value] of at) v.setUint32(a - 4, value, true);
+    return { id: ClientMessage.ProcessRequest, body };
+  };
+  const quest = (what: number): Frame => {
+    const body = bytes(frameAt("nia", 7392));
+    new DataView(body.buffer).setUint32(16, what, true);
+    return { id: 34017, body };
+  };
+  const shop = [
+    { id: 34034, body: patch(bytes(frameAt("shopPirro", 8033)), 20, PIRRO, pirro) },
+    encodeMoveItem(CHAR, slot(CHAR, Box.bag, 0, makeItem(5111001, 10)), slot(pirro, Box.shop, 0, null)),
+    process(Process.buyBack, [48, pirro], [88, 5111002], [92, 0]),
+    process(Process.repairAll, [48, pirro]),
+    process(Process.repair, [48, pirro], [88, Box.bag], [92, 1]),
+  ];
+  const storage = [
+    encodeMoveItem(CHAR, slot(CHAR, Box.bag, 0, makeItem(5111001, 10)), slot(CHAR, Box.storage, 0, null)),
+    { id: 34045, body: bytes(frameAt("storage", 9490)) },
+  ];
+  const quests = [quest(Process.complete), quest(Process.abandon)];
+  const { maxHp } = app.ctx.rules.deriveStats(s.char!);
+  const places: [number, Frame[]][] = [[41121, shop], [41180, storage], [41325, quests]];
+  await app.ctx.saves.save(s.char!);
+  const before = await stored();
+  s.char!.hp = 0;
+  for (const [npc, requests] of places) {
+    const id = besideNpc(npc);
+    if (requests === storage) n.session(s).storageNpc = id;
+    for (const [i, f] of requests.entries()) {
+      const out = (await ask(c, f)).filter((g) => OURS.has(g.id));
+      assert.equal(out.length, 1, `${npc} request ${i} gets one refusal, not ${out.map((g) => g.id)}`);
+      assert.deepEqual(await stored(), before, `${npc} request ${i}`);
+    }
+  }
+  const opened = async () => (await ask(c, { id: 34065, body: patch(bytes(frameAt("storage", fixture.storage.find((f) => f.id === 34065)!.line)), 8, WHEENA, besideNpc(41180)) })).length;
+  const closed = await opened();
+  // The same messages from the living all do something, so death was the reason.
+  s.char!.hp = maxHp;
+  assert.ok((await opened()) > closed, "the storage opens");
+  let last = before;
+  for (const [npc, requests] of places) {
+    besideNpc(npc);
+    const again = requests === shop ? [shop[4]!, shop[2]!, shop[1]!, shop[0]!] : requests === storage ? [storage[1]!] : [quests[1]!];
+    for (const f of again) {
+      await ask(c, f);
+      const now = await stored();
+      assert.notDeepEqual(now, last, `${npc}: ${f.id}`);
+      last = now;
+    }
+  }
+  await leave(c);
+});
+
+test("a skill quest counts a cast that worked, and none that was refused", async () => {
+  const quest = 10070;
+  await makeLxteste1({ level: 1, at: [357, 450] });
+  await app.ctx.db.insert(characterQuests).values({ characterId: CHAR, questId: quest, state: 1, progress: [1, 0, 0, 0] });
+  const c = await enter();
+  const s = app.ctx.online.get(accountId)!;
+  const w = worldOf(app.ctx);
+  const request = frameAt("nia", 7426);
+  const left = () => npcOf(app.ctx).session(s).quests!.get(quest)!.progress[0];
+  const cast = async (target: number): Promise<void> => {
+    combatOf(app.ctx).fighter(s)!.ready.clear();
+    await ask(c, { id: request.id, body: patch(bytes(request), 65, HIT, target) });
+    await new Promise((r) => setTimeout(r, 50));
+  };
+  const near = (await w.spawnOnce(s, 10001))!;
+  near.hp = near.maxHp = 10_000;
+  await cast(HIT);
+  assert.equal(left(), 1, "nobody there");
+  const { mp } = s.char!;
+  s.char!.mp = 0;
+  await cast(near.id);
+  assert.equal(left(), 1, "without the MP");
+  s.char!.mp = mp;
+  const at = near.at(w.now());
+  w.playerOf(s)!.place({ x: at.x + 60 * CELL, y: at.y }, w.now());
+  await cast(near.id);
+  assert.equal(left(), 1, "out of reach");
+  w.playerOf(s)!.place(at, w.now());
+  s.char!.mp = mp;
+  await cast(near.id);
+  for (let i = 0; i < 100 && left() !== 0; i++) await new Promise((r) => setTimeout(r, 20));
+  assert.equal(left(), 0);
+  w.removeObject(near);
+  await leave(c);
+});
+
+test("giving up a quest takes its items back and tells the weight", async () => {
+  const q = [...(await npcOf(app.ctx).tables()).quests.values()].find((d) => !d.what && d.bring.length)!;
+  const bag: (Item | null)[] = Array(60).fill(null);
+  q.bring.forEach(([id, count], i) => (bag[i] = makeItem(id, count)));
+  await makeLxteste1({ bag, level: 3, at: [357, 450] });
+  await app.ctx.db.insert(characterQuests).values({ characterId: CHAR, questId: q.id, state: 1, progress: [0, 0, 0, 0] });
+  const c = await enter();
+  const body = bytes(frameAt("nia", 7392));
+  const v = new DataView(body.buffer);
+  v.setUint32(16, Process.abandon, true);
+  v.setUint32(84, q.id, true);
+  const out = await ask(c, { id: 34017, body });
+  assert.deepEqual((await stored()).quests, []);
+  assert.equal((await stored()).items.filter((i) => i.container === Box.bag).length, 0);
+  assert.equal(weightIn(out), await weightOf(app.ctx, CHAR));
+  await leave(c);
+});
+
+test("the weight at login is that of the whole inventory", async () => {
+  // Nothing in the bag: what is worn counts.
+  await makeLxteste1({ bag: Array(60).fill(null), level: 3, at: [357, 450] });
+  const weight = await weightOf(app.ctx, CHAR);
+  assert.ok(weight > 0);
+  const c = await enter();
+  const s = app.ctx.online.get(accountId)!;
+  const frames = await enterBundle(app.ctx, s);
+  assert.deepEqual(frames.filter((f) => f.id === 34006).map((f) => decodeInventory(reader(f)).weight), [weight]);
+  await leave(c);
 });

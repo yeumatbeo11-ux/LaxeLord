@@ -100,7 +100,7 @@ test("moving breaks the cast; an attack or a hit ends the ride and forbids the n
   assert.deepEqual(rides(await ask(p.c)), [{ t: "off", who: p.id, why: "busy" }]);
 
   await ride(p);
-  const strike = new Writer(85).header(p.id).u32(16, 0).body;
+  const strike = new Writer(85).header(p.id).u32(16, 0).u8(64, 1).u32(65, p.id).body;
   assert.deepEqual(rides(await ask(p.c, { id: ClientMessage.UseItem, body: strike })), [{ t: "off", who: p.id, why: "busy" }]);
   assert.equal(pace(p), 65);
   assert.deepEqual(await use(p), [{ t: "refused", why: "fight" }]);

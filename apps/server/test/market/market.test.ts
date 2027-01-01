@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { eq, inArray } from "drizzle-orm";
 import type { Frame } from "@laxelore/protocol/framing.js";
 import { ClientMessage } from "@laxelore/protocol/ids.js";
+import { Reader } from "@laxelore/protocol/reader.js";
 import { encodeDeleteCharacter } from "@laxelore/protocol/wire.js";
 import { startApp } from "../../src/app.js";
 import { limitsUsed } from "../../src/core/rate.js";
@@ -12,6 +13,7 @@ import { friendsOf } from "../../src/game/friends/index.js";
 import { characterItems } from "../../src/game/items/schema.js";
 import { Ground, KEEPER, MARKET_MAP, RULES } from "../../src/game/market/data.js";
 import { marketOf } from "../../src/game/market/index.js";
+import { SHOP_NOT_EMPTY } from "../../src/game/market/service.js";
 import { marketDeals, marketGoods, marketOrders, marketShops } from "../../src/game/market/schema.js";
 import { MARKET } from "../../src/game/market/wire.js";
 import { npcOf } from "../../src/game/npc/index.js";
@@ -63,7 +65,7 @@ beforeEach(async () => {
   all = [];
   round++;
   marketOf(ctx()).clock = Date.now;
-  for (const { id } of await db().select({ id: marketShops.characterId }).from(marketShops)) await marketOf(ctx()).forget(id);
+  for (const { id } of await db().delete(marketShops).returning({ id: marketShops.characterId })) await marketOf(ctx()).forget(id);
   limitsUsed.clear();
 });
 
@@ -523,12 +525,43 @@ test("the keeper finds all that is on offer; elsewhere there is no market", asyn
   assert.deepEqual(await say(b, want(POTION, 1, 1), { op: "view", shop: a.id }), ["map", "far"]);
 });
 
-test("a deleted character's shop leaves the market with all that is in it", async () => {
-  const [a, b] = await pair({ bag: [[POTION, 5]] }, { money: 100 }, put(0, POTION, 5, 10));
+test("a character is not deleted while its shop holds anything: goods, gold of orders, what they bought, or the till", async () => {
+  const [a, b] = await pair({ money: 100, bag: [[POTION, 5]] }, { money: 100, bag: [[POTION, 5]] }, put(0, POTION, 5, 10), want(POTION, 5, 10));
+  const [[potions], [order]] = [await goodsOf(a.id), await ordersOf(a.id)];
   await gone(a);
   const { c } = await select(server, a.name);
-  await ask(c, { id: ClientMessage.DeleteCharacter, body: encodeDeleteCharacter(0, a.id, PASSWORD, ctx().enc) });
-  c.close();
+  const remove = async (): Promise<number> => {
+    const out = await ask(c, { id: ClientMessage.DeleteCharacter, body: encodeDeleteCharacter(0, a.id, PASSWORD, ctx().enc) });
+    return new Reader(out.find((f) => f.id === ClientMessage.DeleteCharacter)!).u32(16);
+  };
+  const refused = async (what: string): Promise<void> => {
+    const was = await total(a, b);
+    assert.equal(await remove(), SHOP_NOT_EMPTY, what);
+    assert.deepEqual(await total(a, b), was, what);
+    assert.equal((await db().select().from(characters).where(eq(characters.id, a.id))).length, 1, what);
+  };
+  await refused("goods and an order");
   await settle(b);
-  assert.deepEqual([b.market.shops.size, (await db().select().from(marketShops).where(eq(marketShops.characterId, a.id))).length, (await goodsOf(a.id)).length], [0, 0, 0]);
+  assert.equal(b.market.shops.size, 1, "the shop stays open");
+  assert.deepEqual(await say(b, buy(a, potions!.id, POTION, 5, 10)), [""]);
+  await refused("gold in the till and an order");
+  assert.deepEqual(await say(b, { op: "sell", shop: a.id, id: order!.id, slot: 0, item: POTION, count: 5, price: 10 }), [""]);
+  await refused("the till and what the order bought");
+  await db().update(marketShops).set({ till: 0 }).where(eq(marketShops.characterId, a.id));
+  await refused("only what the order bought");
+  await db().delete(marketGoods).where(eq(marketGoods.shopId, a.id));
+  assert.equal(await remove(), 0);
+  assert.deepEqual(await db().select().from(marketShops).where(eq(marketShops.characterId, a.id)), []);
+  assert.deepEqual(await db().select().from(characters).where(eq(characters.id, a.id)), []);
+  c.close();
+});
+
+test("a sale and the deletion of the seller at the same time lose nothing", async () => {
+  const [a, b] = await pair({ bag: [[POTION, 1]] }, { money: 100 }, put(0, POTION, 1, 10));
+  const [potion] = await goodsOf(a.id);
+  const was = await total(a, b);
+  await gone(a);
+  const [[sold], why] = await Promise.all([say(b, buy(a, potion!.id, POTION, 1, 10)), marketOf(ctx()).forget(a.id)]);
+  assert.deepEqual([sold, why], ["", SHOP_NOT_EMPTY]);
+  assert.deepEqual(await total(a, b), was);
 });

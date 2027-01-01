@@ -14,6 +14,7 @@ export const CombatMessage = { gauge: 34051, skillBook: 34015, resisted: 48220 }
 export const Outcome = { none: 0, hit: 0x200000, combo: 0x200001, critical: 0x200002, miss: 0x10000, block: 0x20000 } as const;
 
 export const ATTACK_SIZE = 705;
+/** What fits into the message; how many a blow may have is in the protocol's combat-rules.ts. */
 export const MAX_TARGETS = 32;
 
 export interface TargetResult {

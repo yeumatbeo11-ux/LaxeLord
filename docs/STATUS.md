@@ -3,17 +3,67 @@
 Updated by the main session at the end of every working session. Read this
 first when starting or resuming; it is the source of truth after compaction.
 
-## Current state
+## Current state (2027-01-01)
 
-- Repo: existing Laxe Lore revival (client three.js/Vite, server
-  Node/WebSocket/Drizzle/Postgres+PGlite, shared `packages/protocol`).
-  Playable locally per README (`pnpm install && pnpm build`, seed, start,
-  http://localhost:7100).
-- Agent pack added 2026-12-29: `AGENTS.md`, `CLAUDE.md` (main = Sonnet 5.6
-  medium, orchestrator only), `.claude/agents/file-scout.md` (Haiku 5.5,
-  search), `.claude/agents/opus-coder.md` (Opus 5.6, coding),
-  `.claude/settings.json` (pins main model + effort).
-- No feature work started under this pack yet.
+- Branch `add-custom-monster-from-lol`. Everything up to `527a1ba` (guild boss,
+  B3) is committed; sections below that say "uncommitted" are older than that.
+- Uncommitted: the exploit and bug fixes of 2027-01-01 (next section). The
+  owner commits.
+- Last checks (main session): typecheck OK, build OK, server tests 379/379,
+  e2e 24/24 with `LAXE_CHROME=C:\Program Files\Google\Chrome\Application\chrome.exe`
+  (Playwright's own Chromium is not installed).
+- An intermittent native V8 crash (Node 24.24.0) can fail one test file; rerun.
+
+## Exploit and bug fixes — done 2027-01-01 (uncommitted)
+
+No protocol id/layout or DB schema change. New shared file
+`packages/protocol/src/combat-rules.ts` (`MAX_AREA_TARGETS`).
+
+Session A (exploits)
+- Targets: basic and single-target 1, area 8 (owner's number; no skill data has
+  a count). Extra ids are cut, not refused. A strike naming nobody is refused.
+- Caps (owner chose "Moderate", `CAPS` in `combat/stats.ts`): evasion 50, combo
+  50, damage reduction 60 (percent part only), attack speed +60 (means 60% less
+  time between hits), move speed +50, reflect 50, total crit 60; slows stop at
+  30% of base; mount bonus after the move cap. Attack-speed `Math.abs` fixed.
+- Guild blessing only for those who entered the run; members above the level
+  recorded at the call cannot join; the win is one transaction.
+- Crypt passed items only for characters who claimed that chest today.
+- Bounties: 3 completions a day, accepted ones expire at 00:00 UTC, offer day
+  rechecked at accept and hand-in.
+- Crafted gear (with a maker's name) sells for `floor(price/15)`; audit of 225
+  recipes found 1 loop (24 at negative tendency), now 0.
+- Outsiders, party and opponent cannot heal, buff or cleanse a duellist.
+
+Session B (bugs)
+- Loot anchor stays where auto was turned on (in a quest hunt it follows hits).
+- Auto-run: leg compares kind, destination and price; stuck = no progress to the
+  next path point; refused fare ends the run; gate reason shown.
+- Client loot lock ends after 30 s.
+- Dead players cannot shop, use storage or quest NPCs; use-skill quests count
+  only successful casts; bag merge is one transaction; bag weight is refreshed
+  after pickup/quest changes and correct at login.
+- `custom-maps.json` is validated at start; a character on a missing map moves
+  to Mioden. Resurrection offer lasts 60 s.
+- A skill with no implemented effect is refused before MP (only 5069).
+- Spawn editor: 5000 places in all; loud warning with production-looking config.
+- Deleting a character whose market shop holds goods or gold is refused (result
+  6, new message in 15 languages): bag and storage are per character, so there
+  is nowhere to refund to.
+
+Owner to decide
+- Keep refuse-on-delete, crafted-gear price, and "missing the next guild kill
+  ends your blessing early"?
+- Should fighting range (not only loot) be limited around the auto anchor?
+- Skill 5069 has target `self` in its data, unlike its lower ranks (`area`).
+- Haste skills 308x/409x give more flat speed than the cap at high levels.
+
+Open / not verified
+- Not played by hand in a browser (8-target areas, capped haste, new refusals,
+  auto-run, loot anchor). New translations unreviewed.
+- Multi-hit and ignore-defense effects (16000-16002, 16010) are still plain hits.
+- Buffs cast just before a duel carry into it. Using a potion does not refresh
+  the shown weight. Agility tooltip crit does not match the server.
 
 ## Done 2026-12-29 — all 6 tasks of TOP6-PROMPT.md
 
@@ -35,14 +85,6 @@ e2e 13/13 (needs `LAXE_CHROME=<chrome.exe>` on this PC).
 
 - Protocol: DeleteCharacter (34005) gained `password` (16 B EUC-KR at 24).
 - Skill learning stays usable anywhere (no distance check).
-
-## Open gaps
-
-- Area skills cost MP but hit nothing on the server (also when auto-cast).
-- Bag stack merge is still two separate writes.
-- Movement: walls not checked; backward jumps along the current walk allowed.
-- Seed guard only checks `gamedata.json`, not `data/world/core.json`.
-- Not tried on real Postgres/Docker; translations not reviewed by speakers.
 
 ## Roadmap run (branch `roadmap`, started 2026-12-29)
 
@@ -73,12 +115,8 @@ players cannot move, cross, take a portal or pick up; players between maps
 cannot attack, pick up, shop, use storage or turn in quests. Typecheck OK,
 server tests 103/103, e2e 14/14.
 
-Still open (found by reading code, untested):
-
-- `game/npc/index.ts`: any UseSkill message advances "use skill" quests, even
-  a refused one.
-- Dead players can still use shops, storage and quest NPCs.
-- Behind a reverse proxy all players share one IP for the login locks.
+Still open: behind a reverse proxy all players share one IP for the login locks.
+(The other two gaps found then were fixed 2027-01-01.)
 
 ## Auto config panel — done 2026-12-30 (not committed)
 
@@ -130,14 +168,9 @@ the legs of `guide.ts`, `host/run-bar.ts` shows the destination.
 
 ## Next step
 
-- Owner: follow "Guild + party: in-game test checklist and open items" at the
-  end of this file; all three tasks of `prompt/GUILD-PARTY-EXP-TASK.md` are done.
-- Owner: test Cho'Gath in game; then decide on the reach of big monsters and
-  the batch pipeline.
-- Owner: measure GPU % with sleeping windows and the Light preset, then commit.
-- Owner: test the auto panel and auto-run in game, then commit.
-- Owner: answer `docs/proposals/`, restart the dev server, test in game,
-  merge `roadmap` into `main`.
+- Owner: answer the questions under "Owner to decide" above, play-test, commit.
+- Owner: older in-game checks still open (guild + party list, Cho'Gath, auto
+  panel, auto-run, sleeping windows), and `docs/proposals/`.
 
 ## Decisions
 

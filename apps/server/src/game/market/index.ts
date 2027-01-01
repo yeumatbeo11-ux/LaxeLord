@@ -9,7 +9,7 @@ export function register(ctx: ServerContext): void {
   const market = marketOf(ctx);
   ctx.onEnterWorld((s) => market.enter(s));
   ctx.onLeaveWorld((s) => market.leave(s));
-  ctx.onDeleteCharacter((charId) => market.forget(charId));
+  ctx.onMayDeleteCharacter((charId) => market.forget(charId));
   ctx.onTick(() => market.tick());
 
   ctx.on(MARKET, async (s, _r, f) => {

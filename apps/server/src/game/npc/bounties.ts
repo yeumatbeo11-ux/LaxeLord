@@ -1,14 +1,11 @@
 import { eq } from "drizzle-orm";
 import type { Frame } from "@laxelore/protocol/framing.js";
 import type { GameSession } from "../../core/session.js";
-import { bountiesOf, listedBounties } from "./bounty-data.js";
-import { ACTIVE, DONE, book, draftQuests, quests, save } from "./quests.js";
+import { bountiesOf, listedBounties, today } from "./bounty-data.js";
+import { ACTIVE, book, draftQuests, quests, save } from "./quests.js";
 import { characterBounties } from "./schema.js";
 import type { NpcService, Op } from "./service.js";
 import { questList } from "./wire.js";
-
-const DAY_MS = 86_400_000;
-export const today = (): number => Math.floor(Date.now() / DAY_MS);
 
 /** What the client must know of the day's bounties; nothing when it knows already. */
 export async function dailyBounties(n: NpcService, s: GameSession, day = today()): Promise<Frame[]> {
@@ -27,7 +24,7 @@ export async function dailyBounties(n: NpcService, s: GameSession, day = today()
   return [questList(s.charId, shown), book(n, await n.tables(), s, all)];
 }
 
-/** On a new day, the finished ones are cleared and others offered; one still in progress stays, to be handed in later. */
+/** On a new day those of the day before are cleared, finished or not, and others offered. */
 async function offer(n: NpcService, op: Op, day: number): Promise<number[]> {
   const { db, c } = op;
   const [row] = await db.select().from(characterBounties).where(eq(characterBounties.characterId, c.id));
@@ -35,9 +32,7 @@ async function offer(n: NpcService, op: Op, day: number): Promise<number[]> {
   if (row && row.day >= day) return row.quests;
   const all = await draftQuests(n, op);
   for (const id of listedBounties.keys()) {
-    if (all.get(id)?.state !== DONE) continue;
-    all.delete(id);
-    await save(op, id, undefined);
+    if (all.delete(id)) await save(op, id, undefined);
   }
   const fresh = { day, quests: bountiesOf(c.level, day) };
   await db.insert(characterBounties).values({ characterId: c.id, ...fresh }).onConflictDoUpdate({ target: characterBounties.characterId, set: fresh });

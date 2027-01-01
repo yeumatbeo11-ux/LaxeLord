@@ -690,7 +690,7 @@ test("exp of a kill still counts for who dies, levels up or leaves before it is 
   assert.equal(w.object(last.id), last);
 });
 
-test("of two monsters killed by one swing each is paid for once, whoever hits them meanwhile", async (t) => {
+test("of two monsters killed by one area skill each is paid for once, whoever hits them meanwhile", async (t) => {
   const { ctx } = server.app;
   const combat = combatOf(ctx);
   const [a, b] = await people(2);
@@ -701,15 +701,16 @@ test("of two monsters killed by one swing each is paid for once, whoever hits th
   const targets = [await monsterBy(a!), await monsterBy(a!)];
   for (const m of targets) m.hp = 1;
   const before = onGround().length;
-  const swing = (m: Member): Frame => {
-    combat.fighter(m.s)!.lastBasic = -Infinity;
+  const GRENADE_15 = 3010;
+  const blast = (m: Member): Frame => {
+    Object.assign(m.s.char!, { skills: [GRENADE_15], mp: 40 });
     const position = { ...SPOT, z: 0 };
-    return { id: ClientMessage.UseItem, body: encodeAttack({ casterId: m.id, code: 0, hp: 0, mp: 0, position, targets: targets.map((x) => ({ objectId: x.id, hp: 0, mp: 0 })) }) };
+    return { id: ClientMessage.UseSkill, body: encodeAttack({ casterId: m.id, code: GRENADE_15, hp: 0, mp: 0, position, targets: targets.map((x) => ({ objectId: x.id, hp: 0, mp: 0 })) }) };
   };
   const release = holdSaves(a!);
-  const first = ask(a!.c, swing(a!));
+  const first = ask(a!.c, blast(a!));
   for (let i = 0; i < 100 && !targets[0]!.dead; i++) await new Promise((r) => setTimeout(r, 10));
-  await ask(b!.c, swing(b!));
+  await ask(b!.c, blast(b!));
   await release();
   await first;
   assert.deepEqual(targets.map((m) => m.killerId), [a!.id, a!.id]);

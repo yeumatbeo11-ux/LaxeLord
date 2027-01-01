@@ -75,6 +75,7 @@
     "fiveCharacters": "Kamu sudah punya lima karakter.",
     "createFailed": "Karakter tidak bisa dibuat ({code}).",
     "deleteFailed": "Karakter tidak bisa dihapus ({code}).",
+    "shopNotEmpty": "Toko karakter ini di pasar masih berisi barang atau emas. Kosongkan dulu sebelum menghapus karakter.",
     "selectMonster": "Pilih monster dulu.",
     "targetGone": "Target sudah hilang.",
     "noWay": "Tidak ada jalan ke sana dari sini.",

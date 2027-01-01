@@ -84,6 +84,8 @@ export type WorldEmit =
   | { t: "promoted"; classId: number; className: string }
   | { t: "mapUnavailable"; mapId: number }
   | { t: "markers" }
+  /** The player has been told why. */
+  | { t: "travelRefused" }
   | { t: "leave" };
 
 export interface WorldPerson {
@@ -124,6 +126,8 @@ export interface World {
   /** Opens the captain's window at this destination; paying is left to the player. */
   offerShip(way: Exit): boolean;
   readonly shipOffered: boolean;
+  /** The player asked for a journey and the server has not answered yet. */
+  readonly travelling: boolean;
   on(listener: (event: WorldEmit) => void): () => void;
   readonly model: WorldModel;
   readonly el: HTMLElement;
@@ -198,6 +202,8 @@ export function createWorld(options: WorldOptions): World {
   let walkedTo = { x: 0, y: 0 };
   let moveTimer: ReturnType<typeof setTimeout> | undefined;
   let lastTile: { tileX: number; tileY: number } | null = null;
+
+  const travelling = (): boolean => travelAt > 0 && performance.now() - travelAt < TRAVEL_ERROR_MS;
 
   const me = (): SelfSpot | null => {
     for (const entity of options.entities()) {
@@ -449,11 +455,12 @@ export function createWorld(options: WorldOptions): World {
         say(refusalText(event.result), true);
         break;
       case "error":
-        if (travelAt && performance.now() - travelAt < TRAVEL_ERROR_MS) {
+        if (travelling()) {
           travelAt = 0;
           say(byScroll && event.code === 101 ? worldText("noTeleportScroll") : refusalText(event.code), true);
           ui.travel.changed();
           ui.stillClosed();
+          emit({ t: "travelRefused" });
         }
         break;
       case "promoted": {
@@ -638,6 +645,9 @@ export function createWorld(options: WorldOptions): World {
     },
     get shipOffered() {
       return !!model && ui.travel.window.isOpen;
+    },
+    get travelling() {
+      return travelling();
     },
     talkTo(objectId) {
       const npc = model?.npcs.get(objectId);

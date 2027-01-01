@@ -486,6 +486,26 @@ test("nothing is lost with a full bag, and what nobody wanted is there for the f
   assert.equal(got, 3, `${x} and ${y}`);
 });
 
+test("who had the chest today gets nothing of what the others leave", async () => {
+  const [a, b] = [await diver("a"), await diver("b")];
+  await server.app.ctx.db.insert(cryptChests).values({ characterId: b.id, boss: "tanise", day: Math.floor(Date.now() / 86_400_000) });
+  const run = await dive(a, b);
+  const id = await slay(run, a);
+  toChest(run, id, a, b);
+  await tell(b, { op: "use", id });
+  await until("a lot", () => a.loot.some((x) => x.t === "lot"));
+  await until("told", () => last(b, "chest")?.chest.already === true);
+  assert.ok(!b.loot.some((x) => x.t === "lot"), "no part in the dice");
+  const lot = a.loot.find((x) => x.t === "lot")!;
+  await lootOp(b, { op: "lot", id: lot.id, pick: "greed" });
+  await lootOp(a, { op: "lot", id: lot.id, pick: "pass" });
+  await until("nobody", () => a.loot.some((x) => x.by === "nobody"));
+  assert.deepEqual(whys(await tell(b, { op: "use", id })), ["notNow"]);
+  assert.deepEqual(await weapons(a, b), [0, 0]);
+  await tell(a, { op: "use", id });
+  assert.deepEqual(await weapons(a, b), [1, 0]);
+});
+
 test("the last boss ends the run: a result, a record, and time to leave", async () => {
   const a = await diver("a");
   await server.app.ctx.db.delete(cryptRecords);

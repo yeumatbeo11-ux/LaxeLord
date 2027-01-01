@@ -31,7 +31,7 @@ interface Lot {
   picks: Map<number, Pick>;
 }
 
-/** What nobody wanted, for anyone (0), or what did not fit in the bag of the one it belongs to. */
+/** What nobody wanted, for anyone with a share of the chest (0), or what did not fit in the bag of the one it belongs to. */
 interface Kept extends Goods {
   lot: number;
   charId: number;
@@ -42,6 +42,8 @@ interface Chest {
   at: { x: number; y: number };
   /** By character id: who was in the run when the boss died. */
   who: Set<number>;
+  /** Those of them who got their own share of it: nobody else gets any of the shared pieces. */
+  claimed: Set<number>;
   state: "shut" | "open" | "done";
   since: number;
   by: number;
@@ -82,7 +84,7 @@ export class CryptLoot {
   add(boss: Boss, now: number): void {
     // Also those whose clients are still loading. Nobody can come in during a fight.
     const who = new Set([...this.run.members.keys()].map((s) => s.charId));
-    const chest: Chest = { boss, at: middle(boss.chest), who, state: "shut", since: now, by: 0, lots: [], kept: [], busy: 0, told: "" };
+    const chest: Chest = { boss, at: middle(boss.chest), who, claimed: new Set(), state: "shut", since: now, by: 0, lots: [], kept: [], busy: 0, told: "" };
     this.chests.push(chest);
     this.refresh(chest);
   }
@@ -125,7 +127,7 @@ export class CryptLoot {
 
   private async takeKept(chest: Chest, s: GameSession): Promise<void> {
     const { run } = this;
-    const mine = chest.kept.filter((k) => !k.charId || k.charId === s.charId);
+    const mine = chest.kept.filter((k) => (k.charId ? k.charId === s.charId : chest.claimed.has(s.charId)));
     if (!mine.length) return run.send(s, { t: "refused", op: "use", why: "notNow" });
     chest.kept = chest.kept.filter((k) => !mine.includes(k));
     chest.busy++;
@@ -187,6 +189,7 @@ export class CryptLoot {
       run.send(s, { ...told, already: true });
       return false;
     }
+    chest.claimed.add(s.charId);
     s.send(moneyFrame(s.charId, s.char.money));
     const potions = { id: HP_POTION, count: boss.loot.potions };
     const full = (await give(run.ctx, s, [potions])) !== "ok";

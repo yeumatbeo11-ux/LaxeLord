@@ -13,7 +13,7 @@ import { guildOf } from "../guild/index.js";
 import { BOSS_ATTACK, BOSS_TIMES, customMonsters, isBoss, levelDrops, type CustomMonster } from "../monsters/index.js";
 import { EACH_PERCENT, partyOf } from "../party/index.js";
 import { LOOK_EVERY, TOO_STRONG, TURN_AT, TURN_EVERY, aggroCells } from "./aggro.js";
-import { Percent, bonusOf, buffsOf, isBuff, loadBonus, percentOf, raised } from "./stats.js";
+import { CAPS, Percent, bonusOf, buffsOf, cappedPace, cappedPercent, isBuff, loadBonus, percentOf, raised, reduced } from "./stats.js";
 import { BOSS_RESISTS, CURES, DRAIN_EVERY, FIRST_CHANCE, Status, amountNow, barrierBurn, barrierChill, clumsiness, drainOf, nextDrain } from "./status.js";
 import { combatData, type CombatData, type SkillInfo } from "./data.js";
 import {
@@ -34,11 +34,13 @@ import {
 
 export const Effects = { arrival: 19990, restoreHp: 11000, hpOverTime: 11001, restoreMp: 11010, mpOverTime: 11011, teleport: 11100 } as const;
 export const ARRIVAL_MS = 3000;
+/** How long who is dead may think about being revived. */
+export const RISE_OFFER_MS = 60_000;
 export const GAUGE_STEP = 12;
 export const GAUGE_MAX = 3000;
 /** In cells, on top of a skill's range: the client's place of both is a little old. */
 export const REACH_SLACK = 5;
-const RESTORES = new Set<number>([Effects.restoreHp, Effects.hpOverTime, Effects.restoreMp, Effects.mpOverTime]);
+export const RESTORES: ReadonlySet<number> = new Set<number>([Effects.restoreHp, Effects.hpOverTime, Effects.restoreMp, Effects.mpOverTime]);
 /** A motion the client does not know: it only takes the speeds. */
 const SPEED_ONLY = 0;
 const DEAD = 9;
@@ -76,8 +78,8 @@ export class Fighter {
   protectedUntil = 0;
   /** The map it is on, and until when it is new there: no monster attacks it first. */
   arrived = { mapId: 0, until: 0 };
-  /** A skill that would revive it, until it accepts or dies anew. */
-  riseOffer: { casterId: number; effects: Effect[] } | undefined;
+  /** A skill that would revive it, until it accepts, dies anew or `until` is over. */
+  riseOffer: { casterId: number; effects: Effect[]; until: number } | undefined;
 
   constructor(s: GameSession, buffs: Map<number, Buff>) {
     this.s = s;
@@ -104,9 +106,13 @@ export class CombatService {
   rng: () => number = Math.random;
   /** Whether `s` may hurt that player now; only a running duel says yes. */
   mayHurt: (s: GameSession, target: GameSession) => boolean = () => false;
+  /** Whether a skill of `s` may help that player now; a duel says no to everybody but the player itself. */
+  mayHelp: (s: GameSession, target: GameSession) => boolean = () => true;
   /** Where one who rises without a skill does so with full HP; false when it may not now, undefined for the usual way. */
   riseAt: (s: GameSession) => XY | false | undefined = () => undefined;
   readonly onAct: ((s: GameSession, act: CombatAct) => void)[] = [];
+  /** After a skill was cast and had its effect, not for one that was refused. */
+  readonly onCast: ((s: GameSession, code: number) => void)[] = [];
 
   constructor(ctx: ServerContext) {
     this.ctx = ctx;
@@ -224,7 +230,7 @@ export class CombatService {
   }
 
   private paceOf(m: MonsterObject, now: number): void {
-    const speed = raised(m.pace, amountNow(m, Status.moveSpeed, now));
+    const speed = cappedPace(m.pace, raised(m.pace, amountNow(m, Status.moveSpeed, now)));
     if (speed === m.moveSpeed) return;
     m.setMoveSpeed(speed, now);
     this.w.emit(m, changeMotion(m.id, SPEED_ONLY, speed, m.attackSpeed));
@@ -269,7 +275,7 @@ export class CombatService {
     if (!(o instanceof PlayerObject)) return;
     for (const { effect: e, until } of [...o.buffs.values()]) {
       if (now >= until) continue;
-      if (e.id === Status.reflect) this.injure(from, o.session, Math.round((value * e.p1) / 100), now);
+      if (e.id === Status.reflect) this.injure(from, o.session, Math.round((value * Math.min(CAPS.reflect, e.p1)) / 100), now);
       else if (e.id === Status.fireBarrier && this.chance(e.p1)) this.inflict(o.session, from, barrierBurn(e), now);
       else if (e.id === Status.iceBarrier) this.inflict(o.session, from, barrierChill(e), now);
     }
@@ -348,11 +354,11 @@ export class CombatService {
     if (!p) return undefined;
     const here = p.at(now);
     if (info.target === "self") return [s];
-    if (info.target === "party") return partyOf(this.ctx).sharers(s, p.mapId, here, now, info.areaCells);
+    if (info.target === "party") return partyOf(this.ctx).sharers(s, p.mapId, here, now, info.areaCells).filter((o) => this.mayHelp(s, o));
     const revives = info.target === "dead";
     if (info.target !== "ally" && !revives) return undefined;
     const o = chosen === undefined ? p : this.w.object(chosen);
-    if (!(o instanceof PlayerObject) || o.mapId !== p.mapId || (o.session.char?.hp ?? 0) <= 0 !== revives) return [];
+    if (!(o instanceof PlayerObject) || o.mapId !== p.mapId || (o.session.char?.hp ?? 0) <= 0 !== revives || !this.mayHelp(s, o.session)) return [];
     const at = o.at(now);
     return Math.hypot(at.x - here.x, at.y - here.y) <= (info.rangeCells + REACH_SLACK) * CELL ? [o.session] : [];
   }
@@ -363,7 +369,7 @@ export class CombatService {
       const f = this.fighters.get(s);
       if (!f || !s.char) return;
       // The client asks its player and answers with the same message.
-      f.riseOffer = { casterId, effects: info.effects };
+      f.riseOffer = { casterId, effects: info.effects, until: now + RISE_OFFER_MS };
       return s.send(resurrectFrame(s.char.id, 3, 0, s.char.mp, s.char.exp, baseMap(this.w.playerOf(s)?.mapId ?? s.char.mapId), casterId));
     }
     for (const e of info.effects) {
@@ -443,11 +449,11 @@ export class CombatService {
     if (target.has(Status.invulnerable, now)) return { objectId: target.id, outcome: Outcome.block, value: 0, hp: c.hp, mp: c.mp };
     const b = bonusOf(this.ctx, c.id);
     const by = this.w.playerOf(s);
-    const missed = this.chance(percentOf(b, Percent.evasion) + (by ? clumsiness(by, now) : 0));
+    const missed = this.chance(cappedPercent(b, "evasion") + (by ? clumsiness(by, now) : 0));
     const swing = missed ? { value: 0, outcome: Outcome.miss } : this.swing(s, Math.floor(this.derived(session).defense / 2), extra, magic, basic);
     let { value } = swing;
     if (!missed) {
-      value = raised(value * PLAYER_DAMAGE, -percentOf(b, Percent.damageReduction)) - (b?.damageReduction ?? 0);
+      value = reduced(b, value * PLAYER_DAMAGE);
       value = Math.min(Math.max(1, value), Math.max(0, c.hp - 1));
       this.setVitals(session, c.hp - value, c.mp);
       this.acted(session, "hurt");
@@ -464,9 +470,9 @@ export class CombatService {
     };
     let value = strike();
     // Two strikes in one answer: the client swings twice for it, after a basic attack only.
-    const combo = basic && this.chance(percentOf(b, Percent.combo));
+    const combo = basic && this.chance(cappedPercent(b, "combo"));
     if (combo) value += strike();
-    const critical = this.rng() < 0.1 + (b?.critical ?? 0) / 100;
+    const critical = this.chance(Math.min(CAPS.critical, 10 + (b?.critical ?? 0)));
     if (critical) value = Math.round(value * 1.45);
     return { value, outcome: combo ? Outcome.combo : critical ? Outcome.critical : Outcome.hit };
   }
@@ -621,16 +627,16 @@ export class CombatService {
     this.monsterNext.set(m.id, now + m.attackSpeed);
     const b = bonusOf(this.ctx, c.id);
     const blocked = target.has(Status.invulnerable, now);
-    if (blocked || this.chance(percentOf(b, Percent.evasion) + clumsiness(m, now))) {
+    if (blocked || this.chance(cappedPercent(b, "evasion") + clumsiness(m, now))) {
       const missed = { objectId: target.id, outcome: blocked ? Outcome.block : Outcome.miss, value: 0, hp: c.hp, mp: c.mp };
       return this.w.emit(m, monsterAttack(m.id, m.hp, m.mp, m.at(now), missed));
     }
     const d = this.derived(target.session);
     const atk = m.stats?.atk ?? (4 + 3 * m.level) * (isBoss(m.templateId) ? BOSS_ATTACK : 1);
     let value = Math.max(1, Math.round(atk * (0.85 + this.rng() * 0.2)) - Math.floor(d.defense / 2));
-    const critical = this.rng() < 0.05 + amountNow(m, Status.critical, now) / 100;
+    const critical = this.chance(Math.min(CAPS.critical, 5 + amountNow(m, Status.critical, now)));
     if (critical) value = Math.round(value * 1.45);
-    value = Math.max(1, raised(value, -percentOf(b, Percent.damageReduction)) - (b?.damageReduction ?? 0));
+    value = Math.max(1, reduced(b, value));
     value = Math.min(value, c.hp);
     this.setVitals(target.session, c.hp - value, c.mp, false);
     const result = { objectId: target.id, outcome: critical ? Outcome.critical : Outcome.hit, value, hp: c.hp, mp: c.mp };
@@ -650,7 +656,7 @@ export class CombatService {
     const p = this.w.standing(s);
     if (!c || !p || c.hp <= 0 || p.has(Status.invulnerable, now)) return;
     const b = bonusOf(this.ctx, c.id);
-    const value = Math.min(c.hp, Math.max(1, raised(amount, -percentOf(b, Percent.damageReduction)) - (b?.damageReduction ?? 0)));
+    const value = Math.min(c.hp, Math.max(1, reduced(b, amount)));
     this.setVitals(s, c.hp - value, c.mp, false);
     this.w.emit(p, injuryFrame(p.id, value, c.hp, c.mp), { self: true });
     this.acted(s, "hurt");

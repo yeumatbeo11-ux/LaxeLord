@@ -7,7 +7,7 @@ import { join as path } from "node:path";
 import { startApp } from "../../src/app.js";
 import { loadConfig } from "../../src/config.js";
 import { customMonsters, parseCustomMonsters } from "../../src/game/monsters/index.js";
-import { checkSpawnOverrides, parseSpawnOverrides, readSpawnOverrides, type Place } from "../../src/game/world/custom-spawns.js";
+import { MAX_ALL_PLACES, checkSpawnOverrides, parseSpawnOverrides, readSpawnOverrides, type Place } from "../../src/game/world/custom-spawns.js";
 import { MonsterObject, handleSpawnEditor, mapAdditions, worldOf } from "../../src/game/world/index.js";
 import { startTestServer, type TestServer } from "../helpers.js";
 import { CELL, MIODEN, join } from "../security/player.js";
@@ -163,6 +163,21 @@ test("it wins over observed and added places, by monster; a radius of 0 stands s
   assert.equal((one as MonsterObject).home.fixed, true);
   assert.deepEqual(await homes(ELF_PASSAGE, GOBLIN), []);
   assert.ok((await homes(ELF_PASSAGE, 10023)).length > 0);
+});
+
+test("all maps together have a limit too, for the file and for a save", async (t) => {
+  t.after(() => writeFileSync(file, "{}\n"));
+  const { base } = (await call(`maps/${MIODEN}`)).body;
+  const other = [40001, 40002, 40003, 40004, 40005];
+  const full = Object.fromEntries(other.map((map) => [map, { [GOBLIN]: Array(MAX_ALL_PLACES / other.length).fill([1, 1, 0]) }]));
+  assert.doesNotThrow(() => parseSpawnOverrides(full));
+  assert.throws(() => parseSpawnOverrides({ ...full, 40007: { [GOBLIN]: [[1, 1, 0]] } }), /5001 places on all maps/);
+  writeFileSync(file, JSON.stringify(full));
+  const was = readFileSync(file, "utf8");
+  const { status, body } = await call(`maps/${MIODEN}`, { body: { ...base, [CHOGATH]: [[370.5, 445.5, 4]] } });
+  assert.equal(status, 400);
+  assert.match(body.error!, /5001 places on all maps/);
+  assert.equal(readFileSync(file, "utf8"), was);
 });
 
 test("a file broken by hand is not overwritten, and stops the start", async () => {

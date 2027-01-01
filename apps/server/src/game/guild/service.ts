@@ -40,7 +40,7 @@ import {
   TEXT,
   today,
 } from "./data.js";
-import { guildMembers, guilds } from "./schema.js";
+import { guildBossDays, guildMembers, guilds } from "./schema.js";
 import { infoFrame, notFoundedFrame, outFrame } from "./wire.js";
 
 const COMMAND = /^\.(ginvite|gaccept|gkick|gnotice)(?:\s+(.*))?$/isu;
@@ -81,6 +81,8 @@ export class GuildService {
   private readonly guilds = new Map<number, Guild>();
   /** By character id. */
   private readonly byMember = new Map<number, Guild>();
+  /** By character id: the day on which a boss it fought was last slain. */
+  private readonly bossDays = new Map<number, number>();
   /** By who was asked; one open invitation each. */
   private readonly invites = new Map<number, Invite>();
   private queue: Promise<unknown> = Promise.resolve();
@@ -110,6 +112,7 @@ export class GuildService {
       .innerJoin(characters, eq(characters.id, guildMembers.characterId))
       .orderBy(asc(guildMembers.joinedAt), asc(guildMembers.characterId));
     for (const { guildId, ...member } of rows) this.add(this.guilds.get(guildId)!, { ...member, session: undefined });
+    for (const { characterId, day } of await db.select().from(guildBossDays)) this.bossDays.set(characterId, day);
   }
 
   of(charId: number): Guild | undefined {
@@ -121,18 +124,27 @@ export class GuildService {
     return this.of(s.charId)?.members.flatMap((m) => m.session ?? []);
   }
 
-  /** Times the exp and gold of the character's kills. */
+  /** Times the exp and gold of the character's kills: only for who fought the guild's last boss. */
   blessing(charId: number): number {
     const guild = this.of(charId);
-    return guild && today() <= guild.bossDay + 1 ? BLESSING : 1;
+    return guild && today() <= guild.bossDay + 1 && this.bossDays.get(charId) === guild.bossDay ? BLESSING : 1;
   }
 
-  /** Its boss is slain: no other one today, and the blessing begins. */
-  bossSlain(guild: Guild): Promise<void> {
-    // In memory first: a failed write must not give the guild a second boss.
-    const bossDay = (guild.bossDay = today());
+  foughtToday(charId: number): boolean {
+    return this.bossDays.get(charId) === today();
+  }
+
+  /** Its boss is slain: no other one today for the guild and those who fought it, and their blessing begins. All of it or nothing. */
+  bossSlain(guild: Guild, fighters: ReadonlySet<number>): Promise<void> {
+    const day = today();
     return this.change(async () => {
-      await this.ctx.db.update(guilds).set({ bossDay }).where(eq(guilds.id, guild.id));
+      const rows = [...fighters].map((characterId) => ({ characterId, day }));
+      await this.ctx.db.transaction(async (tx) => {
+        await tx.update(guilds).set({ bossDay: day }).where(eq(guilds.id, guild.id));
+        if (rows.length) await tx.insert(guildBossDays).values(rows).onConflictDoUpdate({ target: guildBossDays.characterId, set: { day } });
+      });
+      guild.bossDay = day;
+      for (const { characterId } of rows) this.bossDays.set(characterId, day);
     });
   }
 

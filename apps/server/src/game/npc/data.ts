@@ -130,7 +130,12 @@ export class NpcData {
     return npc?.tendency === 1 ? price * 2 : npc?.tendency === 2 ? Math.floor(price / 2) : price;
   }
 
-  sellPrice(itemId: number, count: number, tendency: number, npc?: NpcInfo): number {
+  /**
+   * NEW, not original data: a piece with a maker's name brings a third, whatever the tendency. At the full price, gear from a shop,
+   * taken apart and made into other pieces, brings more than it costs. Mirrored in the client's panels/social/card/item-rules.ts.
+   */
+  sellPrice(itemId: number, count: number, tendency: number, npc?: NpcInfo, maker = ""): number {
+    if (maker) return Math.floor(this.unitPrice(itemId, 0) / 15) * count;
     return Math.floor(this.unitPrice(itemId, tendency, npc) / 5) * count;
   }
 

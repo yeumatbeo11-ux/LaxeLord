@@ -18,6 +18,8 @@ const { npc, offer, progress, complete, bands, mountQuest: ride } = JSON.parse(r
 
 export const BOUNTY_NPC = npc;
 export const PER_DAY = 3;
+/** Days since 1970, UTC. */
+export const today = (): number => Math.floor(Date.now() / 86_400_000);
 
 /** As the client gets them: its own quest data has none of these. */
 export const listedBounties: ReadonlyMap<number, ListedQuest> = new Map(

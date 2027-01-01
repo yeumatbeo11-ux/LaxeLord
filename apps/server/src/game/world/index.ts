@@ -14,7 +14,7 @@ import { WarpKind, WorldMessage, gateFrame, isCopy, moneyFrame, warpFrame, type 
 export { worldOf, WorldService } from "./service.js";
 export { spaceGatesOf } from "./space-gates.js";
 export { baseMap } from "./wire.js";
-export { customMaps } from "./custom-maps.js";
+export { checkCustomMaps, customMaps } from "./custom-maps.js";
 export { mapAdditions } from "./map-additions.js";
 export { checkSpawnOverrides, withOverrides } from "./custom-spawns.js";
 export { SPAWN_EDITOR_PATH, handleSpawnEditor } from "./spawn-editor.js";

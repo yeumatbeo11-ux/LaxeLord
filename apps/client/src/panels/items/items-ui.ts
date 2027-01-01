@@ -473,7 +473,7 @@ export class ItemsUi {
     if (!item) return null;
     const price = info
       ? trade?.kind === "shop" && spot.place === "bag" && info.price > 0
-        ? { label: itemText("sellsFor"), amount: sellPrice(info, item.count, stats?.tendency, trade.npc.info) }
+        ? { label: itemText("sellsFor"), amount: sellPrice(info, item.count, stats?.tendency, trade.npc.info, item.text) }
         : trade?.kind === "storage" && spot.place === "bag" && storageFee(info) > 0
           ? { label: itemText("storageFee"), amount: storageFee(info) }
           : void 0

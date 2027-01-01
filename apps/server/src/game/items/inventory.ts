@@ -78,8 +78,14 @@ export class Inventory {
     const most = this.data.maxStack(a.itemId);
     if (b && most > 1 && plain(a) && plain(b) && a.itemId === b.itemId && b.count < most) {
       const n = Math.min(a.count, most - b.count);
-      await this.setCount(toBox, toSlot, b.count + n);
-      await this.setCount(fromBox, fromSlot, a.count - n);
+      const left = a.count - n;
+      await this.db.transaction(async (tx) => {
+        await tx.update(characterItems).set({ count: b.count + n }).where(eq(characterItems.id, b.id));
+        if (left > 0) await tx.update(characterItems).set({ count: left }).where(eq(characterItems.id, a.id));
+        else await tx.delete(characterItems).where(eq(characterItems.id, a.id));
+      });
+      dst[toSlot] = { ...b, count: b.count + n };
+      src[fromSlot] = left > 0 ? { ...a, count: left } : null;
     } else {
       await this.db.transaction(async (tx) => {
         if (b) await tx.update(characterItems).set({ container: 0, slot: -1 }).where(eq(characterItems.id, b.id));
@@ -111,6 +117,7 @@ export class Inventory {
     return this.boxes.get(Box.bag)!.reduce((n, r) => n + (r === null ? most : r.itemId === itemId && plain(r) ? Math.max(0, most - r.count) : 0), 0);
   }
 
+  /** Several writes: to call inside a transaction, with an inventory that is thrown away when it fails. */
   async add(itemId: number, count: number): Promise<Place[] | null> {
     if (count <= 0) return [];
     if (this.room(itemId) < count) return null;

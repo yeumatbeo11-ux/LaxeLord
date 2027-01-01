@@ -75,6 +75,7 @@
     "fiveCharacters": "Je hebt al vijf personages.",
     "createFailed": "Het personage kon niet worden gemaakt ({code}).",
     "deleteFailed": "Het personage kon niet worden verwijderd ({code}).",
+    "shopNotEmpty": "In de marktwinkel van dit personage liggen nog waren of goud. Maak hem leeg voordat je het personage verwijdert.",
     "selectMonster": "Selecteer eerst een monster.",
     "targetGone": "Het doelwit is weg.",
     "noWay": "Je kunt daar vanaf hier niet komen.",

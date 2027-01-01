@@ -8,6 +8,7 @@ import { announce, questBook } from "../../core/wire.js";
 import { mountsOf } from "../mounts/service.js";
 import { characterQuests } from "./schema.js";
 import { Box, type Change, type Container } from "./bag.js";
+import { PER_DAY, listedBounties, today } from "./bounty-data.js";
 import { QuestWhat, type NpcData, type QuestDef } from "./data.js";
 import { own, type NpcService, type Op, type QuestState } from "./service.js";
 import { NO_CHOICE, handedIn, ItemOp, itemUpdate, money, processEcho, questBlock, questProgress, type QuestBlock } from "./wire.js";
@@ -82,7 +83,20 @@ export async function save({ db, c }: Op, questId: number, st: QuestState | unde
 const added = (s: GameSession, changes: Change[]): Frame[] =>
   changes.map((ch) => itemUpdate(s.charId, ItemOp.added, undefined, own(s, Box.bag, ch)));
 
-function mayAccept(q: QuestDef, c: CharacterRow, all: Map<number, QuestState>, bounties: number[] = []): boolean {
+/** The weight after these changes. NEW on accepting and giving up, where the original did not tell it: last, after what it sent. */
+const weighed = async (n: NpcService, op: Op, bag: Container, changes: Change[]): Promise<Frame[]> => (changes.length ? [await n.charUi(op, bag)] : []);
+
+/** The bounties of today; none when the session still has those of another day. */
+function bountiesNow(n: NpcService, s: GameSession): number[] {
+  const { bounties } = n.session(s);
+  return bounties?.day === today() ? bounties.offered : [];
+}
+
+/** The ones done today are in `all`, from the DB, until the next day's come. */
+const bountyPays = (q: QuestDef, all: Map<number, QuestState>, bounties: number[]): boolean =>
+  bounties.includes(q.id) && [...all].filter(([id, st]) => st.state === DONE && listedBounties.has(id)).length < PER_DAY;
+
+function mayAccept(q: QuestDef, c: CharacterRow, all: Map<number, QuestState>, bounties: number[]): boolean {
   const active = [...all.values()].filter((st) => st.state === ACTIVE).length;
   return (
     !all.has(q.id) &&
@@ -117,7 +131,7 @@ async function acceptQuest(n: NpcService, op: Op, r: Reader): Promise<Frame[]> {
   const q = data.quests.get(r.u32(88));
   const all = await draftQuests(n, op);
   const request = r.frame.body;
-  if (!q || q.start !== npcId || !mayAccept(q, c, all, n.session(s).bounties?.offered)) return [processEcho(s.charId, request, REFUSED)];
+  if (!q || q.start !== npcId || !mayAccept(q, c, all, bountiesNow(n, s))) return [processEcho(s.charId, request, REFUSED)];
   const bag = await n.open(op, Box.bag);
   if (!bag.fits(carried(q), data)) return [processEcho(s.charId, request, REFUSED)];
   const given = await grant(bag, carried(q), data);
@@ -126,7 +140,7 @@ async function acceptQuest(n: NpcService, op: Op, r: Reader): Promise<Frame[]> {
   const st: QuestState = { state: ACTIVE, progress: [...need, counted(q) ? textSerial++ : 0] };
   all.set(q.id, st);
   await save(op, q.id, st);
-  return [...added(s, given), processEcho(s.charId, request), book(n, data, s, all)];
+  return [...added(s, given), processEcho(s.charId, request), book(n, data, s, all), ...(await weighed(n, op, bag, given))];
 }
 
 function finished(q: QuestDef, st: QuestState, bag: Container): boolean {
@@ -146,6 +160,7 @@ async function completeQuest(n: NpcService, op: Op, r: Reader): Promise<Frame[]>
   const request = r.frame.body;
   const bag = await n.open(op, Box.bag);
   if (!q || !st || st.state !== ACTIVE || q.end !== npcId || !finished(q, st, bag)) return [processEcho(s.charId, request, REFUSED)];
+  if (q.daily && !bountyPays(q, all, bountiesNow(n, s))) return [processEcho(s.charId, request, REFUSED)];
   const pick = q.pick.length ? q.pick[Math.floor(choice / Math.max(1, q.pickStep))] : undefined;
   if (q.pick.length && (choice === NO_CHOICE || !pick)) return [processEcho(s.charId, request, REFUSED)];
   const rewards = [...q.items, ...(pick ? [pick] : [])];
@@ -154,8 +169,7 @@ async function completeQuest(n: NpcService, op: Op, r: Reader): Promise<Frame[]>
   const out: Frame[] = [];
   const changes = await grant(bag, rewards, data);
   for (const [itemId, count] of taken) changes.push(...(await bag.take(itemId, count)));
-  out.push(...added(s, changes));
-  if (changes.length) out.push(await n.charUi(op, bag));
+  out.push(...added(s, changes), ...(await weighed(n, op, bag, changes)));
   const { expRate, goldRate } = n.ctx.config;
   c.money += rated(q.money, goldRate);
   out.push(money(s.charId, c.money), ...(await n.gainExp(op, rated(q.exp, expRate))));
@@ -185,7 +199,7 @@ async function abandonQuest(n: NpcService, op: Op, r: Reader): Promise<Frame[]> 
   for (const [itemId, count] of carried(q)) changes.push(...(await bag.take(itemId, count)));
   all.delete(q.id);
   await save(op, q.id, undefined);
-  return [...added(s, changes), processEcho(s.charId, request), book(n, data, s, all)];
+  return [...added(s, changes), processEcho(s.charId, request), book(n, data, s, all), ...(await weighed(n, op, bag, changes))];
 }
 
 export async function advance(n: NpcService, s: GameSession, kinds: number[], target: number): Promise<Frame[]> {

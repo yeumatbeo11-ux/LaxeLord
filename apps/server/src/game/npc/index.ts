@@ -2,10 +2,13 @@ import type { Frame } from "@laxelore/protocol/framing.js";
 import { decodeItemUpdate } from "@laxelore/protocol/item-codec.js";
 import type { ServerContext } from "../../core/context.js";
 import type { GameSession } from "../../core/session.js";
+import { combatOf } from "../combat/index.js";
+import { charUiFrame } from "../combat/wire.js";
+import { weightOf } from "../items/inventory.js";
 import type { MonsterObject } from "../world/index.js";
 import { Box } from "./bag.js";
 import { QuestWhat } from "./data.js";
-import { BOUNTY_NPC, mountQuest } from "./bounty-data.js";
+import { BOUNTY_NPC, mountQuest, today } from "./bounty-data.js";
 import { dailyBounties } from "./bounties.js";
 import { REFUSED, abandon, accept, advance, complete, questItems } from "./quests.js";
 import { npcOf, type NpcService } from "./service.js";
@@ -17,7 +20,6 @@ import { NpcMessage, Process, ItemOp, money, processEcho, questList, skillBook }
 export { npcOf, NpcService } from "./service.js";
 export { seedNpc } from "./seed.js";
 
-const USE_SKILL = 34036;
 const STORAGE_MONEY = 4;
 const STORED = new Set<number>([Box.bag, Box.storage]);
 
@@ -32,6 +34,13 @@ async function reply(s: GameSession, work: () => Promise<Frame[]>, refusal?: () 
   return true;
 }
 
+/** The same for what the dead cannot do: shop, storage and quests. */
+async function living(s: GameSession, work: () => Promise<Frame[]>, refusal: () => Frame): Promise<true> {
+  if (s.char && s.char.hp > 0) return reply(s, work, refusal);
+  s.send(refusal());
+  return true;
+}
+
 export function register(ctx: ServerContext): void {
   const n = npcOf(ctx);
 
@@ -41,10 +50,17 @@ export function register(ctx: ServerContext): void {
     await reply(s, async () => [questList(s.charId, [mountQuest]), ...(await dailyBounties(n, s))]);
   });
   ctx.onLeaveWorld((s) => s.dropState("npc"));
+  let day = today();
+  ctx.onTick(() => {
+    if (today() === day) return;
+    day = today();
+    // Nobody goes on hunting for a bounty of yesterday.
+    for (const s of ctx.online.values()) if (s.phase === "world") void s.conn.enqueue("bounties", async () => void (await reply(s, () => dailyBounties(n, s))));
+  });
 
   ctx.on(NpcMessage.selectTarget, async (s, r) => {
     const npc = await n.near(s, r.u32(8));
-    if (npc?.info.storage) await reply(s, () => openStorage(n, s, npc.objectId));
+    if (npc?.info.storage && s.char && s.char.hp > 0) await reply(s, () => openStorage(n, s, npc.objectId));
     if (npc?.info.id === BOUNTY_NPC) await reply(s, () => dailyBounties(n, s));
     return false;
   });
@@ -53,10 +69,10 @@ export function register(ctx: ServerContext): void {
     const { op, from, to } = decodeItemUpdate(r);
     if (op !== ItemOp.move || !s.char) return false;
     const refusal = () => refuse(s, ItemError.cannotSell);
-    if (from.container === Box.shop) return reply(s, () => buy(n, s, from), refusal);
-    if (to.container === Box.shop) return reply(s, () => sell(n, s, from, to), refusal);
+    if (from.container === Box.shop) return living(s, () => buy(n, s, from), refusal);
+    if (to.container === Box.shop) return living(s, () => sell(n, s, from, to), refusal);
     const storage = from.container === Box.storage || to.container === Box.storage;
-    if (storage && STORED.has(from.container) && STORED.has(to.container)) return reply(s, () => moveStored(n, s, from, to), refusal);
+    if (storage && STORED.has(from.container) && STORED.has(to.container)) return living(s, () => moveStored(n, s, from, to), refusal);
     return false;
   });
 
@@ -65,7 +81,10 @@ export function register(ctx: ServerContext): void {
     const refusedItem = () => refuse(s, ItemError.cannotSell);
     const refusedQuest = () => processEcho(s.charId, r.frame.body, REFUSED);
     // Handing over or getting items for one quest may change the count of another.
-    const quest = async (work: () => Promise<Frame[]>): Promise<true> => (await reply(s, work, refusedQuest)) && bagChanged(ctx, s);
+    const quest = async (work: () => Promise<Frame[]>): Promise<true> => {
+      await reply(s, () => dailyBounties(n, s));
+      return (await living(s, work, refusedQuest)) && reply(s, () => questItems(n, s));
+    };
     switch (r.u32(20)) {
       case Process.accept:
         return quest(() => accept(n, s, r));
@@ -74,11 +93,11 @@ export function register(ctx: ServerContext): void {
       case Process.abandon:
         return quest(() => abandon(n, s, r));
       case Process.buyBack:
-        return reply(s, () => buyBack(n, s, r.u32(48), r.u32(88), r.u32(92)), refusedItem);
+        return living(s, () => buyBack(n, s, r.u32(48), r.u32(88), r.u32(92)), refusedItem);
       case Process.repairAll:
-        return reply(s, () => repair(n, s, r.u32(48), "all"), refusedItem);
+        return living(s, () => repair(n, s, r.u32(48), "all"), refusedItem);
       case Process.repair:
-        return reply(s, () => repair(n, s, r.u32(48), [{ box: r.u32(88), slot: r.u32(92) }]), refusedItem);
+        return living(s, () => repair(n, s, r.u32(48), [{ box: r.u32(88), slot: r.u32(92) }]), refusedItem);
       case Process.enterQuests:
       case Process.offer:
         return true;
@@ -96,14 +115,10 @@ export function register(ctx: ServerContext): void {
   ctx.on(NpcMessage.moveMoney, (s, r) => {
     const c = s.char;
     if (!c || r.u16(16) !== STORAGE_MONEY) return false;
-    return reply(s, () => moveMoney(n, s, r.i32(18)), () => money(c.id, c.money, Box.bag, ItemError.badCount));
+    return living(s, () => moveMoney(n, s, r.i32(18)), () => money(c.id, c.money, Box.bag, ItemError.badCount));
   });
 
-  ctx.on(USE_SKILL, (s, r) => {
-    const code = r.u32(16);
-    setImmediate(() => void reply(s, () => advance(n, s, [QuestWhat.skill], code)));
-    return false;
-  });
+  combatOf(ctx).onCast.push((s, code) => void reply(s, () => advance(n, s, [QuestWhat.skill], code)));
 
   watchKills(n);
 }
@@ -124,4 +139,9 @@ export const questKill = (n: NpcService, s: GameSession, monsterId: number): Pro
   advance(n, s, [QuestWhat.kill, QuestWhat.killAll], monsterId);
 
 /** To call after the bag changed outside this domain. The change itself is done, so a failure here is only logged. */
-export const bagChanged = (ctx: ServerContext, s: GameSession): Promise<true> => reply(s, () => questItems(npcOf(ctx), s));
+export const bagChanged = (ctx: ServerContext, s: GameSession): Promise<true> =>
+  reply(s, async () => {
+    const c = s.char;
+    if (!c) return [];
+    return [charUiFrame(c, ctx.rules.deriveStats(c), await weightOf(ctx, c.id)), ...(await questItems(npcOf(ctx), s))];
+  });

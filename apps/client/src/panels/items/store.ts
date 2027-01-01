@@ -69,6 +69,10 @@ import { Teachers } from "./teachers.js";
 
 const SORT_WAIT_MS = 3e3;
 const WARP_SAME_MAP = 2;
+/** After this long anybody may take what lies there: OWNER_MS in the server's game/items/index.ts. */
+const OWNER_MS = 30_000;
+/** A timer may fire a little before its time. */
+const TIMER_SLACK_MS = 100;
 
 export const CONTAINER_OF_PLACE = {
   bag: Container.bag,
@@ -176,7 +180,8 @@ export class ItemStore {
     () => this.stats?.classId ?? 1,
     () => this.position(),
   );
-  #ground = new Map<number, MapItem>();
+  /** `since`: first seen. What already lay there is older, so the server may free it sooner than shown here. */
+  #ground = new Map<number, MapItem & { since: number }>();
   #fresh = new Set<number>();
   #npcs = new Map<number, NpcHere>();
   #sold = new Map<number, Sold[]>();
@@ -311,7 +316,9 @@ export class ItemStore {
       case ItemMessage.mapItemLies:
       case ItemMessage.mapItemOwner: {
         const item = decodeMapItem(r);
-        this.#ground.set(item.objectId, item);
+        const since = this.#ground.get(item.objectId)?.since ?? this.#now();
+        this.#ground.set(item.objectId, { ...item, since });
+        if (!this.mayPickUp({ ...item, since })) setTimeout(() => this.#emit({ t: "ground" }), OWNER_MS + TIMER_SLACK_MS);
         if (frame.id === ItemMessage.mapItemDrops) this.#fresh.add(item.objectId);
         return this.#emit({ t: "ground" });
       }
@@ -390,7 +397,7 @@ export class ItemStore {
         const info = this.tables.item(from.item.id);
         sold.push({
           item: from.item,
-          price: info ? sellPrice(info, from.item.count, this.stats?.tendency, this.#npcs.get(from.owner)?.info) : 0,
+          price: info ? sellPrice(info, from.item.count, this.stats?.tendency, this.#npcs.get(from.owner)?.info, from.item.text) : 0,
         });
         if (sold.length > SOLD_MAX) sold.shift();
       }
@@ -509,7 +516,8 @@ export class ItemStore {
     return this.equip.map((_, slot) => ({ place: "equip", slot }));
   }
 
-  mayPickUp({ ownerId, partyId }: { ownerId: number; partyId: number }): boolean {
+  mayPickUp({ ownerId, partyId, since }: { ownerId: number; partyId: number; since: number }): boolean {
+    if (this.#now() - since >= OWNER_MS) return true;
     return partyId === 0
       ? ownerId === 0 || ownerId === this.charId
       : partyId === (this.#host.partyId?.() ?? 0) || ownerId === this.charId;

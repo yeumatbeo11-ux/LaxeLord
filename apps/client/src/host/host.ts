@@ -6,7 +6,7 @@ import { setStaff } from "../ui/staff-list.js";
 import { switchRow } from "../ui/settings-widgets.js";
 import { quickBarLayout } from "../ui/quick-bar-layout.js";
 import { pickupHint } from "../ui/pickup-hint.js";
-import { autoConfig, saveAutoConfig, skillUse, toggleSkill, wantedLoot, LOOT_WITHIN } from "../app/auto-config.js";
+import { autoConfig, saveAutoConfig, skillUse, toggleSkill, wantedLoot } from "../app/auto-config.js";
 import type { AutoConfig, SkillUse } from "../app/auto-config.js";
 import { isGaugeSkill } from "../game/gauge.js";
 import {
@@ -377,6 +377,11 @@ export class Host {
     },
     offer: (way) => (way.kind === "ship" ? this.#world?.offerShip(way) === true : this.#gates?.offer(way.to) === true),
     offered: (way) => (way.kind === "ship" ? this.#world?.shipOffered === true : this.#gates?.offered === true),
+    paying: (way) => (way.kind === "ship" ? this.#world?.travelling === true : this.#gates?.travelling === true),
+    withdraw: () => {
+      this.#world?.stopTalking();
+      this.#gates?.view.close();
+    },
     hunt: (on) => {
       if (on && !this.prey?.monsters.length) return false;
       // Auto attack leaves a chosen person alone, as the one who gave the quest may be; its last blow is not repeated.
@@ -900,6 +905,7 @@ export class Host {
         if (event.t === "selectTarget") this.game.intent({ t: "select", id: event.objectId });
         if (event.t === "follow") {
           this.walked();
+          this.#lootFrom = null;
           this.#follow.start(event.objectId);
         }
       },
@@ -966,6 +972,7 @@ export class Host {
       itemName: (id: number) => this.items.store.tables.item(id)?.name,
       walkTo: (at: Point, range: number, then: () => void) => this.#walkTo(at, range, then),
       makeWay: () => this.#makeWay(),
+      refused: () => this.#run.refused(),
     } as never));
     world.on((event: Loose) => {
       switch (event.t) {
@@ -987,6 +994,9 @@ export class Host {
           break;
         case "promoted":
           this.#emit({ t: "promoted", id: world.model.self.charId });
+          break;
+        case "travelRefused":
+          this.#run.refused();
           break;
         case "leave":
           this.game.leave();
@@ -1321,7 +1331,11 @@ export class Host {
     this.#social?.addLine("system", text);
   }
   happened(event: SimEvent): void {
-    if (event.t === "damage" && event.casterId === this.game.sim()?.self?.id) this.#run.struck(performance.now());
+    if (event.t === "damage" && event.casterId === this.game.sim()?.self?.id) {
+      this.#run.struck(performance.now());
+      // A hunt crosses the whole area of its quest: there the place to loot moves on with the fights.
+      if (this.#run.hunting) this.#lootFrom = null;
+    }
     this.#effects.happened(event);
     if (event.t === "levelUp") queueMicrotask(() => this.#reset.level(event.level as number));
   }
@@ -1385,7 +1399,8 @@ export class Host {
       this.#stopPicking();
       this.game.intent({ t: "stop" });
     }
-    this.#lootFrom = null;
+    const me = this.me();
+    this.#lootFrom = on && me ? { x: me.x, y: me.y } : null;
     this.#toldFull = false;
     this.#skipped.clear();
     if (!quiet) this.game.ui.toast(on ? this.#autoAttackText() : hostText("autoAttackOff"));
@@ -1435,6 +1450,7 @@ export class Host {
     // Everything done and the way back not planned yet: nothing more to fight.
     return quest ? (questPrey(model, quest) ?? { monsters: [], items: [] }) : null;
   }
+  /** Auto loot stays around the place where auto attack began, or to which the player walked since. */
   #lootFrom: Point | null = null;
   /** Auto attack fetches something: no sign that the player ends auto-run. */
   #autoPicks = false;
@@ -1447,8 +1463,7 @@ export class Host {
     if (!(loot.on || needed.length) || !me || !this.#shown || this.#dead || this.#modal || this.busy || this.#castBar.running) return false;
     if (this.#picking) return true;
     const { store } = this.items;
-    // One round of loot stays around the place where it began.
-    if (!this.#lootFrom || distance(this.#lootFrom, me) > LOOT_WITHIN[loot.within]) this.#lootFrom = { x: me.x, y: me.y };
+    this.#lootFrom ??= { x: me.x, y: me.y };
     const ground = (store.ground() as GroundItem[])
       .filter((g) => !this.#skipped.has(g.objectId))
       .map((g) => {
@@ -1468,7 +1483,6 @@ export class Host {
       this.#run.full();
       return true;
     }
-    this.#lootFrom = null;
     if (wanted.length && !this.#toldFull) {
       this.#toldFull = true;
       this.game.ui.toast(hostText("bagFull"));
@@ -1735,7 +1749,10 @@ export class Host {
     this.#taming.targetChanged(id);
   }
   #walkTo(at: Point, range: number, then: () => void, id?: number, within = range, run = false): void {
-    if (!run && !this.#autoPicks) this.#run.stop();
+    if (!run && !this.#autoPicks) {
+      this.#run.stop();
+      this.#lootFrom = null;
+    }
     this.#follow.stop();
     const me = this.me();
     const far = me ? distance(me, at) : 0;

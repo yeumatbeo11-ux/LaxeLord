@@ -50,7 +50,7 @@ const tHelp = namespace("help", {
     "Members can have a title, and there is room for three notices. The master can hand the guild over to another member.",
   guild3: "After leaving or disbanding a guild you have to wait before you can join or found another one.",
   guild4:
-    "Once a day the master or a vice master can call the guild boss: type .gboss in the chat, also to join or leave the fight. Once it is slain, every member gets 10% more exp and gold from kills until the end of the next day.",
+    "Once a day the master or a vice master can call the guild boss: type .gboss in the chat, also to join or leave the fight. Once it is slain, everyone who fought it gets 10% more exp and gold from kills until the end of the next day.",
   duel1:
     "Select a player and choose {duel}. You decide about the time, the kind of duel, and whether one win is enough or two of three.",
   duel2: "Nobody dies: the loser is left with 1 HP. Whoever stays outside the duel area loses.",

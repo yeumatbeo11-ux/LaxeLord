@@ -46,6 +46,13 @@ const goodsIn = (db: Db, shopId: number, shelf: boolean): Promise<GoodRow[]> =>
 const ordersIn = (db: Db, shopId: number): Promise<OrderRow[]> =>
   db.select().from(marketOrders).where(eq(marketOrders.shopId, shopId)).orderBy(asc(marketOrders.id));
 
+/** Goods, on offer or on the shelf, gold in the till or gold in orders. */
+export async function holdsAnything(db: Db, { characterId, till }: ShopRow): Promise<boolean> {
+  const [goods] = await db.select({ n: count() }).from(marketGoods).where(eq(marketGoods.shopId, characterId));
+  const [orders] = await db.select({ n: count() }).from(marketOrders).where(eq(marketOrders.shopId, characterId));
+  return till > 0 || goods!.n + orders!.n > 0;
+}
+
 export async function onOffer(db: Db, shopId: number): Promise<{ goods: Good[]; wanted: Wanted[] }> {
   return { goods: (await goodsIn(db, shopId, false)).map(toGood), wanted: (await ordersIn(db, shopId)).map(toWanted) };
 }

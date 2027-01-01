@@ -11,10 +11,13 @@ import { startTestServer, type RawClient, type TestServer } from "../helpers.js"
 import { REPO_ROOT, loadConfig } from "../../src/config.js";
 import { seedGameData } from "../../src/db/seed-data.js";
 import { MonsterObject, NpcObject, spaceGatesOf, worldOf } from "../../src/game/world/index.js";
-import { customMaps, lacksFiles } from "../../src/game/world/custom-maps.js";
+import { checkCustomMaps, customMaps, lacksFiles, parseCustomMaps } from "../../src/game/world/custom-maps.js";
 import { loadMap, loadMonsterLevels } from "../../src/game/world/data.js";
 import { spaceGateData } from "../../src/game/world/space-gates.js";
-import { CELL, MIODEN, ask, enter, join as joinGame, loaded, place } from "../security/player.js";
+import { eq } from "drizzle-orm";
+import { characters } from "../../src/core/schema.js";
+import { startPosition } from "../../src/core/creation.js";
+import { CELL, MIODEN, ask, create, enter, join as joinGame, loaded, place } from "../security/player.js";
 import { walkableFrom } from "./walkable.js";
 
 const LEAGUE = 60001;
@@ -74,6 +77,52 @@ test("a new seed keeps the map, with its NPC and its monsters of level 6 to 9", 
   const levels = await loadMonsterLevels(db);
   assert.deepEqual([...new Set(map.spawns.map((s) => levels.get(s.monsterId)))].sort(), [6, 7, 8, 9]);
   assert.ok(await loadMap(db, MIODEN));
+});
+
+test("a bad entry in custom-maps.json stops the start and says where", async () => {
+  const good = customMaps[LEAGUE]!;
+  const bad: [object, RegExp][] = [
+    [{ name: " " }, /map 60001\.name/],
+    [{ donor: "40009" }, /\.donor must be an id/],
+    [{ rect: [0, 0, 10] }, /\.rect must be 4 numbers/],
+    [{ rect: [190, 0, -70, 260] }, /\.rect must be \[left/],
+    [{ size: [0, 5] }, /\.size must be above 0/],
+    [{ npcs: [[JENNIFER, 44]] }, /npcs\[0\] must be 3 numbers/],
+    [{ npcs: [[JENNIFER, 44, 999]] }, /outside the map/],
+    [{ gates: [{ rect: [1, 1, 2, 2], at: [1, 1] }] }, /gates\[0\]\.to must be an id/],
+    [{ gates: {} }, /gates is not a list/],
+    [{ spawns: { x: [] } }, /"x" is not an id/],
+    [{ spawns: { 10013: [[46, 209, 7.5]] } }, /whole number from 0/],
+    [{ spawns: { 10013: [[46, 2090, 7]] } }, /outside the map/],
+    [{ spawn: {} }, /unknown field "spawn"/],
+  ];
+  for (const [change, reason] of bad) assert.throws(() => parseCustomMaps({ [LEAGUE]: { ...good, ...change } }), reason);
+  assert.throws(() => parseCustomMaps([]), /custom-maps\.json is not an object/);
+  const { db } = server.app.ctx;
+  await checkCustomMaps(db);
+  const missing: [object, RegExp][] = [
+    [{ donor: 1 }, /original map 1 does not exist/],
+    [{ gates: [{ rect: [1, 1, 2, 2], to: 77, at: [1, 1] }] }, /map 77 does not exist/],
+    [{ npcs: [[7, 44, 227]] }, /NPC 7 does not exist/],
+    [{ spawns: { 7: [[46, 209, 7]] } }, /monster 7 does not exist/],
+  ];
+  for (const [change, reason] of missing) await assert.rejects(checkCustomMaps(db, { [LEAGUE]: { ...good, ...change } }), reason);
+});
+
+test("who was on a map that is gone starts in the town, and the log says so", async (t) => {
+  const { db, saves } = server.app.ctx;
+  const id = await create(server, "stranded");
+  await db.update(characters).set({ mapId: 60999, x: 1, y: 2 }).where(eq(characters.id, id));
+  const log = t.mock.method(console, "warn", () => {});
+  const p = await enter(server, "stranded", id);
+  t.after(() => p.c.close());
+  const start = await startPosition(db, 1);
+  const { mapId, x, y } = p.s.char!;
+  assert.deepEqual({ mapId, x, y }, start);
+  assert.equal(worldOf(server.app.ctx).playerOf(p.s)?.mapId, MIODEN);
+  assert.ok(log.mock.calls.some((l) => /stranded .*60999.*does not exist/.test(String(l.arguments[0]))));
+  await saves.save(p.s.char!);
+  assert.equal((await db.select().from(characters).where(eq(characters.id, id)))[0]!.mapId, MIODEN);
 });
 
 test("the client is told of the map", async () => {

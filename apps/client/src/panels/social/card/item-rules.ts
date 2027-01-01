@@ -122,8 +122,9 @@ export const unitPrice = (info: ItemInfo, slot: number, npc?: NpcInfo): number =
 export const buyPrice = (info: ItemInfo, count: number, slot = 0, npc?: NpcInfo): number =>
   unitPrice(info, slot, npc) * count;
 
-export const sellPrice = (info: ItemInfo, count: number, slot = 0, npc?: NpcInfo): number =>
-  Math.floor(unitPrice(info, slot, npc) / 5) * count;
+/** A piece with a maker's name brings less, as sellPrice in the server's npc/data.ts has it. */
+export const sellPrice = (info: ItemInfo, count: number, slot = 0, npc?: NpcInfo, maker = ""): number =>
+  (maker ? Math.floor(info.price / 15) : Math.floor(unitPrice(info, slot, npc) / 5)) * count;
 
 export function repairPrice(info: ItemInfo, durability: number, slot = 0, npc?: NpcInfo): number {
   if (!isEquipment(info) || info.durability <= 0) return 0;

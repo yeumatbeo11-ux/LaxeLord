@@ -3,8 +3,9 @@ import { ClientMessage } from "@laxelore/protocol/ids.js";
 import { WarpType } from "@laxelore/protocol/wire.js";
 import type { ServerContext } from "./context.js";
 import type { GameSession, Phase } from "./session.js";
+import { weightOf } from "../game/items/inventory.js";
 import { Container, bySlot, loadItems, loadQuests } from "./characters.js";
-import { CELL, KNOWN_WEIGHT } from "./creation.js";
+import { CELL } from "./creation.js";
 import {
   BAG_SLOTS,
   EQUIPMENT_SLOTS,
@@ -24,13 +25,13 @@ const MOTION_STAND = 2;
 
 export async function enterBundle(ctx: ServerContext, s: GameSession): Promise<Frame[]> {
   const c = s.char!;
-  const [equip, bag, quests] = await Promise.all([
+  const [equip, bag, quests, weight] = await Promise.all([
     loadItems(ctx.db, c.id, Container.equipment),
     loadItems(ctx.db, c.id, Container.bag),
     loadQuests(ctx.db, c.id),
+    weightOf(ctx, c.id),
   ]);
   const d = ctx.rules.deriveStats(c);
-  const weight = bag.reduce((sum, i) => sum + i.count * (KNOWN_WEIGHT[i.itemId] ?? 0), 0);
   const me: MyCharacterView = {
     charId: c.id,
     name: c.name,

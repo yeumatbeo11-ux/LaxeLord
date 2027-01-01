@@ -15,7 +15,7 @@ import { CELL } from "../world/objects.js";
 import { worldOf, type WorldService } from "../world/service.js";
 import type { XY } from "../world/wire.js";
 import { Ground, KEEPER, MARKET_MAP, MAX_SHOPS, RANGE_SLACK, REQUESTS, RULES, SEARCHES, type Verdict } from "./data.js";
-import { Desk, Refusal, fail, isOpen, listings, markSeen, onOffer, ownShop, whole } from "./desk.js";
+import { Desk, Refusal, fail, holdsAnything, isOpen, listings, markSeen, onOffer, ownShop, whole } from "./desk.js";
 import { marketShops } from "./schema.js";
 import { marketFrame, type MarketNews, type Stall } from "./wire.js";
 
@@ -25,6 +25,9 @@ const QUIET = new Set(["view", "unview", "seen", "index"]);
 const STALLS_A_FRAME = 50;
 const ROWS_A_FRAME = 500;
 const HOUR_MS = 3_600_000;
+
+/** Result of deleting a character, next to the login codes the client knows (LoginError). */
+export const SHOP_NOT_EMPTY = 6;
 
 interface OpenShop extends Stall {
   accountId: number;
@@ -97,10 +100,23 @@ export class MarketService {
     this.viewing.delete(s);
   }
 
-  /** Its shop goes from the market before the character does; what is in it goes with the character, like its bag. */
-  async forget(charId: number): Promise<void> {
-    await this.ctx.db.update(marketShops).set({ closesAt: null }).where(eq(marketShops.characterId, charId));
+  /**
+   * Before its character is deleted: an empty shop goes, one with anything in it stays and keeps the character, as no
+   * bag or storage outlives it. Without its row no deal can start, so nothing comes in before the character is gone.
+   */
+  async forget(charId: number): Promise<number> {
+    const gone = await this.ctx.db.transaction(async (db) => {
+      const [shop] = await db.select().from(marketShops).where(eq(marketShops.characterId, charId)).for("update");
+      if (shop && (await holdsAnything(db, shop))) return false;
+      await db.delete(marketShops).where(eq(marketShops.characterId, charId));
+      return true;
+    });
+    if (!gone) {
+      console.log(`[market] character ${charId} is not deleted: its shop still holds goods or gold`);
+      return SHOP_NOT_EMPTY;
+    }
     this.hide(charId);
+    return 0;
   }
 
   tick(): void {

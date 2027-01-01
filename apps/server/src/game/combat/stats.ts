@@ -51,8 +51,27 @@ export const Percent = {
 } as const;
 const PERCENTS = new Set<number>(Object.values(Percent));
 
+/** NEW: the most, in percent, that gear and buffs give together. */
+export const CAPS = {
+  evasion: 50,
+  combo: 50,
+  damageReduction: 60,
+  attackSpeed: 60,
+  moveSpeed: 50,
+  reflect: 50,
+  /** The whole chance, with what everybody has without gear. */
+  critical: 60,
+  /** What slows leave of the base speed. */
+  slowest: 30,
+} as const;
+
 export const percentOf = (b: Bonus | undefined, id: number): number => b?.percent[id] ?? 0;
 export const raised = (v: number, percent: number): number => Math.round((v * (100 + percent)) / 100);
+export const cappedPercent = (b: Bonus | undefined, key: "evasion" | "combo" | "damageReduction"): number => Math.min(CAPS[key], percentOf(b, Percent[key]));
+/** Only the percentage has a cap: the flat part comes off afterwards, in full. */
+export const reduced = (b: Bonus | undefined, damage: number): number => raised(damage, -cappedPercent(b, "damageReduction")) - (b?.damageReduction ?? 0);
+export const cappedPace = (base: number, speed: number): number =>
+  Math.min(raised(base, CAPS.moveSpeed), Math.max(raised(base, CAPS.slowest - 100), speed));
 
 export const emptyBonus = (): Bonus => ({
   stats: [0, 0, 0, 0, 0],
@@ -145,8 +164,8 @@ function add(b: Bonus, e: Effect): boolean {
   const v = e.p1;
   if (e.p0 !== 1) {
     if (!PERCENTS.has(e.id)) return false;
-    // Skills that quicken attacks say -30, rare claws +2: both are meant as faster.
-    b.percent[e.id] = percentOf(b, e.id) + (e.id === Percent.attackSpeed ? Math.abs(v) : v);
+    // Timed effects tell the change of the time between attacks (Grace: -30), gear that of the speed (rare claws: +2).
+    b.percent[e.id] = percentOf(b, e.id) + (e.id === Percent.attackSpeed && e.ms > 0 ? -v : v);
     return true;
   }
   switch (e.id) {
@@ -184,6 +203,9 @@ export function dropBonus(ctx: ServerContext, charId: number): void {
   table(ctx).delete(charId);
 }
 
+const BASE_PACE = 65;
+const BASE_ATTACK_MS = 1450;
+
 export function derive(c: StatsSource, b: Bonus): DerivedStats {
   const [str, con, agi, int, wis] = [c.strength, c.condition, c.agility, c.intelligence, c.wisdom].map((v, i) => v + b.stats[i]!) as [
     number,
@@ -195,6 +217,7 @@ export function derive(c: StatsSource, b: Bonus): DerivedStats {
   const up = c.level - 1;
   const more = (v: number, ...ids: number[]): number => raised(v, ids.reduce((n, id) => n + percentOf(b, id), 0));
   const magic = int + 2 + up + b.magicAttack;
+  const attackMs = b.attackMs || BASE_ATTACK_MS;
   return {
     maxWeight: str * 15 + con * 10 + 5 + up * 5 + b.weight,
     meleeAttack: [str + 1 + b.melee[0], str + 1 + b.melee[1]],
@@ -202,8 +225,9 @@ export function derive(c: StatsSource, b: Bonus): DerivedStats {
     magicAttack: [more(magic + b.magic[0], Percent.magicAttack), more(magic + b.magic[1], Percent.magicAttack)],
     defense: more(Math.floor(con / 4) + b.defense + b.physicalDefense, Percent.defense, Percent.physicalDefense),
     magicDefense: more(Math.floor(wis * 0.4) + b.defense, Percent.defense),
-    moveSpeed: more(65 + b.moveSpeed, Percent.moveSpeed),
-    attackSpeed: raised(b.attackMs || 1450, -percentOf(b, Percent.attackSpeed)),
+    moveSpeed: cappedPace(BASE_PACE, more(BASE_PACE + b.moveSpeed, Percent.moveSpeed)),
+    // A time: at 30% of the speed it is 100/30 as long.
+    attackSpeed: Math.min(Math.floor((attackMs * 100) / CAPS.slowest), raised(attackMs, -Math.min(CAPS.attackSpeed, percentOf(b, Percent.attackSpeed)))),
     maxHp: more(con * 10 + str * 3 + up * 16 + b.maxHp, Percent.maxHp),
     maxMp: more(int * 2 + wis * 4 + up * 5 + b.maxMp, Percent.maxMp),
     weaponRange: 3 + b.range,

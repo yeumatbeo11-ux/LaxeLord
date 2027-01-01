@@ -1,3 +1,4 @@
+import { MAX_AREA_TARGETS } from "@laxelore/protocol/combat-rules.js";
 import type { Skill } from "../../data/game-data.js";
 import { lookAlike } from "../../data/own.js";
 import type { ServerMsgOf } from "@laxelore/protocol/messages.js";
@@ -37,7 +38,6 @@ const reachShare = (target: Entity): number => (target.walking ? 0.4 : 0.9);
 const WAY_GAP_MS = 200;
 const MAX_WAYS = 5;
 const AFTER_SWING_MS = 200;
-const MAX_AREA_TARGETS = 32;
 const CASTERS = new Set([7, 0]);
 const TOO_SOON = 1;
 const TOO_SOON_TRIES = 3;
@@ -359,7 +359,7 @@ export class Attacks {
         atMs: this.world.timeMs,
         loop: this.loop,
       });
-      if (skill.target === "area") this.ask(true, skill.code, this.around(skill.areaCells * 25));
+      if (skill.target === "area") this.ask(true, skill.code, this.around(skill.areaCells * 25, target));
       else this.ask(true, skill.code, [target]);
     }
   }
@@ -436,12 +436,13 @@ export class Attacks {
     });
   }
 
-  around(radius: number): Entity[] {
+  /** The nearest first, but before them all the one the player chose: the server takes no more than these. */
+  around(radius: number, chosen: Entity): Entity[] {
     const { x, y } = this.me.pos;
     return this.world
       .monsters()
       .filter((m) => m.alive && m.distanceTo(x, y) <= radius && !this.apart(m))
-      .sort((a, b) => a.distanceTo(x, y) - b.distanceTo(x, y))
+      .sort((a, b) => Number(b === chosen) - Number(a === chosen) || a.distanceTo(x, y) - b.distanceTo(x, y))
       .slice(0, MAX_AREA_TARGETS);
   }
 

@@ -68,7 +68,6 @@ const HP_POTION = 5111001;
 const MP_POTION = 5112001;
 const POTIONS = 10;
 const KNOWN_DURABILITY: Record<number, number> = { 1112000: 25, 2111001: 50, 2113001: 28 };
-export const KNOWN_WEIGHT: Record<number, number> = { [HP_POTION]: 2, [MP_POTION]: 2 };
 
 export const quickRaw = (kind: "item" | "skill", slot: number, id: number): number =>
   ((kind === "skill" ? 2 : 1) * 2 ** 30 + ((slot & 63) << 24) + (id & 0xffffff)) >>> 0;

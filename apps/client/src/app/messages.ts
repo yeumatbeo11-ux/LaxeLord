@@ -20,8 +20,8 @@ export const createMessage = (code: number): string => {
   const key = CREATE_ERRORS[code];
   return key ? appText(key) : appText("createFailed", { code: String(code) });
 };
-/** The server answers a refused password with its login codes (apps/server/src/core/login.ts). */
-const DELETE_ERRORS: Record<number, keyof typeof APP_TEXTS> = { 2: "badCredentials", 5: "tooMany" };
+/** The server answers a refused password with its login codes (apps/server/src/core/login.ts); 6 is SHOP_NOT_EMPTY (game/market/service.ts). */
+const DELETE_ERRORS: Record<number, keyof typeof APP_TEXTS> = { 2: "badCredentials", 5: "tooMany", 6: "shopNotEmpty" };
 export const deleteMessage = (code: number): string => {
   const key = DELETE_ERRORS[code];
   return key ? appText(key) : appText("deleteFailed", { code: String(code) });

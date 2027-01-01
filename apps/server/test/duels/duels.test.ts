@@ -171,8 +171,9 @@ test("two agree and only they hurt each other, only while it runs; 1 HP ends it,
   assert.deepEqual(await strike(a, b), [0], "still counting down");
   later(10_000);
 
-  const [value, other] = await strike(a, b, c);
-  assert.ok(value! > 0 && other === 0, "a third player is out of it");
+  const [value] = await strike(a, b);
+  assert.ok(value! > 0);
+  assert.deepEqual(await strike(a, c), [0], "a third player is out of it");
   assert.equal(hp(b), HP - value!);
   assert.deepEqual([await strike(c, a), await strike(b, c)], [[0], [0]]);
   assert.deepEqual([hp(a), hp(c)], [HP, HP]);
@@ -283,6 +284,44 @@ test("no trade, no potion and no ride in a duel; a trade keeps a duel from start
   b.store.act("trade", a.name);
   await settle(a, b);
   assert.ok(!a.store.prompt && !b.store.trade);
+});
+
+/** Uses a skill of the Priest on that player; the code of the refusal, 0 for none. */
+async function help(from: Duellist, skill: number, on: Duellist): Promise<number> {
+  Object.assign(from.s.char!, { classId: 8, skills: [skill], mp: 46 });
+  combatOf(server.app.ctx).fighter(from.s)!.ready.clear();
+  const body = encodeAttack({ casterId: from.id, code: skill, hp: 0, mp: 0, position: { x: 0, y: 0, z: 0 }, targets: [{ objectId: on.id, hp: 0, mp: 0 }] });
+  return new Reader((await ask(from.c, { id: ClientMessage.UseSkill, body })).find((f) => f.id === ClientMessage.UseSkill && new Reader(f).u32(8) === from.id)!).u32(24);
+}
+
+test("who is in a duel gets help from nobody but itself, not from its party nor its opponent", async () => {
+  const [HEAL, PARTY_ATTACK, ATTACK_POWER] = [9020, 9030, 10050];
+  const [a, b, c] = (await people(3)) as [Duellist, Duellist, Duellist];
+  c.store.act("invite", a.name);
+  await settle(a, c);
+  a.store.answer(true);
+  await settle(a, c);
+  const combat = combatOf(server.app.ctx);
+  const strong = (m: Duellist) => combat.fighter(m.s)!.buffs.has(ATTACK_POWER);
+  await challenge(a, b);
+  later(3000);
+  assert.ok(duels().of(a.s));
+
+  for (const from of [b, c]) {
+    combat.setVitals(a.s, 50, 46);
+    assert.equal(await help(from, HEAL, a), 54);
+    assert.ok(hp(a) < 100, "only what it regains by itself");
+  }
+  assert.equal(await help(c, PARTY_ATTACK, c), 0);
+  assert.deepEqual([strong(c), strong(a)], [true, false]);
+  combat.setVitals(a.s, 50, 46);
+  assert.equal(await help(a, HEAL, a), 0);
+  assert.ok(hp(a) >= 150);
+
+  duels().giveUp(b.s);
+  combat.setVitals(a.s, 50, 46);
+  assert.equal(await help(c, HEAL, a), 0, "over");
+  assert.ok(hp(a) >= 150);
 });
 
 test("lost by leaving the game, the map or the area for 10 s; a monster's kill is a draw", async () => {

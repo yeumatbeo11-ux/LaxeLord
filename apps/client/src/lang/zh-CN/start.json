@@ -75,6 +75,7 @@
     "fiveCharacters": "你已经有五个角色了。",
     "createFailed": "无法创建角色（{code}）。",
     "deleteFailed": "无法删除角色（{code}）。",
+    "shopNotEmpty": "这个角色在市场的商店里还有商品或金币。请先清空商店，再删除角色。",
     "selectMonster": "请先选择怪物。",
     "targetGone": "目标已消失。",
     "noWay": "从这里过不去。",

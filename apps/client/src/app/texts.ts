@@ -42,6 +42,7 @@ export const APP_TEXTS = {
   fiveCharacters: "You already have five characters.",
   createFailed: "The character could not be created ({code}).",
   deleteFailed: "The character could not be deleted ({code}).",
+  shopNotEmpty: "This character's market shop still holds goods or gold. Empty it before deleting the character.",
   selectMonster: "Select a monster first.",
   targetGone: "The target is gone.",
   noWay: "You cannot get there from here.",

@@ -1,3 +1,4 @@
+import { MAX_AREA_TARGETS } from "@laxelore/protocol/combat-rules.js";
 import type { Reader } from "@laxelore/protocol/reader.js";
 import type { Frame } from "@laxelore/protocol/framing.js";
 import { ClientMessage } from "@laxelore/protocol/ids.js";
@@ -10,9 +11,10 @@ import type { Effect } from "../items/data.js";
 import { CELL, MonsterObject, PlayerObject } from "../world/objects.js";
 import { worldOf } from "../world/service.js";
 import { baseMap } from "../world/wire.js";
-import { amountOf, combatOf, untouched, Effects, GAUGE_MAX, GAUGE_STEP, REACH_SLACK, type CombatService, type Fighter } from "./service.js";
-import { LEAP_SKILLS } from "./data.js";
-import { installRules, loadBonus } from "./stats.js";
+import { amountOf, combatOf, untouched, Effects, GAUGE_MAX, GAUGE_STEP, REACH_SLACK, RESTORES, type CombatService, type Fighter } from "./service.js";
+import { LEAP_SKILLS, type SkillInfo } from "./data.js";
+import { installRules, isBuff, loadBonus } from "./stats.js";
+import { CURES } from "./status.js";
 import { MAX_TARGETS, Outcome, attackReply, gaugeFrame, resurrectFrame, type TargetResult } from "./wire.js";
 
 export { combatOf, CombatService } from "./service.js";
@@ -25,6 +27,20 @@ const COOLDOWN_SLACK_MS = 300;
 const LEAP_MS = 2000;
 /** Any, physical, melee, ranged and magic damage: the client's effect texts. */
 const DAMAGE_EFFECTS = new Set([10070, 10071, 10072, 10073, 10074]);
+
+/** Whether a skill does anything here. One for an enemy always does: it strikes with the weapon, whatever else it has. */
+export function works({ target, effects }: SkillInfo): boolean {
+  switch (target) {
+    case "area":
+      return effects.some((e) => DAMAGE_EFFECTS.has(e.id) || isBuff(e));
+    case "self":
+    case "party":
+    case "ally":
+      return effects.some((e) => CURES[e.id] !== undefined || RESTORES.has(e.id) || isBuff(e));
+    default:
+      return true;
+  }
+}
 
 export const isAttackCode = (code: number): boolean => code === 0 || Math.floor(code / 1_000_000) === 1;
 
@@ -63,6 +79,7 @@ export function register(ctx: ServerContext): void {
     const offer = f?.riseOffer;
     if (!f || !offer || offer.casterId !== r.u32(25)) return true;
     f.riseOffer = undefined;
+    if (w.now() > offer.until) return true;
     return revive(combat, s, true, offer.effects);
   });
 
@@ -99,30 +116,37 @@ async function attack(combat: CombatService, s: GameSession, r: Reader, f: Frame
   let rangeCells = d.weaponRange;
   let magic = false;
   let harmless = false;
+  let area = false;
   let effects: Effect[] = [];
+  let ids = targetIds(r, 1);
   if (skill) {
     const info = (await combat.data()).skills.get(code);
-    if (!info || info.passive || !c.skills.includes(code)) return refuse(Err.cannot);
+    if (!info || info.passive || !c.skills.includes(code) || !works(info)) return refuse(Err.cannot);
     if (now < (fighter.ready.get(code) ?? 0) - COOLDOWN_SLACK_MS || c.mp < info.costMp || c.hp <= info.costHp) return refuse(Err.notNow);
-    const helped = combat.helped(s, info, targetIds(r)[0], now);
-    if (helped && !helped.length) return refuse(Err.gone);
+    const helped = combat.helped(s, info, ids[0], now);
+    area = info.target === "area";
+    if (area) ids = targetIds(r, MAX_AREA_TARGETS);
+    if (helped ? !helped.length : !ids.length && !area) return refuse(Err.gone);
     fighter.ready.set(code, now + info.cooldownMs);
     combat.setVitals(s, c.hp - info.costHp, c.mp - info.costMp, false);
     combat.acted(s, helped ? "help" : "attack");
     if (helped) {
       for (const o of helped) combat.help(o, info, now, c.id);
-      return reply(combat, s, f, helped.map((o) => untouched(combat.w.playerOf(o)!)), fighter, false);
+      await reply(combat, s, f, helped.map((o) => untouched(combat.w.playerOf(o)!)), fighter, false);
+      for (const fn of combat.onCast) fn(s, code);
+      return true;
     }
     // An area is around the caster, as the client picks its targets.
-    if (info.target === "area") rangeCells = info.areaCells;
+    if (area) rangeCells = info.areaCells;
     else if (info.rangeCells > 0) rangeCells = info.rangeCells;
     effects = info.effects;
     const [lo, hi] = combat.weaponAttack(s);
     for (const e of info.effects) if (DAMAGE_EFFECTS.has(e.id)) extra += e.p0 === 1 ? e.p1 : Math.round((((lo + hi) / 2) * e.p1) / 100);
     magic = c.classId % 8 === 7 || c.classId % 8 === 0;
     // Such as Flash, which only stuns and blinds.
-    harmless = info.target === "area" && !info.effects.some((e) => DAMAGE_EFFECTS.has(e.id));
+    harmless = area && !info.effects.some((e) => DAMAGE_EFFECTS.has(e.id));
   } else {
+    if (!ids.length) return refuse(Err.gone);
     if (now - fighter.lastBasic < d.attackSpeed * BASIC_PACE) return refuse(Err.notNow);
     fighter.lastBasic = now;
     combat.acted(s, "attack");
@@ -132,7 +156,7 @@ async function attack(combat: CombatService, s: GameSession, r: Reader, f: Frame
   const results: TargetResult[] = [];
   const hits: MonsterObject[] = [];
   const landed: [MonsterObject | PlayerObject, number][] = [];
-  for (const id of targetIds(r)) {
+  for (const id of ids) {
     const o = combat.w.object(id);
     if (!o || o.mapId !== p.mapId) continue;
     const at = o.at(now);
@@ -145,11 +169,14 @@ async function attack(combat: CombatService, s: GameSession, r: Reader, f: Frame
     if (o instanceof MonsterObject && !o.dead && (harmless || res.outcome !== Outcome.none)) hits.push(o);
     if ((o instanceof MonsterObject || o instanceof PlayerObject) && (harmless || res.value > 0)) landed.push([o, res.value]);
   }
-  if (!results.length && targetIds(r).length) return refuse(Err.gone);
+  if (!results.length && ids.length) return refuse(Err.gone);
   if (skill && results.length && LEAP_SKILLS.has(Math.floor(code / 10))) p.allowLeap(rangeCells * CELL, now + LEAP_MS);
-  return reply(combat, s, f, results, fighter, hits.length > 0, hits, () => {
+  await reply(combat, s, f, results, fighter, hits.length > 0, hits, () => {
     for (const [o, value] of landed) combat.landed(s, o, value, effects, now);
   });
+  // An area may be empty; one enemy has to be in reach.
+  if (skill && (area || results.some((r) => r.outcome !== Outcome.none))) for (const fn of combat.onCast) fn(s, code);
+  return true;
 }
 
 async function reply(
@@ -177,9 +204,12 @@ async function reply(
   return true;
 }
 
-/** Each one once: a target named again would be hit again. */
-const targetIds = (r: Reader): number[] =>
-  [...new Set(Array.from({ length: Math.min(r.u8(64), MAX_TARGETS) }, (_, i) => r.u32(65 + i * 20)))].filter((id) => id !== 0);
+/**
+ * Each one once: a target named again would be hit again. Those beyond `most` are left out and not refused:
+ * a client from before the limit names up to 32, the nearest first.
+ */
+const targetIds = (r: Reader, most: number): number[] =>
+  [...new Set(Array.from({ length: Math.min(r.u8(64), MAX_TARGETS) }, (_, i) => r.u32(65 + i * 20)))].filter((id) => id !== 0).slice(0, most);
 
 /** With `given`, the effects of the skill that revives: they decide the HP and MP. */
 async function revive(combat: CombatService, s: GameSession, here: boolean, given?: Effect[]): Promise<true> {

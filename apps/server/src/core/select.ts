@@ -17,6 +17,7 @@ import { LoginError, throttled } from "./login.js";
 import { PER_IP, countFailure, lockedOut } from "./login-throttle.js";
 import { verifyPassword } from "./password.js";
 import { accounts } from "./schema.js";
+import { maps } from "../game/world/schema.js";
 import { characterList, deleteCharacterResult, logout, makeCharacterResult, openText, userLoginPos } from "./wire.js";
 
 export const LogoutReason = { another: 2, placement: 3 } as const;
@@ -133,7 +134,13 @@ export function registerSelect(ctx: ServerContext): void {
       });
       if (error) return s.send(deleteCharacterResult(s.accountId, error, charId));
       const own = await loadCharacter(ctx.db, s.accountId, charId);
-      if (own) for (const fn of ctx.hooks.deleteCharacter) await fn(charId);
+      if (own) {
+        for (const ask of ctx.hooks.mayDeleteCharacter) {
+          const why = await ask(charId);
+          if (why) return s.send(deleteCharacterResult(s.accountId, why, charId));
+        }
+        for (const fn of ctx.hooks.deleteCharacter) await fn(charId);
+      }
       const ok = own !== undefined && (await deleteCharacter(ctx.db, s.accountId, charId));
       s.send(deleteCharacterResult(s.accountId, ok ? 0 : 1, charId));
     },
@@ -146,6 +153,12 @@ export function registerSelect(ctx: ServerContext): void {
       const charId = r.u32(42);
       const char = tokenOk(s, r.u32(36)) ? await loadCharacter(ctx.db, s.accountId, charId) : undefined;
       if (!char) return s.send(logout(LogoutReason.placement));
+      const [map] = await ctx.db.select({ id: maps.id }).from(maps).where(eq(maps.id, char.mapId));
+      if (!map) {
+        const pos = await startPosition(ctx.db, char.classId);
+        console.warn(`[select] ${char.name} (${char.id}) was on map ${char.mapId}, which does not exist: moved to the start on map ${pos.mapId}`);
+        Object.assign(char, pos);
+      }
       s.char = char;
       s.phase = "loading";
       s.send(userLoginPos(char.mapId, char.x, char.y));

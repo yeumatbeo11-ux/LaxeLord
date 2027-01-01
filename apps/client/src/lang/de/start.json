@@ -75,6 +75,7 @@
     "fiveCharacters": "Du hast schon fünf Charaktere.",
     "createFailed": "Der Charakter konnte nicht erstellt werden ({code}).",
     "deleteFailed": "Der Charakter konnte nicht gelöscht werden ({code}).",
+    "shopNotEmpty": "Im Marktladen dieses Charakters liegen noch Waren oder Gold. Leere ihn, bevor du den Charakter löschst.",
     "selectMonster": "Wähle zuerst ein Monster aus.",
     "targetGone": "Das Ziel ist weg.",
     "noWay": "Von hier aus kommst du nicht dorthin.",

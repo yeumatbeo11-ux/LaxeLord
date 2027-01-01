@@ -65,6 +65,11 @@ export class DuelService {
     return duel !== undefined && s !== target && this.of(target) === duel && !duel.beaten && now >= duel.fightAt && now < duel.endAt;
   }
 
+  /** Who is in a duel has only its own skills to help it. */
+  mayHelp(s: GameSession, target: GameSession): boolean {
+    return s === target || !this.of(target);
+  }
+
   private mayAsk(s: GameSession, to: GameSession, { stage, bet, flags }: Terms): number {
     if (this.of(s) || this.of(to)) return HandshakeResult.inDuel;
     const trades = tradesOf(this.ctx);

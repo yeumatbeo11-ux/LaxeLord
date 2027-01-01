@@ -1,4 +1,3 @@
-import { and, eq } from "drizzle-orm";
 import type { ServerContext } from "../../core/context.js";
 import type { GameSession } from "../../core/session.js";
 import { announce } from "../../core/wire.js";
@@ -13,7 +12,6 @@ import { CELL, MonsterObject, type PlayerObject } from "../world/objects.js";
 import { worldOf, type WorldService } from "../world/service.js";
 import { isCopy, type XY } from "../world/wire.js";
 import { ARENA_MAP, BOSS_AT, EMPTY_MS, ENTRY, LIMIT_MS, LOOT_MS, LOWEST_CALLER, MAX_RUNS, TEXT } from "./data.js";
-import { guildBossDays } from "./schema.js";
 
 const COMMAND = /^\.gboss$/iu;
 const TICK_MS = 1000;
@@ -29,6 +27,8 @@ interface Run {
   closesAt: number;
   emptyAt: number;
   won: boolean;
+  /** The highest level in the guild when it was called, which decided the boss. */
+  strongest: number;
   /** Character ids of all who have been in. */
   entered: Set<number>;
 }
@@ -58,8 +58,9 @@ export class GuildBosses {
       return "";
     }
     if (isCopy(p.mapId) || tradesOf(this.ctx).of(s) || duelsOf(this.ctx).of(s)) return GUILD_TEXT.notNow;
-    if (guild.bossDay === today()) return TEXT.slainToday;
-    if (await this.foughtToday(s.charId)) return TEXT.onceADay;
+    // Dead but not written down yet: who comes now did not fight it.
+    if (guild.bossDay === today() || this.runs.get(guild.id)?.monster.dead) return TEXT.slainToday;
+    if (guildOf(this.ctx).foughtToday(s.charId)) return TEXT.onceADay;
     if (!this.runs.has(guild.id)) {
       if (guild.members.find((m) => m.key === s.charId)!.rank > LOWEST_CALLER) return TEXT.onlyLeaders;
       if (this.runs.size >= MAX_RUNS) return TEXT.full;
@@ -68,6 +69,8 @@ export class GuildBosses {
     const run = this.runs.get(guild.id);
     // Being made for another member, or the character was removed from the guild meanwhile.
     if (!run || guildOf(this.ctx).of(s.charId) !== guild) return GUILD_TEXT.notNow;
+    // Nobody is taken into the guild for a boss that was chosen for weaker ones.
+    if (!run.entered.has(s.charId) && s.char.level > run.strongest) return GUILD_TEXT.notNow;
     if (!(await this.w.teleport(s, run.map.id, middle(ENTRY)))) return GUILD_TEXT.notNow;
     run.entered.add(s.charId);
     return "";
@@ -89,7 +92,7 @@ export class GuildBosses {
   }
 
   private attend(run: Run, now: number): void {
-    if (run.monster.dead && !run.won) this.win(run, now);
+    if (run.monster.dead && !run.won) void this.win(run, now);
     const inside = [...this.w.viewers.keys()].filter((s) => this.w.whereabouts(s) === run.map.id);
     if (inside.length) run.emptyAt = now;
     for (const s of inside) {
@@ -105,20 +108,20 @@ export class GuildBosses {
     if (!run.won) guildOf(this.ctx).tellAll(run.guild, TEXT.over);
   }
 
-  private win(run: Run, now: number): void {
+  private async win(run: Run, now: number): Promise<void> {
     run.won = true;
     run.closesAt = Math.min(run.closesAt, now + LOOT_MS);
+    try {
+      await guildOf(this.ctx).bossSlain(run.guild, run.entered);
+    } catch (e) {
+      console.error("[guild boss] win:", e);
+      // Tried again with the next tick.
+      run.won = false;
+      return;
+    }
     const f = announce(TEXT.slain(run.guild.name, run.name), this.ctx.enc);
     for (const s of this.ctx.online.values()) if (s.phase === "world") s.send(f);
     guildOf(this.ctx).tellAll(run.guild, TEXT.blessed);
-    this.write(run).catch((e: unknown) => console.error("[guild boss] win:", e));
-  }
-
-  private async write({ guild, entered }: Run): Promise<void> {
-    const day = today();
-    await guildOf(this.ctx).bossSlain(guild);
-    const rows = [...entered].map((characterId) => ({ characterId, day }));
-    if (rows.length) await this.ctx.db.insert(guildBossDays).values(rows).onConflictDoUpdate({ target: guildBossDays.characterId, set: { day } });
   }
 
   private async open(guild: Guild, caller: string): Promise<void> {
@@ -126,7 +129,7 @@ export class GuildBosses {
     let map: MapInstance | undefined;
     try {
       const levels = await loadMonsterLevels(this.ctx.db);
-      const strongest = Math.max(...guild.members.map((m) => m.level));
+      const strongest = Math.max(...guild.members.map((m) => m.session?.char?.level ?? m.level));
       const byLevel = [...worldBosses].sort((a, b) => levels.get(a.monsterId)! - levels.get(b.monsterId)!);
       // Its strongest member decides; a guild below all of them gets the weakest.
       const boss = byLevel.findLast((b) => levels.get(b.monsterId)! <= strongest) ?? byLevel[0]!;
@@ -134,18 +137,13 @@ export class GuildBosses {
       const monster = map && (await this.w.spawnOnceAt(map.id, middle(BOSS_AT), boss.monsterId, boss.drops));
       if (!map || !monster) throw new Error(`there is no map ${ARENA_MAP} or no monster ${boss.monsterId}`);
       const now = this.w.now();
-      this.runs.set(guild.id, { guild, map, monster, name: boss.name, closesAt: now + LIMIT_MS, emptyAt: now, won: false, entered: new Set() });
+      this.runs.set(guild.id, { guild, map, monster, name: boss.name, closesAt: now + LIMIT_MS, emptyAt: now, won: false, strongest, entered: new Set() });
       guildOf(this.ctx).tellAll(guild, TEXT.called(caller, boss.name, monster.level));
     } catch (e) {
       console.error("[guild boss] open:", e);
       this.runs.delete(guild.id);
       if (map) this.w.closeCopy(map.id);
     }
-  }
-
-  private async foughtToday(charId: number): Promise<boolean> {
-    const rows = await this.ctx.db.select().from(guildBossDays).where(and(eq(guildBossDays.characterId, charId), eq(guildBossDays.day, today())));
-    return rows.length > 0;
   }
 
   private runOf(s: GameSession): Run | undefined {
