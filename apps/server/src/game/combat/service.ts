@@ -2,6 +2,7 @@ import type { Frame } from "@laxelore/protocol/framing.js";
 import { rated } from "../../config.js";
 import type { ServerContext } from "../../core/context.js";
 import type { GameSession } from "../../core/session.js";
+import { MAX_EXP } from "../../core/stats.js";
 import { announce, changeMotion, hpMp } from "../../core/wire.js";
 import { worldOf, type WorldService } from "../world/service.js";
 import { spaceGatesOf } from "../world/space-gates.js";
@@ -567,7 +568,7 @@ export class CombatService {
     // Nothing is awaited before it, so the save of a player who leaves now comes later and has the exp.
     const leveled = await this.ctx.saves.run(c.id, async () => {
       const data = await this.data();
-      c.exp += amount;
+      c.exp = Math.min(MAX_EXP, c.exp + amount);
       s.send(expFrame(c.id, c.exp, fromKill));
       const was = c.level;
       while (c.level < data.exp.length && c.exp >= data.expFor(c.level + 1)) {

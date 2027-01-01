@@ -7,6 +7,9 @@ export type StatsSource = Pick<
 >;
 export type DeriveStats = (c: StatsSource) => DerivedStats;
 
+/** The message of a revival carries a character's exp in 32 bits, with a sign. Level 150 begins below it, at 1,922,746,194. */
+export const MAX_EXP = 2 ** 31 - 1;
+
 export const deriveStats: DeriveStats = (c) => ({
   maxWeight: c.strength * 15 + c.condition * 10 + 5,
   meleeAttack: [c.strength + 2, c.strength + 2],

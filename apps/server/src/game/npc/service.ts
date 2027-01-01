@@ -3,6 +3,7 @@ import type { ItemSlot } from "@laxelore/protocol/item-codec.js";
 import type { ServerContext } from "../../core/context.js";
 import type { CharacterTx } from "../../core/saves.js";
 import type { GameSession } from "../../core/session.js";
+import { MAX_EXP } from "../../core/stats.js";
 import { combatOf } from "../combat/index.js";
 import { NpcObject, worldOf, type WorldService } from "../world/index.js";
 import { Box, Container, type Change } from "./bag.js";
@@ -124,7 +125,7 @@ export class NpcService {
   async gainExp(op: Op, amount: number): Promise<Frame[]> {
     const { s, c, data } = op;
     if (amount <= 0) return [];
-    c.exp += amount;
+    c.exp = Math.min(MAX_EXP, c.exp + amount);
     const out = [exp(c.id, c.exp)];
     const next = data.levelFor(c.exp);
     if (next <= c.level) return out;

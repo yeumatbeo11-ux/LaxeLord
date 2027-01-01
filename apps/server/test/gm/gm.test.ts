@@ -138,7 +138,7 @@ test("bad arguments are answered and change nothing", async () => {
     ["/mount 1", /no mount/],
     ["/spawn wolf", /^Usage/],
     ["/level 1", /only go up/],
-    ["/level 101", /only go up/],
+    ["/level 151", /only go up/],
     ["/tp 1", /no map/],
     ["/tp 40003 5", /^Usage/],
     ["/tp 40003 5 99999", /goes from/],

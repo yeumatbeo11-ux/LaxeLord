@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Db } from "../../db/client.js";
-import { itemTemplates } from "../items/schema.js";
+import { itemRules } from "../items/schema.js";
 import { maps } from "../world/schema.js";
 
 export interface CustomSpawn {
@@ -207,7 +207,7 @@ export const customMonsterLooks = (): Pick<CustomMonster, "templateId" | "name" 
 /** Throws when an entry names an item or a map that does not exist. */
 export async function checkCustomMonsters(db: Db, cacheDir: string, monsters = customMonsters): Promise<void> {
   const [items, known] = await Promise.all([
-    db.select({ id: itemTemplates.id }).from(itemTemplates),
+    db.select({ id: itemRules.id }).from(itemRules),
     db.select({ id: maps.id }).from(maps),
   ]);
   // A database that is not seeded yet has nothing to compare with.
@@ -220,7 +220,7 @@ export async function checkCustomMonsters(db: Db, cacheDir: string, monsters = c
     : undefined;
   for (const m of monsters.values()) {
     const where = `${FILE}: ${m.name} (${m.templateId})`;
-    for (const d of m.drops) if (!itemIds.has(d.itemId)) throw new Error(`${where} drops item ${d.itemId}, which does not exist`);
+    for (const d of m.drops) if (!itemIds.has(d.itemId)) throw new Error(`${where} drops item ${d.itemId}, which does not exist (gear above level 50: node tools/extend-gamedata.mjs, then a seed)`);
     for (const s of m.spawns) if (!mapIds.has(s.mapId)) throw new Error(`${where} spawns on map ${s.mapId}, which does not exist`);
     // Not an error: gamedata is not in git, so a fresh checkout lacks the converted models.
     if (models && !models[m.modelId]) console.warn(`[monsters] ${where}: no model ${m.modelId} in gamedata, players see a grey capsule (tools/README.md)`);

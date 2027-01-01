@@ -4,6 +4,10 @@ Adding a custom monster from start to finish: [CUSTOM-MONSTERS.md](CUSTOM-MONSTE
 
 Adding a map (`clone-map.mjs`, `make-map.mjs`): [docs/NEW-MAP.md](../docs/NEW-MAP.md).
 
+The maps, monsters and gear of levels 1 to 150 (`extend-gamedata.mjs`,
+`convert-champions.mjs`, `make-world.mjs`), and all commands for a fresh `gamedata/`:
+[docs/MAPS-MONSTERS-ITEMS.md](../docs/MAPS-MONSTERS-ITEMS.md).
+
 Where players' shops can stand in Mioden (`market-ground.ts`): only to run again when
 that map's terrain changes; the command is at the top of the file.
 
@@ -28,8 +32,10 @@ key frames, and the rest is quantized and meshopt compressed.
 | Option | Meaning |
 |---|---|
 | `--model` | Model id. Ours start at 51900100. |
-| `--height` | Height in cells. A player is 1.85, so 3.2 is about 1.7 times that. |
+| `--height` | How far the top of the standing pose is above the ground, in cells. A player is 1.85, so 3.2 is about 1.7 times that. |
+| `--lower` | Cells to move the model down, if it floats too high in every clip. |
 | `--clips` | `<sequence>=<clip>[@seconds]`, separated by commas. `@seconds` stretches the clip, an empty name (`2=`) leaves it out. |
+| `--hide` | Materials, separated by commas, whose parts are left out: blurs of a blow, parts only shown at times. |
 | `--hit` | When the blow lands in the attack clip, in ms (default 400). Only noted in the manifest: the client shows the damage at 400 ms. |
 | `--turn` | Degrees around the vertical axis, if the monster does not face its target. |
 | `--gamedata` | Another gamedata folder. |

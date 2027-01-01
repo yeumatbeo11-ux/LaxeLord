@@ -27,6 +27,8 @@ before(async () => {
   server = await startTestServer({ spawnFile: file, spawnEditorToken: TOKEN });
   const json = new URL("../../src/game/monsters/custom-monsters.json", import.meta.url);
   for (const [id, m] of parseCustomMonsters(JSON.parse(readFileSync(json, "utf8")))) customMonsters.set(id, m);
+  // On a map that has observed and seeded monsters too.
+  customMonsters.get(CHOGATH)!.spawns = [{ mapId: MIODEN, x: 352, y: 430, radius: 4 }];
 });
 after(async () => {
   await server.stop();

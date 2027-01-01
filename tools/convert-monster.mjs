@@ -3,11 +3,12 @@ import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSyn
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { Format, NodeIO, getBounds } from "@gltf-transform/core";
+import { Format, NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS, EXTTextureWebP } from "@gltf-transform/extensions";
 import { dedup, meshopt, prune, weld } from "@gltf-transform/functions";
 import { MeshoptDecoder, MeshoptEncoder } from "meshoptimizer";
 import sharp from "sharp";
+import { topOfPose } from "./pose.mjs";
 
 const TEXTURE_MAX = 512;
 const STILL_TOLERANCE = 1e-4;
@@ -87,16 +88,18 @@ const { values: args, positionals } = parseArgs({
   options: {
     model: { type: "string" },
     height: { type: "string" },
+    lower: { type: "string", default: "0" },
     clips: { type: "string", default: "" },
+    hide: { type: "string", default: "" },
     hit: { type: "string", default: "400" },
     turn: { type: "string", default: "0" },
     gamedata: { type: "string", default: fileURLToPath(new URL("../gamedata", import.meta.url)) },
   },
 });
 const [source] = positionals;
-const [modelId, height, hitMs, turn] = [args.model, args.height, args.hit, args.turn].map(Number);
-if (!source || !Number.isInteger(modelId) || modelId <= 0 || !(height > 0) || !(hitMs >= 0) || !Number.isFinite(turn)) {
-  fail("usage: node tools/convert-monster.mjs <source.glb> --model <id> --height <cells> [--clips 8=Run@1.5,10=Hurt] [--hit <ms>] [--turn <degrees>] [--gamedata <dir>]");
+const [modelId, height, lower, hitMs, turn] = [args.model, args.height, args.lower, args.hit, args.turn].map(Number);
+if (!source || !Number.isInteger(modelId) || modelId <= 0 || !(height > 0) || !(lower >= 0) || !(hitMs >= 0) || !Number.isFinite(turn)) {
+  fail("usage: node tools/convert-monster.mjs <source.glb> --model <id> --height <cells> [--lower <cells>] [--clips 8=Run@1.5,10=Hurt] [--hide <material>,...] [--hit <ms>] [--turn <degrees>] [--gamedata <dir>]");
 }
 
 /** Sequence -> { from: clip name in the source, seconds: new length or undefined }. */
@@ -155,6 +158,13 @@ for (const [seq, { from, seconds }] of [...wanted].sort(([a], [b]) => a - b)) {
 for (const clip of found.values()) for (const part of [...clip.listChannels(), ...clip.listSamplers(), clip]) part.dispose();
 for (const seq of [10, 11]) if (!wanted.has(seq)) console.log(`no clip for ${seq} (${SEQUENCES[seq].name}): the monster will not flinch`);
 
+// Parts the source shows only for a moment, such as the blur of a blow.
+for (const name of args.hide.split(",").filter(Boolean)) {
+  const parts = root.listMeshes().flatMap((mesh) => mesh.listPrimitives()).filter((part) => part.getMaterial()?.getName() === name);
+  if (!parts.length) fail(`--hide: no part has the material "${name}"; the file has ${root.listMaterials().map((m) => m.getName()).join(", ")}`);
+  for (const part of parts) part.dispose();
+}
+
 // Textures go to files of their own: the client loads them by address and ignores pictures inside the GLB.
 const pictures = [];
 const pictureOf = new Map();
@@ -180,9 +190,9 @@ for (const extension of root.listExtensionsUsed()) extension.dispose();
 doc.createExtension(EXTTextureWebP).setRequired(true);
 
 const scene = root.getDefaultScene() ?? root.listScenes()[0];
-const { min, max } = getBounds(scene);
-const scale = height / (max[1] - min[1]);
-const wrapper = doc.createNode(id).setScale([scale, scale, scale]).setRotation([0, Math.sin((turn * Math.PI) / 360), 0, Math.cos((turn * Math.PI) / 360)]);
+const scale = (height + lower) / topOfPose(scene, root.listAnimations().find((a) => a.getName() === "1"));
+if (!(scale > 0 && Number.isFinite(scale))) fail("the idle clip has nothing above the ground to measure");
+const wrapper = doc.createNode(id).setTranslation([0, -lower, 0]).setScale([scale, scale, scale]).setRotation([0, Math.sin((turn * Math.PI) / 360), 0, Math.cos((turn * Math.PI) / 360)]);
 for (const node of scene.listChildren()) wrapper.addChild(node);
 scene.addChild(wrapper);
 

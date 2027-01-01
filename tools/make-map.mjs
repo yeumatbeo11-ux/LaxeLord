@@ -1,80 +1,23 @@
-// Makes the gamedata files of the maps in custom-maps.json that have no donor, from the heights below. Usage: docs/NEW-MAP.md
+// Makes the gamedata files of the maps in custom-maps.json that have no donor, from the heights in map-land.mjs. Usage: docs/NEW-MAP.md
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
 import { gzipSync } from "node:zlib";
 import sharp from "sharp";
-
-const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
-const smooth = (from, to, v) => {
-  const t = clamp((v - from) / (to - from));
-  return t * t * (3 - 2 * t);
-};
-const mix = (a, b, t) => a + (b - a) * t;
-const blend = (a, b, t) => a.map((v, i) => mix(v, b[i], t));
-const hash = (i, j) => {
-  let h = Math.imul(i, 374761393) + Math.imul(j, 668265263);
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 2 ** 32;
-};
-/** Smooth random hills, 0 to 1, the same on every run; with `wrap` they repeat after that many steps. */
-const noise = (x, y, wrap = 0) => {
-  const [i, j] = [Math.floor(x), Math.floor(y)];
-  const [u, v] = [smooth(0, 1, x - i), smooth(0, 1, y - j)];
-  const at = (a, b) => (wrap ? hash(a % wrap, b % wrap) : hash(a, b));
-  return mix(mix(at(i, j), at(i + 1, j), u), mix(at(i, j + 1), at(i + 1, j + 1), u), v);
-};
-
-/** 1 on the line through the points, 0 from `width` cells away. */
-const onTrail = (points, width, x, y) => {
-  let nearest = Infinity;
-  for (let i = 1; i < points.length; i++) {
-    const [[ax, ay], [bx, by]] = [points[i - 1], points[i]];
-    const t = clamp(((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2));
-    nearest = Math.min(nearest, Math.hypot(x - mix(ax, bx, t), y - mix(ay, by, t)));
-  }
-  return 1 - smooth(width * 0.4, width, nearest);
-};
-
-/**
- * By map id. Lengths and heights in cells; x goes east and y north. Name, size and what stands there are in custom-maps.json.
- * height: of the ground, never below 0. water: its level. steep: the slope from which one cannot walk.
- * trail: 0 to 1, where the ground is bare. sky: the original map whose sky it has.
- */
-const MAPS = {
-  // Sunmere Valley: a meadow with a pond, hills all around, and a hollow in the south with the way out.
-  60002: {
-    water: 8,
-    steep: 0.55,
-    sky: 40006,
-    fog: { Noon: [0.62, 0.77, 0.93], Dusk: [0.57, 0.33, 0.24], Night: [0.02, 0.04, 0.1] },
-    colours: { grass: [[86, 122, 46], [128, 150, 62], [62, 98, 44]], soil: [150, 122, 82], sand: [184, 166, 118], rock: [118, 110, 98], bed: [44, 92, 104] },
-    height(x, y) {
-      const [dx, dy] = [x - 80, y - 82];
-      const meadow = 9 + 2.2 * noise(x / 21, y / 21) + 0.7 * noise(x / 8, y / 8);
-      const pond = Math.hypot((x - 100) / 1.15, y - 94) + 3 * noise(x / 6, y / 6);
-      const shore = mix(8.9, meadow, smooth(13, 30, pond)) - 3.2 * (1 - smooth(4, 16, pond));
-      // Sampled on a circle, so that the edge closes where it began.
-      const around = Math.hypot(dx, dy) || 1;
-      const edge = 52 + 9 * noise(20 + (2.5 * dx) / around, 20 + (2.5 * dy) / around);
-      const hollow = Math.exp(-(((x - 80) / 7) ** 2)) * smooth(60, 40, y) * smooth(4, 14, y);
-      const rim = smooth(0, 15, around - edge) * (12 + 5 * noise(x / 9, y / 9)) * (1 - hollow);
-      return shore + rim;
-    },
-    trail: (x, y) => onTrail([[35, 84], [52, 80], [70, 70], [79, 50], [80, 12]], 3.2, x + 2 * noise(x / 7, y / 7) - 1, y),
-  },
-};
+import { LANDS, blend, clamp, groundOf, hash, noise, smooth } from "./map-land.mjs";
 
 const CHUNK = 32;
 const UNITS = 25; // world units per cell
 const STEP = 0.25; // of the heights in terrain.bin, in world units
-const MAX_STEP = 4; // cells; the client's LEVEL_MAX
 const SUN = [-0.45, 0.78, 0.43];
 const PIXELS = { sd: 8, hd: 16 }; // per cell, of the ground picture
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const world = join(root, "apps", "server", "src", "game", "world", "data");
-const gamedata = process.argv[2] ?? join(root, "gamedata");
+const { values: options, positionals } = parseArgs({ allowPositionals: true, options: { ground: { type: "boolean", default: false }, only: { type: "string" } } });
+const gamedata = positionals[0] ?? join(root, "gamedata");
+const only = options.only?.split(",");
 const readJson = (file) => JSON.parse(readFileSync(file, "utf8"));
 const maps2 = join(gamedata, "assets", "maps2");
 const manifest = readJson(join(maps2, "manifest.merged.json"));
@@ -146,53 +89,28 @@ function terrainFile(cellsX, cellsY, heights, walk) {
 }
 
 async function makeMap(id, { name, size: [cellsX, cellsY], rect }) {
-  const map = MAPS[id];
+  const map = LANDS[id];
   if (manifest.maps[id]) throw new Error(`${id} is a map of the original game, choose another id for ${name}`);
-  if (!map) throw new Error(`${name} (${id}) has neither a donor in custom-maps.json nor heights in tools/make-map.mjs`);
+  if (!map) throw new Error(`${name} (${id}) has neither a donor in custom-maps.json nor heights in tools/map-land.mjs`);
   if ([cellsX, cellsY].some((n) => n % CHUNK)) throw new Error(`${name} (${id}): its size must be a multiple of ${CHUNK}`);
   if (String(rect) !== String([0, 0, cellsX, cellsY])) throw new Error(`${name} (${id}): its rect must be ${[0, 0, cellsX, cellsY]}`);
   const [startX, startY] = gates.find((g) => g.map === Number(id)).arrive.map(Math.floor);
   const dir = join(maps2, id);
   for (const d of ["terrain", "tex/sd", "tex/hd"]) mkdirSync(join(dir, d), { recursive: true });
-  const { height, water, colours } = map;
-
-  // At the corners of the cells: what the meshes stand on. Between them the pictures take the average.
+  const { water, colours, waves } = map;
   const wide = cellsX + 1;
-  const grid = (f) => Float32Array.from({ length: wide * (cellsY + 1) }, (_, i) => f(i % wide, Math.floor(i / wide)));
-  const sample = (values, x, y) => {
-    const [i, j] = [Math.min(Math.floor(x), cellsX - 1), Math.min(Math.floor(y), cellsY - 1)];
-    const at = j * wide + i;
-    return mix(mix(values[at], values[at + 1], x - i), mix(values[at + wide], values[at + wide + 1], x - i), y - j);
-  };
-  const corner = grid(height);
+  const { corner, slopeX, slopeY, sample, heights, walk } = groundOf(map, [cellsX, cellsY], [startX, startY]);
   if (corner.some((h) => !(h >= 0 && h * UNITS < 65535 * STEP))) throw new Error(`${name} (${id}): a height is below 0 or too high`);
-  const slopeX = grid((x, y) => (height(x + 0.5, y) - height(x - 0.5, y)));
-  const slopeY = grid((x, y) => (height(x, y + 0.5) - height(x, y - 0.5)));
   const normal = (x, y) => {
     const [a, b] = [-sample(slopeX, x, y), sample(slopeY, x, y)];
     const length = Math.hypot(a, 1, b);
     return [a / length, 1 / length, b / length];
   };
 
-  // Where one can walk: dry and not steep, and only what can be reached from the gate.
   const count = cellsX * cellsY;
-  const heights = Float32Array.from({ length: count }, (_, i) => height((i % cellsX) + 0.5, Math.floor(i / cellsX) + 0.5));
-  const free = (x, y) =>
-    x > 0 && y > 0 && x < cellsX - 1 && y < cellsY - 1 && heights[y * cellsX + x] > water + 0.1 && Math.hypot(sample(slopeX, x + 0.5, y + 0.5), sample(slopeY, x + 0.5, y + 0.5)) < map.steep;
-  if (!free(startX, startY)) throw new Error(`${name} (${id}): its gate lets people out at ${startX},${startY}, where one cannot walk`);
-  const walk = new Uint8Array(count);
-  const next = [[startX, startY]];
-  walk[startY * cellsX + startX] = 1;
-  for (let p = next.pop(); p; p = next.pop()) {
-    const [x, y] = p;
-    for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
-      const at = ny * cellsX + nx;
-      if (walk[at] || !free(nx, ny) || Math.abs(heights[at] - heights[y * cellsX + x]) > MAX_STEP) continue;
-      walk[at] = 1;
-      next.push([nx, ny]);
-    }
-  }
+  if (!walk[startY * cellsX + startX]) throw new Error(`${name} (${id}): its gate lets people out at ${startX},${startY}, where one cannot walk`);
   writeFileSync(join(dir, "terrain.bin"), terrainFile(cellsX, cellsY, heights, walk));
+  if (options.ground) return;
 
   // The ground picture, over the whole map; its first row is the south.
   const [w, h] = [cellsX * PIXELS.hd, cellsY * PIXELS.hd];
@@ -286,7 +204,7 @@ async function makeMap(id, { name, size: [cellsX, cellsY], rect }) {
   for (let i = 0; i < 128 * 128; i++) {
     const [x, y] = [(i % 128) / 16, Math.floor(i / 128) / 16];
     const v = noise(x, y, 8) * 0.6 + noise(x * 2, y * 2, 16) * 0.4;
-    ripples.set([46 + 30 * v, 112 + 36 * v, 128 + 36 * v].map(Math.round), i * 3);
+    ripples.set(waves.map((c, k) => Math.round(c + (k ? 36 : 30) * v)), i * 3);
   }
   await sharp(ripples, { raw: { width: 128, height: 128, channels: 3 } }).webp({ quality: 90 }).toFile(join(dir, "water.webp"));
   if (index.length) {
@@ -331,4 +249,4 @@ async function makeMap(id, { name, size: [cellsX, cellsY], rect }) {
   console.log(`${id} ${name}: made, ${cellsX}x${cellsY} cells, ${walkable} to walk on`);
 }
 
-for (const [id, map] of Object.entries(readJson(join(world, "custom-maps.json")))) if (!map.donor) await makeMap(id, map);
+for (const [id, map] of Object.entries(readJson(join(world, "custom-maps.json")))) if (!map.donor && (!only || only.includes(id))) await makeMap(id, map);

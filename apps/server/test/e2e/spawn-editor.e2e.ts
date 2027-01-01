@@ -9,6 +9,7 @@ import { startApp, type App } from "../../src/app.js";
 import { openDatabase, type Database } from "../../src/db/client.js";
 import { seedGameData } from "../../src/db/seed-data.js";
 import { loadConfig, REPO_ROOT, type Config } from "../../src/config.js";
+import { customMonsters } from "../../src/game/monsters/index.js";
 import { MonsterObject, worldOf } from "../../src/game/world/index.js";
 
 const CLIENT_PORT = Number(process.env.E2E_CLIENT_PORT ?? 5174);
@@ -33,6 +34,8 @@ before(async () => {
   await database.migrate();
   await seedGameData(database.db, loadConfig().cacheDir);
   config = { port: 0, host: "127.0.0.1", databaseUrl: undefined, worldBossMinutes: 0, spawnFile: file, spawnEditorToken: TOKEN };
+  // On a map that has observed and seeded monsters too.
+  customMonsters.get(CHOGATH)!.spawns = [{ mapId: MIODEN, x: 352, y: 430, radius: 4 }];
   app = await startApp({ database, config });
   config.port = app.port;
   vite = spawn(process.execPath, [join(CLIENT_DIR, "node_modules", "vite", "bin", "vite.js"), "--port", String(CLIENT_PORT), "--strictPort"], {

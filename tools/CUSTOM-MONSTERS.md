@@ -3,6 +3,10 @@
 How to turn a source GLB into a monster in the game, from start to finish.
 Checked against the code on 2026-12-30.
 
+The 173 champions of levels 1 to 150 are not made by hand but from
+`tools/champions.json`: [docs/MAPS-MONSTERS-ITEMS.md](../docs/MAPS-MONSTERS-ITEMS.md).
+This page is for any other monster, and for finding the right clips.
+
 **Rights:** the models in `relaxData/` are League of Legends champions and
 belong to Riot Games. Use them for local prototypes only. Do not put them in a
 release zip, on a public server or in git. `gamedata/` ships in the release zip,
@@ -42,8 +46,8 @@ says that `pnpm.ps1` cannot be loaded, type `pnpm.cmd` instead of `pnpm`.
 
 ## 2. Many monsters
 
-**There is no batch tool.** Every step above is manual, for each monster. For
-about 200 of them:
+For champions there is `tools/convert-champions.mjs` with `tools/champions.json`.
+For others every step above is manual:
 
 - Work in groups of 5 to 10, one map at a time. One bad JSON entry stops the
   whole server, so small groups make mistakes easy to find.
@@ -101,10 +105,11 @@ If a needed clip is missing, the tool writes nothing and lists the names in the
 file. Many champions have other names. Garen, for example:
 
 ```sh
-node tools/convert-monster.mjs relaxData/Garen/Garen.glb --model 51900101 --height 2 --clips "1=Idle1_Base,2=Idle2_Base,8=Run_Base,13=Attack1@1"
+node tools/convert-monster.mjs relaxData/Garen/Garen.glb --model 51900273 --height 2 --clips "1=Idle1_Base,2=Idle2_Base,8=Run_Base,13=Attack1@1"
 ```
 
-(An example only: Garen is not in the game, and height and timing are not tuned.)
+(An example only: Garen is already in the game with another id. 51900273 is the first
+model id that is free.)
 
 ### Height, speed, timing, facing, size
 
@@ -281,14 +286,15 @@ overwritten without a question. Never give an old id to another monster.
 
 | Template | Model | Name | Source | Level | Map |
 |---|---|---|---|---|---|
-| 10900 | 51900100 | Cho'Gath | `Cho'Gath/Cho'Gath.glb` | 5 | 40006 Mioden |
+| 10900 to 11072 | 51900100 to 51900272 | the champions | `relaxData/<name>/<name>.glb` | 1 to 150 | 60003 to 60027 |
 
 ### All conversion commands
 
-Run all of them after getting a fresh `gamedata/`. Add one line per monster.
+Run all of them after getting a fresh `gamedata/`. Add one line per monster that is
+not in `tools/champions.json`.
 
 ```sh
-node tools/convert-monster.mjs "relaxData/Cho'Gath/Cho'Gath.glb" --model 51900100 --height 3.2 --clips "8=Run@1.02" --hit 391
+node tools/convert-champions.mjs
 ```
 
 List what is converted on this machine:
@@ -299,8 +305,8 @@ node -e "const a=JSON.parse(require('fs').readFileSync('gamedata/assets/maps2/ma
 
 ## 8. Finding items, maps and places
 
-**Items.** Only 125 of the 1936 items in `items.json` can be dropped: the check
-uses the smaller item list in the database. This prints those 125 with their level:
+**Items.** Every item of `items.json` can be dropped. This prints those of the original
+shops and quests with their level:
 
 ```sh
 node -e "const r=p=>JSON.parse(require('fs').readFileSync('gamedata/data/'+p));const ids=new Set([5111001,5112001,...Object.keys(r('world/core.json').items).map(Number),...Object.values(r('gamedata.json').classes).flatMap(c=>c.startEquip)]);for(const i of r('items/items.json').items)if(i[0]>0&&ids.has(i[0]))console.log(i[0],i[1],'level',i[14][1])"
@@ -343,7 +349,7 @@ drops have a rate of 0.1.
 
 For a boss, raise HP first: the level 14 monster 20180 has 6728 HP instead of
 841. Raise `def` with care, because weak players then do 1 damage per hit.
-Cho'Gath is weaker than level 5 on purpose, so that a new character can beat it.
+The numbers of the champions are in `tools/make-world.mjs`.
 
 ## 10. Test in game
 
@@ -355,7 +361,7 @@ the server. Then type in the chat:
 | Command | Use |
 |---|---|
 | `/spawn 10900` | One monster next to you, which does not come back |
-| `/tp 40006 352 430` | Go to its spawn place |
+| `/tp <mapId> <x> <y>` | Go to its spawn place |
 | `/level 10`, `/heal`, `/give <itemId>` | Help while testing. The level only goes up |
 
 - [ ] The server starts without a `[monsters]` warning.
@@ -380,7 +386,7 @@ the server. Then type in the chat:
 | `no clip "Idle1" for 1` | Take a name from the list it prints and pass it with `--clips` |
 | `model ... belongs to the original game data` | Use an id from our range |
 | `no ...manifest.merged.json` | `gamedata/` is missing, or give its place with `--gamedata` |
-| Item "does not exist" although `/give` knows it | It is not one of the 125 (section 8) |
+| Item "does not exist" | Not in `items.json`, or not seeded since. Gear above level 50 comes from `tools/extend-gamedata.mjs` |
 | Monster cannot be reached | It stands on closed ground: move the center or use a smaller radius |
 | Fewer monsters than expected | One per 4 cells of radius; add more spawns |
 

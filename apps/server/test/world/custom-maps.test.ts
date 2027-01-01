@@ -10,6 +10,7 @@ import { ClientMessage } from "@laxelore/protocol/ids.js";
 import { startTestServer, type RawClient, type TestServer } from "../helpers.js";
 import { REPO_ROOT, loadConfig } from "../../src/config.js";
 import { seedGameData } from "../../src/db/seed-data.js";
+import { parseCustomMonsters } from "../../src/game/monsters/index.js";
 import { MonsterObject, NpcObject, spaceGatesOf, worldOf } from "../../src/game/world/index.js";
 import { checkCustomMaps, customMaps, lacksFiles, parseCustomMaps } from "../../src/game/world/custom-maps.js";
 import { loadMap, loadMonsterLevels } from "../../src/game/world/data.js";
@@ -45,14 +46,14 @@ after(async () => {
   await server.stop();
 });
 
-/** A gamedata folder of its own, with the maps of tools/make-map.mjs in it. */
+/** A gamedata folder of its own, with what tools/make-map.mjs makes in it: one whole map, and the ground of the others. */
 function makeMaps(): string {
   const dir = mkdtempSync(join(tmpdir(), "laxelore-make-"));
   const maps2 = join(dir, "assets", "maps2");
   mkdirSync(maps2, { recursive: true });
   writeFileSync(join(maps2, "manifest.merged.json"), JSON.stringify({ maps: { [MIODEN]: "maps2/town.json" } }));
   writeFileSync(join(maps2, "town.json"), JSON.stringify({ sky: { file: "sky.glb" } }));
-  execFileSync(process.execPath, [join(REPO_ROOT, "tools", "make-map.mjs"), dir], { stdio: "pipe" });
+  for (const only of [["--ground"], ["--only", String(SUNMERE)]]) execFileSync(process.execPath, [join(REPO_ROOT, "tools", "make-map.mjs"), dir, ...only], { stdio: "pipe" });
   return dir;
 }
 
@@ -67,6 +68,7 @@ async function until(c: RawClient, ok: (f: Frame) => boolean): Promise<Frame[]> 
 test("everything placed on a new map stands on ground that can be walked to from its gate", async () => {
   const { npcs, monsters } = readJson(join(cacheDir, "data", "gamedata.json"));
   const known = (list: { templateId: number }[], id: number): boolean => list.some((t) => t.templateId === id);
+  const own = [...parseCustomMonsters(readJson(join(REPO_ROOT, "apps/server/src/game/monsters/custom-monsters.json"))).values()];
   for (const [id, map] of Object.entries(customMaps)) {
     assert.ok(!core.maps[id], `${id} is an original map`);
     const gate = gateOf(Number(id));
@@ -82,6 +84,7 @@ test("everything placed on a new map stands on ground that can be walked to from
       assert.ok(known(monsters, Number(monster)), `no monster ${monster}`);
       for (const [x, y, r] of places) stands(`monster ${monster}`, x, y, r);
     }
+    for (const m of own) for (const { mapId, x, y, radius } of m.spawns) if (mapId === Number(id)) stands(m.name, x, y, radius);
   }
 });
 

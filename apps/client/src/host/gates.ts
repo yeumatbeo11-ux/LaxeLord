@@ -297,6 +297,7 @@ class GatesView {
       pick,
       this.to,
     );
+    const scrolled = this.body.querySelector(".lw-people")?.scrollTop ?? 0;
     this.body.replaceChildren(
       region,
       el(
@@ -310,6 +311,9 @@ class GatesView {
         el("p", "lw-purse", {}, el("i", "lw-coin"), gatesText("price", { n: self.money })),
       ),
     );
+    // A list of this length would jump back to its top with every choice.
+    this.body.querySelector(".lw-people")!.scrollTop = scrolled;
+    this.body.querySelector('.gt-way[aria-current="true"]')?.scrollIntoView({ block: "nearest" });
     const travel = button(
       chosen?.price ? gatesText("travelFor", { n: chosen.price }) : gatesText("travel"),
       "is-main",

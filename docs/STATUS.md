@@ -9,10 +9,27 @@ first when starting or resuming; it is the source of truth after compaction.
   B3) is committed; sections below that say "uncommitted" are older than that.
 - Uncommitted: the exploit and bug fixes of 2027-01-01 (next section). The
   owner commits.
-- Last checks (main session): typecheck OK, build OK, server tests 379/379,
-  e2e 24/24 with `LAXE_CHROME=C:\Program Files\Google\Chrome\Application\chrome.exe`
+- Last checks (coder run): typecheck OK, build OK, server tests 386/386,
+  e2e 30/30 with `LAXE_CHROME=C:\Program Files\Google\Chrome\Application\chrome.exe`
   (Playwright's own Chromium is not installed).
 - An intermittent native V8 crash (Node 24.24.0) can fail one test file; rerun.
+
+## Levels 1 to 150: 25 maps, 173 monsters, 286 pieces of gear — done 2027-01-01 (uncommitted)
+
+Everything about it, with the commands: [MAPS-MONSTERS-ITEMS.md](MAPS-MONSTERS-ITEMS.md).
+
+- **Before the next server start: `pnpm --filter @laxelore/server seed`.** `gamedata/`
+  on this machine is done, the database in `.data/pglite` is not seeded yet.
+- Maps 60003 to 60027, one per 6 levels. All champions of `relaxData/` on them, none
+  failed. Level cap 150. Gear every 10 levels from 50, which drops there.
+- All from scripts in `tools/`, because `gamedata/` is not in git. No protocol, DB
+  schema or dependency change. `equip/` and `maps/` were not used.
+- Cho'Gath moved from Mioden (level 5) to Saltwind Shore 60006 (level 22).
+- Checks: also a seed of an empty scratch database, twice; all 25 maps in headless
+  Chrome with every model loaded (28/28).
+- To decide: exp of our monsters up to level 40 is low (about 8,000 kills for level 40).
+- Not for release: the models belong to Riot Games.
+- Next: owner playtest, then the numbers.
 
 ## Original map 60002 "Sunmere Valley" — done 2027-01-01 (uncommitted)
 

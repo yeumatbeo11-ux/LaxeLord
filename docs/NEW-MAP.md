@@ -4,7 +4,8 @@ A new map is either a clone of an original one (same ground, same looks, its own
 name, people, monsters and gate), or has ground of its own, made by a script from a
 height function: see "A map with its own ground". The first clone is **60001 League Of
 Legends**, made from 40009 (Elf Passage, a cave that nothing led to); the first with
-its own ground is **60002 Sunmere Valley**.
+its own ground is **60002 Sunmere Valley**. 60003 to 60027, for levels 1 to 150, come from
+a table: [MAPS-MONSTERS-ITEMS.md](MAPS-MONSTERS-ITEMS.md).
 
 What is in git and what is not:
 
@@ -33,10 +34,10 @@ What is in git and what is not:
    looks), `turn`, `arrive`, `face`, `price` (of a trip *to* this map), `minLevel`.
    `turn` is about `face` + 90. Every gate leads to every other; trips away cost
    what the destination costs, unless the pair is in `free`.
-4. **Client, two lines.** The spot on the region picture in `REGION_SPOTS`
+4. **Client, one line if wanted.** The spot on the region picture in `REGION_SPOTS`
    (`apps/client/src/hud/world/gates-region.ts`, as shares of its width and
-   height), and the id in `far` in `apps/client/src/hud/world/map-window.ts`,
-   which lists it in the map window's Region tab.
+   height). Without it the map is only in the lists beside that picture, where every
+   map with an id above 60000 is.
 5. **Check the places.**
    `pnpm --filter @laxelore/server exec tsx --test test/world/custom-maps.test.ts`
    The server does not know walls. This test does: it names every gate, NPC and
@@ -69,13 +70,12 @@ As in the checklist, but:
 
 1. Leave `donor` out of the entry in `custom-maps.json`. `size` is `[x, y]` in cells,
    multiples of 32, and `rect` is `[0, 0, x, y]`.
-2. Add the id to `MAPS` in `tools/make-map.mjs`: `height(x, y)` (in cells), the water
+2. Add the id to `LANDS` in `tools/map-land.mjs`: `height(x, y)` (in cells), the water
    level, the slope from which one cannot walk, the trail, the colours, the fog, and
-   the original map whose sky it borrows. 60002 is the example.
-3. An outdoor map also gets a line in `NIGHT_SKIES` (`apps/client/src/assets/sky.ts`),
-   for the sky at night with the simple graphics.
-4. `node tools/make-map.mjs [gamedata folder]` makes all files of every map without a
-   donor again: ground grid, ground models, pictures, water, map picture, `map.json`.
+   the original map whose sky it borrows: 40002, 40003 or 40006, because the night of
+   the others, for the simple graphics, is not in gamedata. 60002 is the example.
+3. `node tools/make-map.mjs [gamedata folder]` makes all files of every map without a
+   donor again, or with `--only 60003,60004` of those: ground grid, ground models, pictures, water, map picture, `map.json`.
    One can walk where it is dry, not steep, and reachable from the gate's `arrive`, so
    hills all around close a map. The test of step 5 makes the map in a folder of its
    own, and checks the places on it.

@@ -33,6 +33,7 @@ export const closedGateMarks = (mapId: number): { x: number; y: number; label: s
 
 export const lockedText = (): string => gateText("locked");
 
+/** Maps without one, as most of our own, are only in the list beside the picture: it has no room for the names of all. */
 const REGION_SPOTS: Record<number, [number, number]> = {
   40003: [0.454, 0.5243],
   40006: [0.377, 0.7172],
@@ -44,6 +45,8 @@ const REGION_SPOTS: Record<number, [number, number]> = {
   60002: [0.66, 0.84],
 };
 
+/** Our own maps, of the server's custom-maps.json, have ids above this. */
+export const LAST_ORIGINAL_MAP = 60000;
 export const REGION_LANDS = [40003, 40006, 40002, 40001];
 const REGION_RING_MAP = 40012;
 

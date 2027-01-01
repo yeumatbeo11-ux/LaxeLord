@@ -29,7 +29,7 @@ import { morePostPlaces } from "./more-lamps.js";
 import { aimSeeThrough } from "./see-through.js";
 import { farPlane, HalfFrustum, type HalfCut } from "./shadow-frustum.js";
 import type { Shared } from "./shared-cache.js";
-import { NIGHT_SKIES, SkyTurn, type SkyName } from "./sky.js";
+import { SkyTurn, nightOf, type SkyName } from "./sky.js";
 import type { VoxelSolids } from "./solids.js";
 import { cloneTexture } from "./textures.js";
 import { placeTorch } from "./torch.js";
@@ -244,9 +244,8 @@ export class LoadedMap {
     this.reach = { ...reach };
     this.water = new Water(sources.water, reach.water, seam() === null);
     const { skyFile, eveningFile } = layout;
-    const night = NIGHT_SKIES[layout.mapId];
-    if (!seam() && this.outdoors && skyFile && eveningFile && night && sources.hour) {
-      this.sky = (this.skyTurn = new SkyTurn({ day: skyFile, evening: eveningFile, night }, layout.fogHours)).root;
+    if (!seam() && this.outdoors && skyFile && eveningFile && sources.hour) {
+      this.sky = (this.skyTurn = new SkyTurn({ day: skyFile, evening: eveningFile, night: nightOf(skyFile) }, layout.fogHours)).root;
       this.root.add(this.sky);
     }
     this.look();

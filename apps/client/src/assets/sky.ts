@@ -1,15 +1,8 @@
 import { Group, Mesh, type Material, type Object3D } from "three";
 import type { FogHours } from "./manifest.js";
 
-export const NIGHT_SKIES: Record<number, string> = {
-  40001: "skies/sky/40001.glb",
-  40002: "skies/sky/40002.glb",
-  40003: "skies/sky/40003.glb",
-  40006: "skies/sky/40006.glb",
-  50001: "skies/sky/50001.glb",
-  50002: "skies/sky/40002.glb",
-  60002: "skies/sky/40006.glb",
-};
+/** The night of a sky such as maps2/40006/sky.glb. All of them are in one folder, by the map they were made for. */
+export const nightOf = (skyFile: string): string => skyFile.replace(/^.*\/(\d+)\/sky\.glb$/, "skies/sky/$1.glb");
 
 export type SkyName = "day" | "evening" | "night";
 

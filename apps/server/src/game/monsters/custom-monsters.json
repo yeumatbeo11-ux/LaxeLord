@@ -1,19 +1,867 @@
 [
   {
-    "templateId": 10900,
-    "name": "Cho'Gath",
-    "level": 5,
-    "modelId": 51900100,
-    "hp": 180,
-    "atk": 10,
-    "def": 2,
-    "exp": 40,
-    "gold": [25, 50],
-    "drops": [
-      { "itemId": 5111001, "rate": 0.5 },
-      { "itemId": 5112001, "rate": 0.3 },
-      { "itemId": 1112000, "rate": 0.05 }
-    ],
-    "spawns": [{ "mapId": 40006, "x": 352, "y": 430, "radius": 4 }]
+    "templateId": 10901, "name": "Aatrox", "level": 1, "modelId": 51900101, "hp": 100, "atk": 7, "def": 0, "exp": 16, "gold": [5, 10],
+    "drops": [{ "itemId": 5111001, "rate": 0.05 }, { "itemId": 5112001, "rate": 0.04 }, { "itemId": 5111011, "rate": 0.02 }, { "itemId": 5112011, "rate": 0.015 }, { "itemId": 1111101, "rate": 0.009 }, { "itemId": 1161101, "rate": 0.009 }, { "itemId": 1131201, "rate": 0.0018 }, { "itemId": 1113301, "rate": 0.00036 }, { "itemId": 2111001, "rate": 0.006 }, { "itemId": 2131001, "rate": 0.006 }],
+    "spawns": [{ "mapId": 60003, "x": 41.5, "y": 102.5, "radius": 6 }, { "mapId": 60003, "x": 33.5, "y": 66.5, "radius": 6 }, { "mapId": 60003, "x": 57.5, "y": 89.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10902, "name": "Ahri", "level": 2, "modelId": 51900102, "hp": 139, "atk": 10, "def": 1, "exp": 22, "gold": [10, 20],
+    "drops": [{ "itemId": 5111001, "rate": 0.05 }, { "itemId": 5112001, "rate": 0.04 }, { "itemId": 5111011, "rate": 0.02 }, { "itemId": 5112011, "rate": 0.015 }, { "itemId": 1112101, "rate": 0.009 }, { "itemId": 1191101, "rate": 0.009 }, { "itemId": 1142201, "rate": 0.0018 }, { "itemId": 1114301, "rate": 0.00036 }, { "itemId": 2112001, "rate": 0.006 }, { "itemId": 2132001, "rate": 0.006 }],
+    "spawns": [{ "mapId": 60003, "x": 51.5, "y": 66.5, "radius": 6 }, { "mapId": 60003, "x": 72.5, "y": 79.5, "radius": 6 }, { "mapId": 60003, "x": 44.5, "y": 49.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10903, "name": "Akali", "level": 3, "modelId": 51900103, "hp": 181, "atk": 13, "def": 2, "exp": 28, "gold": [15, 30],
+    "drops": [{ "itemId": 5111001, "rate": 0.05 }, { "itemId": 5112001, "rate": 0.04 }, { "itemId": 5111011, "rate": 0.02 }, { "itemId": 5112011, "rate": 0.015 }, { "itemId": 1113101, "rate": 0.009 }, { "itemId": 1111201, "rate": 0.0018 }, { "itemId": 1161201, "rate": 0.0018 }, { "itemId": 1131301, "rate": 0.00036 }, { "itemId": 2113001, "rate": 0.006 }, { "itemId": 2133001, "rate": 0.006 }],
+    "spawns": [{ "mapId": 60003, "x": 50.5, "y": 121.5, "radius": 6 }, { "mapId": 60003, "x": 76.5, "y": 100.5, "radius": 6 }, { "mapId": 60003, "x": 62.5, "y": 48.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10904, "name": "Akshan", "level": 4, "modelId": 51900104, "hp": 226, "atk": 16, "def": 3, "exp": 34, "gold": [20, 40],
+    "drops": [{ "itemId": 5111001, "rate": 0.05 }, { "itemId": 5112001, "rate": 0.04 }, { "itemId": 5111011, "rate": 0.02 }, { "itemId": 5112011, "rate": 0.015 }, { "itemId": 1114101, "rate": 0.009 }, { "itemId": 1112201, "rate": 0.0018 }, { "itemId": 1191201, "rate": 0.0018 }, { "itemId": 1142301, "rate": 0.00036 }, { "itemId": 2121001, "rate": 0.006 }, { "itemId": 2180001, "rate": 0.006 }],
+    "spawns": [{ "mapId": 60003, "x": 77.5, "y": 121.5, "radius": 6 }, { "mapId": 60003, "x": 87.5, "y": 59.5, "radius": 6 }, { "mapId": 60003, "x": 79.5, "y": 39.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10905, "name": "Alistar", "level": 5, "modelId": 51900105, "hp": 274, "atk": 19, "def": 4, "exp": 40, "gold": [25, 50],
+    "drops": [{ "itemId": 5111001, "rate": 0.05 }, { "itemId": 5112001, "rate": 0.04 }, { "itemId": 5111011, "rate": 0.02 }, { "itemId": 5112011, "rate": 0.015 }, { "itemId": 1131101, "rate": 0.009 }, { "itemId": 1113201, "rate": 0.0018 }, { "itemId": 1111301, "rate": 0.00036 }, { "itemId": 1161301, "rate": 0.00036 }, { "itemId": 2122001, "rate": 0.006 }, { "itemId": 3110001, "rate": 0.006 }],
+    "spawns": [{ "mapId": 60003, "x": 101.5, "y": 101.5, "radius": 6 }, { "mapId": 60003, "x": 107.5, "y": 78.5, "radius": 6 }, { "mapId": 60003, "x": 100.5, "y": 44.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10906, "name": "Ambessa", "level": 6, "modelId": 51900106, "hp": 325, "atk": 22, "def": 5, "exp": 46, "gold": [30, 60],
+    "drops": [{ "itemId": 5111001, "rate": 0.05 }, { "itemId": 5112001, "rate": 0.04 }, { "itemId": 5111011, "rate": 0.02 }, { "itemId": 5112011, "rate": 0.015 }, { "itemId": 1142101, "rate": 0.009 }, { "itemId": 1114201, "rate": 0.0018 }, { "itemId": 1112301, "rate": 0.00036 }, { "itemId": 1191301, "rate": 0.00036 }, { "itemId": 2123001, "rate": 0.006 }],
+    "spawns": [{ "mapId": 60003, "x": 116.5, "y": 111.5, "radius": 6 }, { "mapId": 60003, "x": 125.5, "y": 75.5, "radius": 6 }, { "mapId": 60003, "x": 121.5, "y": 53.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10907, "name": "Amumu", "level": 7, "modelId": 51900107, "hp": 379, "atk": 25, "def": 6, "exp": 52, "gold": [35, 70],
+    "drops": [{ "itemId": 5111001, "rate": 0.05 }, { "itemId": 5112001, "rate": 0.04 }, { "itemId": 5111011, "rate": 0.02 }, { "itemId": 5112011, "rate": 0.015 }, { "itemId": 1111102, "rate": 0.0105 }, { "itemId": 1191102, "rate": 0.0105 }, { "itemId": 1113202, "rate": 0.0021 }, { "itemId": 1122201, "rate": 0.0021 }, { "itemId": 1131302, "rate": 0.00042 }, { "itemId": 1125301, "rate": 0.00042 }, { "itemId": 2131002, "rate": 0.007 }],
+    "spawns": [{ "mapId": 60004, "x": 91.5, "y": 30.5, "radius": 6 }, { "mapId": 60004, "x": 67.5, "y": 52.5, "radius": 6 }, { "mapId": 60004, "x": 84.5, "y": 54.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10908, "name": "Anivia", "level": 8, "modelId": 51900108, "hp": 436, "atk": 28, "def": 7, "exp": 58, "gold": [40, 80],
+    "drops": [{ "itemId": 5111001, "rate": 0.05 }, { "itemId": 5112001, "rate": 0.04 }, { "itemId": 5111011, "rate": 0.02 }, { "itemId": 5112011, "rate": 0.015 }, { "itemId": 1112102, "rate": 0.0105 }, { "itemId": 1121101, "rate": 0.0105 }, { "itemId": 1114202, "rate": 0.0021 }, { "itemId": 1123201, "rate": 0.0021 }, { "itemId": 1142302, "rate": 0.00042 }, { "itemId": 2111002, "rate": 0.007 }, { "itemId": 2132002, "rate": 0.007 }],
+    "spawns": [{ "mapId": 60004, "x": 99.5, "y": 46.5, "radius": 6 }, { "mapId": 60004, "x": 77.5, "y": 71.5, "radius": 6 }, { "mapId": 60004, "x": 44.5, "y": 61.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10909, "name": "Annie", "level": 9, "modelId": 51900109, "hp": 496, "atk": 31, "def": 8, "exp": 64, "gold": [45, 90],
+    "drops": [{ "itemId": 5111001, "rate": 0.05 }, { "itemId": 5112001, "rate": 0.04 }, { "itemId": 5111011, "rate": 0.02 }, { "itemId": 5112011, "rate": 0.015 }, { "itemId": 1113102, "rate": 0.0105 }, { "itemId": 1122101, "rate": 0.0105 }, { "itemId": 1131202, "rate": 0.0021 }, { "itemId": 1125201, "rate": 0.0021 }, { "itemId": 1161302, "rate": 0.00042 }, { "itemId": 2112002, "rate": 0.007 }, { "itemId": 2133002, "rate": 0.007 }],
+    "spawns": [{ "mapId": 60004, "x": 116.5, "y": 58.5, "radius": 6 }, { "mapId": 60004, "x": 102.5, "y": 74.5, "radius": 6 }, { "mapId": 60004, "x": 63.5, "y": 81.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10910, "name": "Aphelios", "level": 10, "modelId": 51900110, "hp": 559, "atk": 34, "def": 9, "exp": 70, "gold": [50, 100],
+    "drops": [{ "itemId": 5111001, "rate": 0.05 }, { "itemId": 5112001, "rate": 0.04 }, { "itemId": 5111011, "rate": 0.02 }, { "itemId": 5112011, "rate": 0.015 }, { "itemId": 1114102, "rate": 0.0105 }, { "itemId": 1123101, "rate": 0.0105 }, { "itemId": 1142202, "rate": 0.0021 }, { "itemId": 1111302, "rate": 0.00042 }, { "itemId": 1191302, "rate": 0.00042 }, { "itemId": 2113002, "rate": 0.007 }, { "itemId": 2180002, "rate": 0.007 }],
+    "spawns": [{ "mapId": 60004, "x": 28.5, "y": 60.5, "radius": 6 }, { "mapId": 60004, "x": 94.5, "y": 89.5, "radius": 6 }, { "mapId": 60004, "x": 46.5, "y": 86.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10911, "name": "Ashe", "level": 10, "modelId": 51900111, "hp": 559, "atk": 34, "def": 9, "exp": 70, "gold": [50, 100],
+    "drops": [{ "itemId": 5111001, "rate": 0.05 }, { "itemId": 5112001, "rate": 0.04 }, { "itemId": 5111011, "rate": 0.02 }, { "itemId": 5112011, "rate": 0.015 }, { "itemId": 1131102, "rate": 0.0105 }, { "itemId": 1125101, "rate": 0.0105 }, { "itemId": 1161202, "rate": 0.0021 }, { "itemId": 1112302, "rate": 0.00042 }, { "itemId": 1121301, "rate": 0.00042 }, { "itemId": 2121002, "rate": 0.007 }, { "itemId": 3110002, "rate": 0.007 }],
+    "spawns": [{ "mapId": 60004, "x": 128.5, "y": 69.5, "radius": 6 }, { "mapId": 60004, "x": 27.5, "y": 80.5, "radius": 6 }, { "mapId": 60004, "x": 126.5, "y": 86.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10912, "name": "Aurelion Sol", "level": 11, "modelId": 51900112, "hp": 625, "atk": 37, "def": 10, "exp": 76, "gold": [55, 110],
+    "drops": [{ "itemId": 5111001, "rate": 0.05 }, { "itemId": 5112001, "rate": 0.04 }, { "itemId": 5111011, "rate": 0.02 }, { "itemId": 5112011, "rate": 0.015 }, { "itemId": 1142102, "rate": 0.0105 }, { "itemId": 1111202, "rate": 0.0021 }, { "itemId": 1191202, "rate": 0.0021 }, { "itemId": 1113302, "rate": 0.00042 }, { "itemId": 1122301, "rate": 0.00042 }, { "itemId": 2122002, "rate": 0.007 }],
+    "spawns": [{ "mapId": 60004, "x": 104.5, "y": 105.5, "radius": 6 }, { "mapId": 60004, "x": 40.5, "y": 110.5, "radius": 6 }, { "mapId": 60004, "x": 56.5, "y": 116.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10913, "name": "Aurora", "level": 12, "modelId": 51900113, "hp": 694, "atk": 40, "def": 11, "exp": 82, "gold": [60, 120],
+    "drops": [{ "itemId": 5111001, "rate": 0.05 }, { "itemId": 5112001, "rate": 0.04 }, { "itemId": 5111011, "rate": 0.02 }, { "itemId": 5112011, "rate": 0.015 }, { "itemId": 1161102, "rate": 0.0105 }, { "itemId": 1112202, "rate": 0.0021 }, { "itemId": 1121201, "rate": 0.0021 }, { "itemId": 1114302, "rate": 0.00042 }, { "itemId": 1123301, "rate": 0.00042 }, { "itemId": 2123002, "rate": 0.007 }],
+    "spawns": [{ "mapId": 60004, "x": 105.5, "y": 121.5, "radius": 6 }, { "mapId": 60004, "x": 67.5, "y": 128.5, "radius": 6 }, { "mapId": 60004, "x": 88.5, "y": 129.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10914, "name": "Azir", "level": 13, "modelId": 51900114, "hp": 766, "atk": 43, "def": 12, "exp": 88, "gold": [65, 130],
+    "drops": [{ "itemId": 5111002, "rate": 0.05 }, { "itemId": 5112002, "rate": 0.04 }, { "itemId": 5111012, "rate": 0.02 }, { "itemId": 5112012, "rate": 0.015 }, { "itemId": 1111103, "rate": 0.0105 }, { "itemId": 1191103, "rate": 0.0105 }, { "itemId": 1113203, "rate": 0.0021 }, { "itemId": 1122202, "rate": 0.0021 }, { "itemId": 1131303, "rate": 0.00042 }, { "itemId": 1125302, "rate": 0.00042 }, { "itemId": 2131003, "rate": 0.007 }],
+    "spawns": [{ "mapId": 60005, "x": 107.5, "y": 83.5, "radius": 6 }, { "mapId": 60005, "x": 110.5, "y": 63.5, "radius": 6 }, { "mapId": 60005, "x": 118.5, "y": 94.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10915, "name": "Bard", "level": 14, "modelId": 51900115, "hp": 841, "atk": 46, "def": 13, "exp": 94, "gold": [70, 140],
+    "drops": [{ "itemId": 5111002, "rate": 0.05 }, { "itemId": 5112002, "rate": 0.04 }, { "itemId": 5111012, "rate": 0.02 }, { "itemId": 5112012, "rate": 0.015 }, { "itemId": 1112103, "rate": 0.0105 }, { "itemId": 1121102, "rate": 0.0105 }, { "itemId": 1114203, "rate": 0.0021 }, { "itemId": 1123202, "rate": 0.0021 }, { "itemId": 1142303, "rate": 0.00042 }, { "itemId": 2111003, "rate": 0.007 }, { "itemId": 2132003, "rate": 0.007 }],
+    "spawns": [{ "mapId": 60005, "x": 117.5, "y": 45.5, "radius": 6 }, { "mapId": 60005, "x": 93.5, "y": 91.5, "radius": 6 }, { "mapId": 60005, "x": 96.5, "y": 55.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10916, "name": "Bel'Veth", "level": 15, "modelId": 51900116, "hp": 919, "atk": 49, "def": 14, "exp": 100, "gold": [75, 150],
+    "drops": [{ "itemId": 5111002, "rate": 0.05 }, { "itemId": 5112002, "rate": 0.04 }, { "itemId": 5111012, "rate": 0.02 }, { "itemId": 5112012, "rate": 0.015 }, { "itemId": 1113103, "rate": 0.0105 }, { "itemId": 1122102, "rate": 0.0105 }, { "itemId": 1131203, "rate": 0.0021 }, { "itemId": 1125202, "rate": 0.0021 }, { "itemId": 1161303, "rate": 0.00042 }, { "itemId": 2112003, "rate": 0.007 }, { "itemId": 2133003, "rate": 0.007 }],
+    "spawns": [{ "mapId": 60005, "x": 88.5, "y": 69.5, "radius": 6 }, { "mapId": 60005, "x": 109.5, "y": 111.5, "radius": 6 }, { "mapId": 60005, "x": 92.5, "y": 109.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10917, "name": "Blitzcrank", "level": 16, "modelId": 51900117, "hp": 1000, "atk": 52, "def": 15, "exp": 106, "gold": [80, 160],
+    "drops": [{ "itemId": 5111002, "rate": 0.05 }, { "itemId": 5112002, "rate": 0.04 }, { "itemId": 5111012, "rate": 0.02 }, { "itemId": 5112012, "rate": 0.015 }, { "itemId": 1114103, "rate": 0.0105 }, { "itemId": 1123102, "rate": 0.0105 }, { "itemId": 1142203, "rate": 0.0021 }, { "itemId": 1111303, "rate": 0.00042 }, { "itemId": 1191303, "rate": 0.00042 }, { "itemId": 2113003, "rate": 0.007 }, { "itemId": 2180003, "rate": 0.007 }],
+    "spawns": [{ "mapId": 60005, "x": 108.5, "y": 31.5, "radius": 6 }, { "mapId": 60005, "x": 92.5, "y": 34.5, "radius": 6 }, { "mapId": 60005, "x": 78.5, "y": 49.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10918, "name": "Brand", "level": 16, "modelId": 51900118, "hp": 1000, "atk": 52, "def": 15, "exp": 106, "gold": [80, 160],
+    "drops": [{ "itemId": 5111002, "rate": 0.05 }, { "itemId": 5112002, "rate": 0.04 }, { "itemId": 5111012, "rate": 0.02 }, { "itemId": 5112012, "rate": 0.015 }, { "itemId": 1131103, "rate": 0.0105 }, { "itemId": 1125102, "rate": 0.0105 }, { "itemId": 1161203, "rate": 0.0021 }, { "itemId": 1112303, "rate": 0.00042 }, { "itemId": 1121302, "rate": 0.00042 }, { "itemId": 2121003, "rate": 0.007 }, { "itemId": 3110003, "rate": 0.007 }],
+    "spawns": [{ "mapId": 60005, "x": 71.5, "y": 87.5, "radius": 6 }, { "mapId": 60005, "x": 76.5, "y": 103.5, "radius": 6 }, { "mapId": 60005, "x": 91.5, "y": 124.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10919, "name": "Braum", "level": 17, "modelId": 51900119, "hp": 1084, "atk": 55, "def": 16, "exp": 112, "gold": [85, 170],
+    "drops": [{ "itemId": 5111002, "rate": 0.05 }, { "itemId": 5112002, "rate": 0.04 }, { "itemId": 5111012, "rate": 0.02 }, { "itemId": 5112012, "rate": 0.015 }, { "itemId": 1142103, "rate": 0.0105 }, { "itemId": 1111203, "rate": 0.0021 }, { "itemId": 1191203, "rate": 0.0021 }, { "itemId": 1113303, "rate": 0.00042 }, { "itemId": 1122302, "rate": 0.00042 }, { "itemId": 2122003, "rate": 0.007 }, { "itemId": 3120001, "rate": 0.007 }],
+    "spawns": [{ "mapId": 60005, "x": 56.5, "y": 44.5, "radius": 6 }, { "mapId": 60005, "x": 52.5, "y": 104.5, "radius": 6 }, { "mapId": 60005, "x": 56.5, "y": 119.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10920, "name": "Briar", "level": 18, "modelId": 51900120, "hp": 1171, "atk": 58, "def": 17, "exp": 118, "gold": [90, 180],
+    "drops": [{ "itemId": 5111002, "rate": 0.05 }, { "itemId": 5112002, "rate": 0.04 }, { "itemId": 5111012, "rate": 0.02 }, { "itemId": 5112012, "rate": 0.015 }, { "itemId": 1161103, "rate": 0.0105 }, { "itemId": 1112203, "rate": 0.0021 }, { "itemId": 1121202, "rate": 0.0021 }, { "itemId": 1114303, "rate": 0.00042 }, { "itemId": 1123302, "rate": 0.00042 }, { "itemId": 2123003, "rate": 0.007 }, { "itemId": 3130001, "rate": 0.007 }],
+    "spawns": [{ "mapId": 60005, "x": 34.5, "y": 64.5, "radius": 6 }, { "mapId": 60005, "x": 33.5, "y": 89.5, "radius": 6 }, { "mapId": 60005, "x": 36.5, "y": 109.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10921, "name": "Caitlyn", "level": 19, "modelId": 51900121, "hp": 1261, "atk": 61, "def": 18, "exp": 124, "gold": [95, 190],
+    "drops": [{ "itemId": 5111002, "rate": 0.05 }, { "itemId": 5112002, "rate": 0.04 }, { "itemId": 5111012, "rate": 0.02 }, { "itemId": 5112012, "rate": 0.015 }, { "itemId": 1111105, "rate": 0.0035 }, { "itemId": 1191105, "rate": 0.0035 }, { "itemId": 1113205, "rate": 0.0007 }, { "itemId": 1122204, "rate": 0.0007 }, { "itemId": 1131305, "rate": 0.00014 }, { "itemId": 1125304, "rate": 0.00014 }, { "itemId": 2131005, "rate": 0.0021 }],
+    "spawns": [{ "mapId": 60006, "x": 32.5, "y": 102.5, "radius": 6 }, { "mapId": 60006, "x": 63.5, "y": 87.5, "radius": 6 }, { "mapId": 60006, "x": 46.5, "y": 59.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10922, "name": "Camille", "level": 20, "modelId": 51900122, "hp": 1354, "atk": 64, "def": 19, "exp": 130, "gold": [100, 200],
+    "drops": [{ "itemId": 5111002, "rate": 0.05 }, { "itemId": 5112002, "rate": 0.04 }, { "itemId": 5111012, "rate": 0.02 }, { "itemId": 5112012, "rate": 0.015 }, { "itemId": 1112105, "rate": 0.0035 }, { "itemId": 1121104, "rate": 0.0035 }, { "itemId": 1114205, "rate": 0.0007 }, { "itemId": 1123204, "rate": 0.0007 }, { "itemId": 1142305, "rate": 0.00014 }, { "itemId": 2111005, "rate": 0.0021 }, { "itemId": 2132005, "rate": 0.0021 }],
+    "spawns": [{ "mapId": 60006, "x": 55.5, "y": 109.5, "radius": 6 }, { "mapId": 60006, "x": 63.5, "y": 69.5, "radius": 6 }, { "mapId": 60006, "x": 41.5, "y": 119.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10923, "name": "Cassiopeia", "level": 21, "modelId": 51900123, "hp": 1450, "atk": 67, "def": 20, "exp": 136, "gold": [105, 210],
+    "drops": [{ "itemId": 5111002, "rate": 0.05 }, { "itemId": 5112002, "rate": 0.04 }, { "itemId": 5111012, "rate": 0.02 }, { "itemId": 5112012, "rate": 0.015 }, { "itemId": 1113105, "rate": 0.0035 }, { "itemId": 1122104, "rate": 0.0035 }, { "itemId": 1131205, "rate": 0.0007 }, { "itemId": 1125204, "rate": 0.0007 }, { "itemId": 1161305, "rate": 0.00014 }, { "itemId": 2112005, "rate": 0.0021 }, { "itemId": 2133005, "rate": 0.0021 }],
+    "spawns": [{ "mapId": 60006, "x": 65.5, "y": 53.5, "radius": 6 }, { "mapId": 60006, "x": 80.5, "y": 80.5, "radius": 6 }, { "mapId": 60006, "x": 52.5, "y": 41.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10900, "name": "Cho'Gath", "level": 22, "modelId": 51900100, "hp": 1549, "atk": 70, "def": 21, "exp": 142, "gold": [110, 220],
+    "drops": [{ "itemId": 5111002, "rate": 0.05 }, { "itemId": 5112002, "rate": 0.04 }, { "itemId": 5111012, "rate": 0.02 }, { "itemId": 5112012, "rate": 0.015 }, { "itemId": 1114105, "rate": 0.0035 }, { "itemId": 1123104, "rate": 0.0035 }, { "itemId": 1142205, "rate": 0.0007 }, { "itemId": 1111305, "rate": 0.00014 }, { "itemId": 1191305, "rate": 0.00014 }, { "itemId": 2113005, "rate": 0.0021 }, { "itemId": 2180005, "rate": 0.0021 }],
+    "spawns": [{ "mapId": 60006, "x": 59.5, "y": 126.5, "radius": 6 }, { "mapId": 60006, "x": 79.5, "y": 63.5, "radius": 6 }, { "mapId": 60006, "x": 80.5, "y": 107.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10924, "name": "Corki", "level": 22, "modelId": 51900124, "hp": 1549, "atk": 70, "def": 21, "exp": 142, "gold": [110, 220],
+    "drops": [{ "itemId": 5111002, "rate": 0.05 }, { "itemId": 5112002, "rate": 0.04 }, { "itemId": 5111012, "rate": 0.02 }, { "itemId": 5112012, "rate": 0.015 }, { "itemId": 1131105, "rate": 0.0035 }, { "itemId": 1125104, "rate": 0.0035 }, { "itemId": 1161205, "rate": 0.0007 }, { "itemId": 1112305, "rate": 0.00014 }, { "itemId": 1121304, "rate": 0.00014 }, { "itemId": 2121005, "rate": 0.0021 }, { "itemId": 3110005, "rate": 0.0021 }],
+    "spawns": [{ "mapId": 60006, "x": 75.5, "y": 132.5, "radius": 6 }, { "mapId": 60006, "x": 86.5, "y": 47.5, "radius": 6 }, { "mapId": 60006, "x": 99.5, "y": 74.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10925, "name": "Darius", "level": 23, "modelId": 51900125, "hp": 1651, "atk": 73, "def": 22, "exp": 148, "gold": [115, 230],
+    "drops": [{ "itemId": 5111002, "rate": 0.05 }, { "itemId": 5112002, "rate": 0.04 }, { "itemId": 5111012, "rate": 0.02 }, { "itemId": 5112012, "rate": 0.015 }, { "itemId": 1142105, "rate": 0.0035 }, { "itemId": 1111205, "rate": 0.0007 }, { "itemId": 1191205, "rate": 0.0007 }, { "itemId": 1113305, "rate": 0.00014 }, { "itemId": 1122304, "rate": 0.00014 }, { "itemId": 2122005, "rate": 0.0021 }, { "itemId": 3120003, "rate": 0.0021 }],
+    "spawns": [{ "mapId": 60006, "x": 97.5, "y": 105.5, "radius": 6 }, { "mapId": 60006, "x": 77.5, "y": 33.5, "radius": 6 }, { "mapId": 60006, "x": 106.5, "y": 91.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10926, "name": "Diana", "level": 24, "modelId": 51900126, "hp": 1756, "atk": 76, "def": 23, "exp": 154, "gold": [120, 240],
+    "drops": [{ "itemId": 5111002, "rate": 0.05 }, { "itemId": 5112002, "rate": 0.04 }, { "itemId": 5111012, "rate": 0.02 }, { "itemId": 5112012, "rate": 0.015 }, { "itemId": 1161105, "rate": 0.0035 }, { "itemId": 1112205, "rate": 0.0007 }, { "itemId": 1121204, "rate": 0.0007 }, { "itemId": 1114305, "rate": 0.00014 }, { "itemId": 1123304, "rate": 0.00014 }, { "itemId": 2123005, "rate": 0.0021 }, { "itemId": 3130003, "rate": 0.0021 }],
+    "spawns": [{ "mapId": 60006, "x": 102.5, "y": 46.5, "radius": 6 }, { "mapId": 60006, "x": 103.5, "y": 128.5, "radius": 6 }, { "mapId": 60006, "x": 111.5, "y": 113.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10927, "name": "Dr. Mundo", "level": 25, "modelId": 51900127, "hp": 1864, "atk": 79, "def": 24, "exp": 160, "gold": [125, 250],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1111106, "rate": 0.0035 }, { "itemId": 1191106, "rate": 0.0035 }, { "itemId": 1113206, "rate": 0.0007 }, { "itemId": 1122205, "rate": 0.0007 }, { "itemId": 1131306, "rate": 0.00014 }, { "itemId": 1125305, "rate": 0.00014 }, { "itemId": 2131006, "rate": 0.0021 }],
+    "spawns": [{ "mapId": 60007, "x": 70.5, "y": 116.5, "radius": 6 }, { "mapId": 60007, "x": 101.5, "y": 129.5, "radius": 6 }, { "mapId": 60007, "x": 97.5, "y": 109.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10928, "name": "Draven", "level": 26, "modelId": 51900128, "hp": 1975, "atk": 82, "def": 25, "exp": 166, "gold": [130, 260],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1112106, "rate": 0.0035 }, { "itemId": 1121105, "rate": 0.0035 }, { "itemId": 1114206, "rate": 0.0007 }, { "itemId": 1123205, "rate": 0.0007 }, { "itemId": 1142306, "rate": 0.00014 }, { "itemId": 2111006, "rate": 0.0021 }, { "itemId": 2132006, "rate": 0.0021 }],
+    "spawns": [{ "mapId": 60007, "x": 56.5, "y": 125.5, "radius": 6 }, { "mapId": 60007, "x": 117.5, "y": 114.5, "radius": 6 }, { "mapId": 60007, "x": 78.5, "y": 90.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10929, "name": "Ekko", "level": 27, "modelId": 51900129, "hp": 2089, "atk": 85, "def": 26, "exp": 172, "gold": [135, 270],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1113106, "rate": 0.0035 }, { "itemId": 1122105, "rate": 0.0035 }, { "itemId": 1131206, "rate": 0.0007 }, { "itemId": 1125205, "rate": 0.0007 }, { "itemId": 1161306, "rate": 0.00014 }, { "itemId": 2112006, "rate": 0.0021 }, { "itemId": 2133006, "rate": 0.0021 }],
+    "spawns": [{ "mapId": 60007, "x": 54.5, "y": 93.5, "radius": 6 }, { "mapId": 60007, "x": 42.5, "y": 116.5, "radius": 6 }, { "mapId": 60007, "x": 94.5, "y": 76.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10930, "name": "Elise", "level": 28, "modelId": 51900130, "hp": 2206, "atk": 88, "def": 27, "exp": 178, "gold": [140, 280],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1114106, "rate": 0.0035 }, { "itemId": 1123105, "rate": 0.0035 }, { "itemId": 1142206, "rate": 0.0007 }, { "itemId": 1111306, "rate": 0.00014 }, { "itemId": 1191306, "rate": 0.00014 }, { "itemId": 2113006, "rate": 0.0021 }, { "itemId": 2180006, "rate": 0.0021 }],
+    "spawns": [{ "mapId": 60007, "x": 112.5, "y": 81.5, "radius": 6 }, { "mapId": 60007, "x": 125.5, "y": 93.5, "radius": 6 }, { "mapId": 60007, "x": 61.5, "y": 72.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10931, "name": "Evelynn", "level": 28, "modelId": 51900131, "hp": 2206, "atk": 88, "def": 27, "exp": 178, "gold": [140, 280],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1131106, "rate": 0.0035 }, { "itemId": 1125105, "rate": 0.0035 }, { "itemId": 1161206, "rate": 0.0007 }, { "itemId": 1112306, "rate": 0.00014 }, { "itemId": 1121305, "rate": 0.00014 }, { "itemId": 2121006, "rate": 0.0021 }, { "itemId": 3110006, "rate": 0.0021 }],
+    "spawns": [{ "mapId": 60007, "x": 33.5, "y": 99.5, "radius": 6 }, { "mapId": 60007, "x": 35.5, "y": 81.5, "radius": 6 }, { "mapId": 60007, "x": 45.5, "y": 67.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10932, "name": "Ezreal", "level": 29, "modelId": 51900132, "hp": 2326, "atk": 91, "def": 28, "exp": 184, "gold": [145, 290],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1142106, "rate": 0.0035 }, { "itemId": 1111206, "rate": 0.0007 }, { "itemId": 1191206, "rate": 0.0007 }, { "itemId": 1113306, "rate": 0.00014 }, { "itemId": 1122305, "rate": 0.00014 }, { "itemId": 2122006, "rate": 0.0021 }, { "itemId": 3120004, "rate": 0.0021 }],
+    "spawns": [{ "mapId": 60007, "x": 77.5, "y": 53.5, "radius": 6 }, { "mapId": 60007, "x": 130.5, "y": 68.5, "radius": 6 }, { "mapId": 60007, "x": 106.5, "y": 43.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10933, "name": "Fiddlesticks", "level": 30, "modelId": 51900133, "hp": 2449, "atk": 94, "def": 29, "exp": 190, "gold": [150, 300],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1161106, "rate": 0.0035 }, { "itemId": 1112206, "rate": 0.0007 }, { "itemId": 1121205, "rate": 0.0007 }, { "itemId": 1114306, "rate": 0.00014 }, { "itemId": 1123305, "rate": 0.00014 }, { "itemId": 2123006, "rate": 0.0021 }, { "itemId": 3130004, "rate": 0.0021 }],
+    "spawns": [{ "mapId": 60007, "x": 128.5, "y": 52.5, "radius": 6 }, { "mapId": 60007, "x": 39.5, "y": 52.5, "radius": 6 }, { "mapId": 60007, "x": 56.5, "y": 42.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10934, "name": "Fiora", "level": 31, "modelId": 51900134, "hp": 2575, "atk": 97, "def": 30, "exp": 196, "gold": [155, 310],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1111107, "rate": 0.0035 }, { "itemId": 1191107, "rate": 0.0035 }, { "itemId": 1113207, "rate": 0.0007 }, { "itemId": 1122206, "rate": 0.0007 }, { "itemId": 1131307, "rate": 0.00014 }, { "itemId": 1125306, "rate": 0.00014 }, { "itemId": 2131007, "rate": 0.0021 }],
+    "spawns": [{ "mapId": 60008, "x": 90.5, "y": 29.5, "radius": 6 }, { "mapId": 60008, "x": 58.5, "y": 32.5, "radius": 6 }, { "mapId": 60008, "x": 83.5, "y": 53.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10935, "name": "Fizz", "level": 32, "modelId": 51900135, "hp": 2704, "atk": 100, "def": 31, "exp": 202, "gold": [160, 320],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1112107, "rate": 0.0035 }, { "itemId": 1121106, "rate": 0.0035 }, { "itemId": 1114207, "rate": 0.0007 }, { "itemId": 1123206, "rate": 0.0007 }, { "itemId": 1142307, "rate": 0.00014 }, { "itemId": 2111007, "rate": 0.0021 }, { "itemId": 2132007, "rate": 0.0021 }],
+    "spawns": [{ "mapId": 60008, "x": 70.5, "y": 56.5, "radius": 6 }, { "mapId": 60008, "x": 101.5, "y": 36.5, "radius": 6 }, { "mapId": 60008, "x": 96.5, "y": 53.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10936, "name": "Galio", "level": 33, "modelId": 51900136, "hp": 2836, "atk": 103, "def": 32, "exp": 208, "gold": [165, 330],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1113107, "rate": 0.0035 }, { "itemId": 1122106, "rate": 0.0035 }, { "itemId": 1131207, "rate": 0.0007 }, { "itemId": 1125206, "rate": 0.0007 }, { "itemId": 1161307, "rate": 0.00014 }, { "itemId": 2112007, "rate": 0.0021 }, { "itemId": 2133007, "rate": 0.0021 }],
+    "spawns": [{ "mapId": 60008, "x": 81.5, "y": 71.5, "radius": 6 }, { "mapId": 60008, "x": 46.5, "y": 56.5, "radius": 6 }, { "mapId": 60008, "x": 113.5, "y": 50.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10937, "name": "Gangplank", "level": 34, "modelId": 51900137, "hp": 2971, "atk": 106, "def": 33, "exp": 214, "gold": [170, 340],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1114107, "rate": 0.0035 }, { "itemId": 1123106, "rate": 0.0035 }, { "itemId": 1142207, "rate": 0.0007 }, { "itemId": 1111307, "rate": 0.00014 }, { "itemId": 1191307, "rate": 0.00014 }, { "itemId": 2113007, "rate": 0.0021 }, { "itemId": 2180007, "rate": 0.0021 }],
+    "spawns": [{ "mapId": 60008, "x": 36.5, "y": 46.5, "radius": 6 }, { "mapId": 60008, "x": 101.5, "y": 71.5, "radius": 6 }, { "mapId": 60008, "x": 32.5, "y": 61.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10938, "name": "Garen", "level": 34, "modelId": 51900138, "hp": 2971, "atk": 106, "def": 33, "exp": 214, "gold": [170, 340],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1131107, "rate": 0.0035 }, { "itemId": 1125106, "rate": 0.0035 }, { "itemId": 1161207, "rate": 0.0007 }, { "itemId": 1112307, "rate": 0.00014 }, { "itemId": 1121306, "rate": 0.00014 }, { "itemId": 2121007, "rate": 0.0021 }, { "itemId": 3110007, "rate": 0.0021 }],
+    "spawns": [{ "mapId": 60008, "x": 41.5, "y": 73.5, "radius": 6 }, { "mapId": 60008, "x": 126.5, "y": 70.5, "radius": 6 }, { "mapId": 60008, "x": 124.5, "y": 83.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10939, "name": "Gnar", "level": 35, "modelId": 51900139, "hp": 3109, "atk": 109, "def": 34, "exp": 220, "gold": [175, 350],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1142107, "rate": 0.0035 }, { "itemId": 1111207, "rate": 0.0007 }, { "itemId": 1191207, "rate": 0.0007 }, { "itemId": 1113307, "rate": 0.00014 }, { "itemId": 1122306, "rate": 0.00014 }, { "itemId": 2122007, "rate": 0.0021 }, { "itemId": 3120005, "rate": 0.0021 }],
+    "spawns": [{ "mapId": 60008, "x": 30.5, "y": 87.5, "radius": 6 }, { "mapId": 60008, "x": 71.5, "y": 116.5, "radius": 6 }, { "mapId": 60008, "x": 57.5, "y": 117.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10940, "name": "Gragas", "level": 36, "modelId": 51900140, "hp": 3250, "atk": 112, "def": 35, "exp": 226, "gold": [180, 360],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1161107, "rate": 0.0035 }, { "itemId": 1112207, "rate": 0.0007 }, { "itemId": 1121206, "rate": 0.0007 }, { "itemId": 1114307, "rate": 0.00014 }, { "itemId": 1123306, "rate": 0.00014 }, { "itemId": 2123007, "rate": 0.0021 }, { "itemId": 3130005, "rate": 0.0021 }],
+    "spawns": [{ "mapId": 60008, "x": 114.5, "y": 115.5, "radius": 6 }, { "mapId": 60008, "x": 84.5, "y": 128.5, "radius": 6 }, { "mapId": 60008, "x": 65.5, "y": 128.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10941, "name": "Graves", "level": 37, "modelId": 51900141, "hp": 3394, "atk": 115, "def": 36, "exp": 232, "gold": [185, 370],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1111108, "rate": 0.0035 }, { "itemId": 1191108, "rate": 0.0035 }, { "itemId": 1113208, "rate": 0.0007 }, { "itemId": 1122208, "rate": 0.0007 }, { "itemId": 1131308, "rate": 0.00014 }, { "itemId": 1125308, "rate": 0.00014 }, { "itemId": 2131008, "rate": 0.0021 }, { "itemId": 3120007, "rate": 0.007 }],
+    "spawns": [{ "mapId": 60009, "x": 127.5, "y": 92.5, "radius": 6 }, { "mapId": 60009, "x": 116.5, "y": 60.5, "radius": 6 }, { "mapId": 60009, "x": 110.5, "y": 92.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10942, "name": "Gwen", "level": 38, "modelId": 51900142, "hp": 3541, "atk": 118, "def": 37, "exp": 238, "gold": [190, 380],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1112108, "rate": 0.0035 }, { "itemId": 1121108, "rate": 0.0035 }, { "itemId": 1114208, "rate": 0.0007 }, { "itemId": 1123208, "rate": 0.0007 }, { "itemId": 1142308, "rate": 0.00014 }, { "itemId": 2111008, "rate": 0.0021 }, { "itemId": 2132008, "rate": 0.0021 }, { "itemId": 3130007, "rate": 0.007 }],
+    "spawns": [{ "mapId": 60009, "x": 99.5, "y": 72.5, "radius": 6 }, { "mapId": 60009, "x": 112.5, "y": 40.5, "radius": 6 }, { "mapId": 60009, "x": 112.5, "y": 111.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10943, "name": "Hecarim", "level": 39, "modelId": 51900143, "hp": 3691, "atk": 121, "def": 38, "exp": 244, "gold": [195, 390],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1113108, "rate": 0.0035 }, { "itemId": 1122108, "rate": 0.0035 }, { "itemId": 1131208, "rate": 0.0007 }, { "itemId": 1125208, "rate": 0.0007 }, { "itemId": 1161308, "rate": 0.00014 }, { "itemId": 2112008, "rate": 0.0021 }, { "itemId": 2133008, "rate": 0.0021 }],
+    "spawns": [{ "mapId": 60009, "x": 84.5, "y": 82.5, "radius": 6 }, { "mapId": 60009, "x": 82.5, "y": 63.5, "radius": 6 }, { "mapId": 60009, "x": 95.5, "y": 113.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10944, "name": "Heimerdinger", "level": 40, "modelId": 51900144, "hp": 3844, "atk": 124, "def": 39, "exp": 250, "gold": [200, 400],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1114108, "rate": 0.0035 }, { "itemId": 1123108, "rate": 0.0035 }, { "itemId": 1142208, "rate": 0.0007 }, { "itemId": 1111308, "rate": 0.00014 }, { "itemId": 1191308, "rate": 0.00014 }, { "itemId": 2113008, "rate": 0.0021 }, { "itemId": 2180008, "rate": 0.0021 }],
+    "spawns": [{ "mapId": 60009, "x": 72.5, "y": 97.5, "radius": 6 }, { "mapId": 60009, "x": 83.5, "y": 32.5, "radius": 6 }, { "mapId": 60009, "x": 61.5, "y": 80.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10945, "name": "Hwei", "level": 40, "modelId": 51900145, "hp": 3844, "atk": 124, "def": 39, "exp": 250, "gold": [200, 400],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1131108, "rate": 0.0035 }, { "itemId": 1125108, "rate": 0.0035 }, { "itemId": 1161208, "rate": 0.0007 }, { "itemId": 1112308, "rate": 0.00014 }, { "itemId": 1121308, "rate": 0.00014 }, { "itemId": 2121008, "rate": 0.0021 }, { "itemId": 3110008, "rate": 0.0021 }],
+    "spawns": [{ "mapId": 60009, "x": 79.5, "y": 125.5, "radius": 6 }, { "mapId": 60009, "x": 54.5, "y": 64.5, "radius": 6 }, { "mapId": 60009, "x": 63.5, "y": 112.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10946, "name": "Illaoi", "level": 41, "modelId": 51900146, "hp": 4000, "atk": 127, "def": 40, "exp": 2080, "gold": [205, 410],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1142108, "rate": 0.0035 }, { "itemId": 1111208, "rate": 0.0007 }, { "itemId": 1191208, "rate": 0.0007 }, { "itemId": 1113308, "rate": 0.00014 }, { "itemId": 1122308, "rate": 0.00014 }, { "itemId": 2122008, "rate": 0.0021 }, { "itemId": 3120006, "rate": 0.0021 }],
+    "spawns": [{ "mapId": 60009, "x": 58.5, "y": 37.5, "radius": 6 }, { "mapId": 60009, "x": 44.5, "y": 82.5, "radius": 6 }, { "mapId": 60009, "x": 45.5, "y": 99.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10947, "name": "Irelia", "level": 42, "modelId": 51900147, "hp": 4159, "atk": 130, "def": 41, "exp": 2143, "gold": [210, 420],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1161108, "rate": 0.0035 }, { "itemId": 1112208, "rate": 0.0007 }, { "itemId": 1121208, "rate": 0.0007 }, { "itemId": 1114308, "rate": 0.00014 }, { "itemId": 1123308, "rate": 0.00014 }, { "itemId": 2123008, "rate": 0.0021 }, { "itemId": 3130006, "rate": 0.0021 }],
+    "spawns": [{ "mapId": 60009, "x": 42.5, "y": 49.5, "radius": 6 }, { "mapId": 60009, "x": 46.5, "y": 116.5, "radius": 6 }, { "mapId": 60009, "x": 32.5, "y": 69.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10948, "name": "Ivern", "level": 43, "modelId": 51900148, "hp": 4321, "atk": 133, "def": 42, "exp": 2212, "gold": [215, 430],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1111108, "rate": 0.0035 }, { "itemId": 1191108, "rate": 0.0035 }, { "itemId": 1113208, "rate": 0.0007 }, { "itemId": 1122208, "rate": 0.0007 }, { "itemId": 1131308, "rate": 0.00014 }, { "itemId": 1125308, "rate": 0.00014 }, { "itemId": 2131008, "rate": 0.0021 }, { "itemId": 3120008, "rate": 0.007 }],
+    "spawns": [{ "mapId": 60010, "x": 95.5, "y": 110.5, "radius": 6 }, { "mapId": 60010, "x": 67.5, "y": 123.5, "radius": 6 }, { "mapId": 60010, "x": 79.5, "y": 106.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10949, "name": "Janna", "level": 44, "modelId": 51900149, "hp": 4486, "atk": 136, "def": 43, "exp": 2280, "gold": [220, 440],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1112108, "rate": 0.0035 }, { "itemId": 1121108, "rate": 0.0035 }, { "itemId": 1114208, "rate": 0.0007 }, { "itemId": 1123208, "rate": 0.0007 }, { "itemId": 1142308, "rate": 0.00014 }, { "itemId": 2111008, "rate": 0.0021 }, { "itemId": 2132008, "rate": 0.0021 }, { "itemId": 3130008, "rate": 0.007 }],
+    "spawns": [{ "mapId": 60010, "x": 101.5, "y": 94.5, "radius": 6 }, { "mapId": 60010, "x": 80.5, "y": 90.5, "radius": 6 }, { "mapId": 60010, "x": 116.5, "y": 110.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10950, "name": "Jarvan IV", "level": 45, "modelId": 51900150, "hp": 4654, "atk": 139, "def": 44, "exp": 2430, "gold": [225, 450],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1113108, "rate": 0.0035 }, { "itemId": 1122108, "rate": 0.0035 }, { "itemId": 1131208, "rate": 0.0007 }, { "itemId": 1125208, "rate": 0.0007 }, { "itemId": 1161308, "rate": 0.00014 }, { "itemId": 2112008, "rate": 0.0021 }, { "itemId": 2133008, "rate": 0.0021 }, { "itemId": 3140008, "rate": 0.007 }],
+    "spawns": [{ "mapId": 60010, "x": 50.5, "y": 117.5, "radius": 6 }, { "mapId": 60010, "x": 59.5, "y": 89.5, "radius": 6 }, { "mapId": 60010, "x": 95.5, "y": 78.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10951, "name": "Jax", "level": 46, "modelId": 51900151, "hp": 4825, "atk": 142, "def": 45, "exp": 2592, "gold": [230, 460],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1114108, "rate": 0.0035 }, { "itemId": 1123108, "rate": 0.0035 }, { "itemId": 1142208, "rate": 0.0007 }, { "itemId": 1111308, "rate": 0.00014 }, { "itemId": 1191308, "rate": 0.00014 }, { "itemId": 2113008, "rate": 0.0021 }, { "itemId": 2180008, "rate": 0.0021 }],
+    "spawns": [{ "mapId": 60010, "x": 37.5, "y": 99.5, "radius": 6 }, { "mapId": 60010, "x": 70.5, "y": 72.5, "radius": 6 }, { "mapId": 60010, "x": 110.5, "y": 69.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10952, "name": "Jayce", "level": 46, "modelId": 51900152, "hp": 4825, "atk": 142, "def": 45, "exp": 2592, "gold": [230, 460],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1131108, "rate": 0.0035 }, { "itemId": 1125108, "rate": 0.0035 }, { "itemId": 1161208, "rate": 0.0007 }, { "itemId": 1112308, "rate": 0.00014 }, { "itemId": 1121308, "rate": 0.00014 }, { "itemId": 2121008, "rate": 0.0021 }, { "itemId": 3110008, "rate": 0.0021 }],
+    "spawns": [{ "mapId": 60010, "x": 48.5, "y": 73.5, "radius": 6 }, { "mapId": 60010, "x": 84.5, "y": 55.5, "radius": 6 }, { "mapId": 60010, "x": 31.5, "y": 73.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10953, "name": "Jhin", "level": 47, "modelId": 51900153, "hp": 4999, "atk": 145, "def": 46, "exp": 2769, "gold": [235, 470],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1142108, "rate": 0.0035 }, { "itemId": 1111208, "rate": 0.0007 }, { "itemId": 1191208, "rate": 0.0007 }, { "itemId": 1113308, "rate": 0.00014 }, { "itemId": 1122308, "rate": 0.00014 }, { "itemId": 2122008, "rate": 0.0021 }, { "itemId": 3120006, "rate": 0.0021 }],
+    "spawns": [{ "mapId": 60010, "x": 129.5, "y": 59.5, "radius": 6 }, { "mapId": 60010, "x": 113.5, "y": 50.5, "radius": 6 }, { "mapId": 60010, "x": 66.5, "y": 44.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10954, "name": "Jinx", "level": 48, "modelId": 51900154, "hp": 5176, "atk": 148, "def": 47, "exp": 2954, "gold": [240, 480],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1161108, "rate": 0.0035 }, { "itemId": 1112208, "rate": 0.0007 }, { "itemId": 1121208, "rate": 0.0007 }, { "itemId": 1114308, "rate": 0.00014 }, { "itemId": 1123308, "rate": 0.00014 }, { "itemId": 2123008, "rate": 0.0021 }, { "itemId": 3130006, "rate": 0.0021 }],
+    "spawns": [{ "mapId": 60010, "x": 47.5, "y": 48.5, "radius": 6 }, { "mapId": 60010, "x": 97.5, "y": 34.5, "radius": 6 }, { "mapId": 60010, "x": 79.5, "y": 33.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10955, "name": "K'Sante", "level": 49, "modelId": 51900155, "hp": 5356, "atk": 151, "def": 48, "exp": 3155, "gold": [245, 490],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1111905, "rate": 0.0105 }, { "itemId": 1125905, "rate": 0.0105 }, { "itemId": 2113905, "rate": 0.0105 }, { "itemId": 2180905, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60011, "x": 32.5, "y": 66.5, "radius": 6 }, { "mapId": 60011, "x": 47.5, "y": 68.5, "radius": 6 }, { "mapId": 60011, "x": 57.5, "y": 85.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10956, "name": "Kai'Sa", "level": 50, "modelId": 51900156, "hp": 5539, "atk": 154, "def": 49, "exp": 3340, "gold": [250, 500],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1112905, "rate": 0.0105 }, { "itemId": 1131905, "rate": 0.0105 }, { "itemId": 2121905, "rate": 0.0105 }, { "itemId": 3110905, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60011, "x": 57.5, "y": 100.5, "radius": 6 }, { "mapId": 60011, "x": 40.5, "y": 111.5, "radius": 6 }, { "mapId": 60011, "x": 63.5, "y": 71.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10957, "name": "Kalista", "level": 51, "modelId": 51900157, "hp": 5725, "atk": 157, "def": 50, "exp": 3531, "gold": [255, 510],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1113905, "rate": 0.0105 }, { "itemId": 1142905, "rate": 0.0105 }, { "itemId": 2122905, "rate": 0.0105 }, { "itemId": 3120905, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60011, "x": 72.5, "y": 83.5, "radius": 6 }, { "mapId": 60011, "x": 70.5, "y": 108.5, "radius": 6 }, { "mapId": 60011, "x": 56.5, "y": 123.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10958, "name": "Karma", "level": 52, "modelId": 51900158, "hp": 5914, "atk": 160, "def": 51, "exp": 3728, "gold": [260, 520],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1114905, "rate": 0.0105 }, { "itemId": 1161905, "rate": 0.0105 }, { "itemId": 2123905, "rate": 0.0105 }, { "itemId": 3130905, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60011, "x": 54.5, "y": 45.5, "radius": 6 }, { "mapId": 60011, "x": 74.5, "y": 60.5, "radius": 6 }, { "mapId": 60011, "x": 76.5, "y": 132.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10959, "name": "Karthus", "level": 52, "modelId": 51900159, "hp": 5914, "atk": 160, "def": 51, "exp": 3728, "gold": [260, 520],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1121905, "rate": 0.0105 }, { "itemId": 1191905, "rate": 0.0105 }, { "itemId": 2131905, "rate": 0.0105 }, { "itemId": 3140905, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60011, "x": 74.5, "y": 35.5, "radius": 6 }, { "mapId": 60011, "x": 89.5, "y": 51.5, "radius": 6 }, { "mapId": 60011, "x": 101.5, "y": 78.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10960, "name": "Kassadin", "level": 53, "modelId": 51900160, "hp": 6106, "atk": 163, "def": 52, "exp": 3932, "gold": [265, 530],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1122905, "rate": 0.0105 }, { "itemId": 2111905, "rate": 0.0105 }, { "itemId": 2132905, "rate": 0.0105 }, { "itemId": 3140009, "rate": 0.007 }],
+    "spawns": [{ "mapId": 60011, "x": 95.5, "y": 129.5, "radius": 6 }, { "mapId": 60011, "x": 108.5, "y": 108.5, "radius": 6 }, { "mapId": 60011, "x": 112.5, "y": 62.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10961, "name": "Katarina", "level": 54, "modelId": 51900161, "hp": 6301, "atk": 166, "def": 53, "exp": 4142, "gold": [270, 540],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1123905, "rate": 0.0105 }, { "itemId": 2112905, "rate": 0.0105 }, { "itemId": 2133905, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60011, "x": 115.5, "y": 92.5, "radius": 6 }, { "mapId": 60011, "x": 113.5, "y": 43.5, "radius": 6 }, { "mapId": 60011, "x": 124.5, "y": 105.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10962, "name": "Kayle", "level": 55, "modelId": 51900162, "hp": 6499, "atk": 169, "def": 54, "exp": 4270, "gold": [275, 550],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1111906, "rate": 0.0105 }, { "itemId": 1125906, "rate": 0.0105 }, { "itemId": 2113906, "rate": 0.0105 }, { "itemId": 2180906, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60012, "x": 74.5, "y": 55.5, "radius": 6 }, { "mapId": 60012, "x": 92.5, "y": 28.5, "radius": 6 }, { "mapId": 60012, "x": 99.5, "y": 54.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10963, "name": "Kayn", "level": 56, "modelId": 51900163, "hp": 6700, "atk": 172, "def": 55, "exp": 4391, "gold": [280, 560],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1112906, "rate": 0.0105 }, { "itemId": 1131906, "rate": 0.0105 }, { "itemId": 2121906, "rate": 0.0105 }, { "itemId": 3110906, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60012, "x": 44.5, "y": 48.5, "radius": 6 }, { "mapId": 60012, "x": 52.5, "y": 63.5, "radius": 6 }, { "mapId": 60012, "x": 85.5, "y": 75.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10964, "name": "Kennen", "level": 57, "modelId": 51900164, "hp": 6904, "atk": 175, "def": 56, "exp": 4511, "gold": [285, 570],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1113906, "rate": 0.0105 }, { "itemId": 1142906, "rate": 0.0105 }, { "itemId": 2122906, "rate": 0.0105 }, { "itemId": 3120906, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60012, "x": 115.5, "y": 43.5, "radius": 6 }, { "mapId": 60012, "x": 35.5, "y": 62.5, "radius": 6 }, { "mapId": 60012, "x": 103.5, "y": 84.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10965, "name": "Kha'Zix", "level": 58, "modelId": 51900165, "hp": 7111, "atk": 178, "def": 57, "exp": 4617, "gold": [290, 580],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1114906, "rate": 0.0105 }, { "itemId": 1161906, "rate": 0.0105 }, { "itemId": 2123906, "rate": 0.0105 }, { "itemId": 3130906, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60012, "x": 64.5, "y": 92.5, "radius": 6 }, { "mapId": 60012, "x": 35.5, "y": 80.5, "radius": 6 }, { "mapId": 60012, "x": 125.5, "y": 82.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10966, "name": "Kindred", "level": 58, "modelId": 51900166, "hp": 7111, "atk": 178, "def": 57, "exp": 4617, "gold": [290, 580],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1121906, "rate": 0.0105 }, { "itemId": 1191906, "rate": 0.0105 }, { "itemId": 2131906, "rate": 0.0105 }, { "itemId": 3140906, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60012, "x": 100.5, "y": 102.5, "radius": 6 }, { "mapId": 60012, "x": 51.5, "y": 102.5, "radius": 6 }, { "mapId": 60012, "x": 64.5, "y": 115.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10967, "name": "Kled", "level": 59, "modelId": 51900167, "hp": 7321, "atk": 181, "def": 58, "exp": 4714, "gold": [295, 590],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1122906, "rate": 0.0105 }, { "itemId": 2111906, "rate": 0.0105 }, { "itemId": 2132906, "rate": 0.0105 }, { "itemId": 3140010, "rate": 0.007 }],
+    "spawns": [{ "mapId": 60012, "x": 89.5, "y": 115.5, "radius": 6 }, { "mapId": 60012, "x": 35.5, "y": 108.5, "radius": 6 }, { "mapId": 60012, "x": 123.5, "y": 110.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10968, "name": "Kog'Maw", "level": 60, "modelId": 51900168, "hp": 7534, "atk": 184, "def": 59, "exp": 4823, "gold": [300, 600],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1123906, "rate": 0.0105 }, { "itemId": 2112906, "rate": 0.0105 }, { "itemId": 2133906, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60012, "x": 106.5, "y": 120.5, "radius": 6 }, { "mapId": 60012, "x": 75.5, "y": 129.5, "radius": 6 }, { "mapId": 60012, "x": 93.5, "y": 131.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10969, "name": "LeBlanc", "level": 61, "modelId": 51900169, "hp": 7750, "atk": 187, "def": 60, "exp": 4934, "gold": [305, 610],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1111906, "rate": 0.0105 }, { "itemId": 1125906, "rate": 0.0105 }, { "itemId": 2113906, "rate": 0.0105 }, { "itemId": 2180906, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60013, "x": 107.5, "y": 72.5, "radius": 6 }, { "mapId": 60013, "x": 127.5, "y": 93.5, "radius": 6 }, { "mapId": 60013, "x": 121.5, "y": 55.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10970, "name": "Lee Sin", "level": 62, "modelId": 51900170, "hp": 7969, "atk": 190, "def": 61, "exp": 5053, "gold": [310, 620],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1112906, "rate": 0.0105 }, { "itemId": 1131906, "rate": 0.0105 }, { "itemId": 2121906, "rate": 0.0105 }, { "itemId": 3110906, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60013, "x": 115.5, "y": 106.5, "radius": 6 }, { "mapId": 60013, "x": 90.5, "y": 73.5, "radius": 6 }, { "mapId": 60013, "x": 95.5, "y": 103.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10971, "name": "Leona", "level": 63, "modelId": 51900171, "hp": 8191, "atk": 193, "def": 62, "exp": 5189, "gold": [315, 630],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1113906, "rate": 0.0105 }, { "itemId": 1142906, "rate": 0.0105 }, { "itemId": 2122906, "rate": 0.0105 }, { "itemId": 3120906, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60013, "x": 91.5, "y": 50.5, "radius": 6 }, { "mapId": 60013, "x": 102.5, "y": 37.5, "radius": 6 }, { "mapId": 60013, "x": 102.5, "y": 119.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10972, "name": "Lillia", "level": 64, "modelId": 51900172, "hp": 8416, "atk": 196, "def": 63, "exp": 5335, "gold": [320, 640],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1114906, "rate": 0.0105 }, { "itemId": 1161906, "rate": 0.0105 }, { "itemId": 2123906, "rate": 0.0105 }, { "itemId": 3130906, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60013, "x": 73.5, "y": 86.5, "radius": 6 }, { "mapId": 60013, "x": 74.5, "y": 50.5, "radius": 6 }, { "mapId": 60013, "x": 65.5, "y": 71.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10973, "name": "Lissandra", "level": 64, "modelId": 51900173, "hp": 8416, "atk": 196, "def": 63, "exp": 5335, "gold": [320, 640],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1121906, "rate": 0.0105 }, { "itemId": 1191906, "rate": 0.0105 }, { "itemId": 2131906, "rate": 0.0105 }, { "itemId": 3140906, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60013, "x": 75.5, "y": 111.5, "radius": 6 }, { "mapId": 60013, "x": 84.5, "y": 24.5, "radius": 6 }, { "mapId": 60013, "x": 52.5, "y": 86.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10974, "name": "Locke", "level": 65, "modelId": 51900174, "hp": 8644, "atk": 199, "def": 64, "exp": 5634, "gold": [325, 650],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1122906, "rate": 0.0105 }, { "itemId": 2111906, "rate": 0.0105 }, { "itemId": 2132906, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60013, "x": 57.5, "y": 106.5, "radius": 6 }, { "mapId": 60013, "x": 70.5, "y": 128.5, "radius": 6 }, { "mapId": 60013, "x": 57.5, "y": 32.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10975, "name": "Lucian", "level": 66, "modelId": 51900175, "hp": 8875, "atk": 202, "def": 65, "exp": 5955, "gold": [330, 660],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1123906, "rate": 0.0105 }, { "itemId": 2112906, "rate": 0.0105 }, { "itemId": 2133906, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60013, "x": 41.5, "y": 99.5, "radius": 6 }, { "mapId": 60013, "x": 40.5, "y": 51.5, "radius": 6 }, { "mapId": 60013, "x": 31.5, "y": 69.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10976, "name": "Lulu", "level": 67, "modelId": 51900176, "hp": 9109, "atk": 205, "def": 66, "exp": 6299, "gold": [335, 670],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1111907, "rate": 0.0105 }, { "itemId": 1125907, "rate": 0.0105 }, { "itemId": 2113907, "rate": 0.0105 }, { "itemId": 2180907, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60014, "x": 92.5, "y": 109.5, "radius": 6 }, { "mapId": 60014, "x": 71.5, "y": 113.5, "radius": 6 }, { "mapId": 60014, "x": 79.5, "y": 95.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10977, "name": "Lux", "level": 68, "modelId": 51900177, "hp": 9346, "atk": 208, "def": 67, "exp": 6677, "gold": [340, 680],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1112907, "rate": 0.0105 }, { "itemId": 1131907, "rate": 0.0105 }, { "itemId": 2121907, "rate": 0.0105 }, { "itemId": 3110907, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60014, "x": 116.5, "y": 117.5, "radius": 6 }, { "mapId": 60014, "x": 64.5, "y": 95.5, "radius": 6 }, { "mapId": 60014, "x": 49.5, "y": 102.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10978, "name": "Malphite", "level": 69, "modelId": 51900178, "hp": 9586, "atk": 211, "def": 68, "exp": 7071, "gold": [345, 690],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1113907, "rate": 0.0105 }, { "itemId": 1142907, "rate": 0.0105 }, { "itemId": 2122907, "rate": 0.0105 }, { "itemId": 3120907, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60014, "x": 122.5, "y": 102.5, "radius": 6 }, { "mapId": 60014, "x": 88.5, "y": 80.5, "radius": 6 }, { "mapId": 60014, "x": 73.5, "y": 78.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10979, "name": "Malzahar", "level": 70, "modelId": 51900179, "hp": 9829, "atk": 214, "def": 69, "exp": 7311, "gold": [350, 700],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1114907, "rate": 0.0105 }, { "itemId": 1161907, "rate": 0.0105 }, { "itemId": 2123907, "rate": 0.0105 }, { "itemId": 3130907, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60014, "x": 51.5, "y": 87.5, "radius": 6 }, { "mapId": 60014, "x": 105.5, "y": 74.5, "radius": 6 }, { "mapId": 60014, "x": 123.5, "y": 79.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10980, "name": "Maokai", "level": 70, "modelId": 51900180, "hp": 9829, "atk": 214, "def": 69, "exp": 7311, "gold": [350, 700],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1121907, "rate": 0.0105 }, { "itemId": 1191907, "rate": 0.0105 }, { "itemId": 2131907, "rate": 0.0105 }, { "itemId": 3140907, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60014, "x": 93.5, "y": 64.5, "radius": 6 }, { "mapId": 60014, "x": 43.5, "y": 70.5, "radius": 6 }, { "mapId": 60014, "x": 129.5, "y": 65.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10981, "name": "Master Yi", "level": 71, "modelId": 51900181, "hp": 10075, "atk": 217, "def": 70, "exp": 7552, "gold": [355, 710],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1122907, "rate": 0.0105 }, { "itemId": 2111907, "rate": 0.0105 }, { "itemId": 2132907, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60014, "x": 108.5, "y": 53.5, "radius": 6 }, { "mapId": 60014, "x": 52.5, "y": 56.5, "radius": 6 }, { "mapId": 60014, "x": 94.5, "y": 47.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10982, "name": "Mel", "level": 72, "modelId": 51900182, "hp": 10324, "atk": 220, "def": 71, "exp": 7796, "gold": [360, 720],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1123907, "rate": 0.0105 }, { "itemId": 2112907, "rate": 0.0105 }, { "itemId": 2133907, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60014, "x": 79.5, "y": 41.5, "radius": 6 }, { "mapId": 60014, "x": 52.5, "y": 40.5, "radius": 6 }, { "mapId": 60014, "x": 66.5, "y": 31.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10983, "name": "Milio", "level": 73, "modelId": 51900183, "hp": 10576, "atk": 223, "def": 72, "exp": 8042, "gold": [365, 730],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1111907, "rate": 0.009 }, { "itemId": 1123907, "rate": 0.009 }, { "itemId": 2111907, "rate": 0.009 }, { "itemId": 2131907, "rate": 0.009 }, { "itemId": 3130907, "rate": 0.009 }],
+    "spawns": [{ "mapId": 60015, "x": 32.5, "y": 100.5, "radius": 6 }, { "mapId": 60015, "x": 57.5, "y": 86.5, "radius": 6 }, { "mapId": 60015, "x": 43.5, "y": 58.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10984, "name": "Miss Fortune", "level": 74, "modelId": 51900184, "hp": 10831, "atk": 226, "def": 73, "exp": 8281, "gold": [370, 740],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1112907, "rate": 0.009 }, { "itemId": 1125907, "rate": 0.009 }, { "itemId": 2112907, "rate": 0.009 }, { "itemId": 2132907, "rate": 0.009 }, { "itemId": 3140907, "rate": 0.009 }],
+    "spawns": [{ "mapId": 60015, "x": 42.5, "y": 116.5, "radius": 6 }, { "mapId": 60015, "x": 67.5, "y": 67.5, "radius": 6 }, { "mapId": 60015, "x": 67.5, "y": 104.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10985, "name": "Mordekaiser", "level": 75, "modelId": 51900185, "hp": 11089, "atk": 229, "def": 74, "exp": 8565, "gold": [375, 750],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1113907, "rate": 0.009 }, { "itemId": 1131907, "rate": 0.009 }, { "itemId": 2113907, "rate": 0.009 }, { "itemId": 2133907, "rate": 0.009 }],
+    "spawns": [{ "mapId": 60015, "x": 54.5, "y": 38.5, "radius": 6 }, { "mapId": 60015, "x": 86.5, "y": 91.5, "radius": 6 }, { "mapId": 60015, "x": 84.5, "y": 61.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10986, "name": "Morgana", "level": 76, "modelId": 51900186, "hp": 11350, "atk": 232, "def": 75, "exp": 8833, "gold": [380, 760],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1114907, "rate": 0.009 }, { "itemId": 1142907, "rate": 0.009 }, { "itemId": 2121907, "rate": 0.009 }, { "itemId": 2180907, "rate": 0.009 }],
+    "spawns": [{ "mapId": 60015, "x": 77.5, "y": 42.5, "radius": 6 }, { "mapId": 60015, "x": 76.5, "y": 129.5, "radius": 6 }, { "mapId": 60015, "x": 91.5, "y": 111.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10987, "name": "Naafiri", "level": 77, "modelId": 51900187, "hp": 11614, "atk": 235, "def": 76, "exp": 9107, "gold": [385, 770],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1121907, "rate": 0.009 }, { "itemId": 1161907, "rate": 0.009 }, { "itemId": 2122907, "rate": 0.009 }, { "itemId": 3110907, "rate": 0.009 }],
+    "spawns": [{ "mapId": 60015, "x": 102.5, "y": 64.5, "radius": 6 }, { "mapId": 60015, "x": 96.5, "y": 38.5, "radius": 6 }, { "mapId": 60015, "x": 104.5, "y": 127.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10988, "name": "Nami", "level": 78, "modelId": 51900188, "hp": 11881, "atk": 238, "def": 77, "exp": 9355, "gold": [390, 780],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1122907, "rate": 0.009 }, { "itemId": 1191907, "rate": 0.009 }, { "itemId": 2123907, "rate": 0.009 }, { "itemId": 3120907, "rate": 0.009 }],
+    "spawns": [{ "mapId": 60015, "x": 123.5, "y": 61.5, "radius": 6 }, { "mapId": 60015, "x": 124.5, "y": 107.5, "radius": 6 }, { "mapId": 60015, "x": 129.5, "y": 80.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10989, "name": "Nasus", "level": 79, "modelId": 51900189, "hp": 12151, "atk": 241, "def": 78, "exp": 9597, "gold": [395, 790],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1111908, "rate": 0.0105 }, { "itemId": 1125908, "rate": 0.0105 }, { "itemId": 2113908, "rate": 0.0105 }, { "itemId": 2180908, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60016, "x": 53.5, "y": 39.5, "radius": 6 }, { "mapId": 60016, "x": 88.5, "y": 60.5, "radius": 6 }, { "mapId": 60016, "x": 106.5, "y": 42.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10990, "name": "Nautilus", "level": 80, "modelId": 51900190, "hp": 12424, "atk": 244, "def": 79, "exp": 9775, "gold": [400, 800],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1112908, "rate": 0.0105 }, { "itemId": 1131908, "rate": 0.0105 }, { "itemId": 2121908, "rate": 0.0105 }, { "itemId": 3110908, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60016, "x": 52.5, "y": 65.5, "radius": 6 }, { "mapId": 60016, "x": 84.5, "y": 75.5, "radius": 6 }, { "mapId": 60016, "x": 35.5, "y": 51.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10991, "name": "Neeko", "level": 81, "modelId": 51900191, "hp": 12700, "atk": 247, "def": 80, "exp": 9954, "gold": [405, 810],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1113908, "rate": 0.0105 }, { "itemId": 1142908, "rate": 0.0105 }, { "itemId": 2122908, "rate": 0.0105 }, { "itemId": 3120908, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60016, "x": 107.5, "y": 66.5, "radius": 6 }, { "mapId": 60016, "x": 119.5, "y": 51.5, "radius": 6 }, { "mapId": 60016, "x": 57.5, "y": 83.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10992, "name": "Nidalee", "level": 82, "modelId": 51900192, "hp": 12979, "atk": 250, "def": 81, "exp": 10155, "gold": [410, 820],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1114908, "rate": 0.0105 }, { "itemId": 1161908, "rate": 0.0105 }, { "itemId": 2123908, "rate": 0.0105 }, { "itemId": 3130908, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60016, "x": 97.5, "y": 84.5, "radius": 6 }, { "mapId": 60016, "x": 71.5, "y": 89.5, "radius": 6 }, { "mapId": 60016, "x": 123.5, "y": 66.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10993, "name": "Nilah", "level": 82, "modelId": 51900193, "hp": 12979, "atk": 250, "def": 81, "exp": 10155, "gold": [410, 820],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1121908, "rate": 0.0105 }, { "itemId": 1191908, "rate": 0.0105 }, { "itemId": 2131908, "rate": 0.0105 }, { "itemId": 3140908, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60016, "x": 41.5, "y": 85.5, "radius": 6 }, { "mapId": 60016, "x": 116.5, "y": 83.5, "radius": 6 }, { "mapId": 60016, "x": 27.5, "y": 76.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10994, "name": "Nocturne", "level": 83, "modelId": 51900194, "hp": 13261, "atk": 253, "def": 82, "exp": 10378, "gold": [415, 830],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1122908, "rate": 0.0105 }, { "itemId": 2111908, "rate": 0.0105 }, { "itemId": 2132908, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60016, "x": 82.5, "y": 101.5, "radius": 6 }, { "mapId": 60016, "x": 99.5, "y": 102.5, "radius": 6 }, { "mapId": 60016, "x": 34.5, "y": 105.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10995, "name": "Nunu & Willump", "level": 84, "modelId": 51900195, "hp": 13546, "atk": 256, "def": 83, "exp": 10624, "gold": [420, 840],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1123908, "rate": 0.0105 }, { "itemId": 2112908, "rate": 0.0105 }, { "itemId": 2133908, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60016, "x": 112.5, "y": 114.5, "radius": 6 }, { "mapId": 60016, "x": 52.5, "y": 119.5, "radius": 6 }, { "mapId": 60016, "x": 67.5, "y": 123.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10996, "name": "Olaf", "level": 85, "modelId": 51900196, "hp": 13834, "atk": 259, "def": 84, "exp": 11055, "gold": [425, 850],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1111909, "rate": 0.0105 }, { "itemId": 1125909, "rate": 0.0105 }, { "itemId": 2113909, "rate": 0.0105 }, { "itemId": 2180909, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60017, "x": 106.5, "y": 69.5, "radius": 6 }, { "mapId": 60017, "x": 122.5, "y": 53.5, "radius": 6 }, { "mapId": 60017, "x": 106.5, "y": 100.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10997, "name": "Orianna", "level": 86, "modelId": 51900197, "hp": 14125, "atk": 262, "def": 85, "exp": 11509, "gold": [430, 860],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1112909, "rate": 0.0105 }, { "itemId": 1131909, "rate": 0.0105 }, { "itemId": 2121909, "rate": 0.0105 }, { "itemId": 3110909, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60017, "x": 92.5, "y": 75.5, "radius": 6 }, { "mapId": 60017, "x": 90.5, "y": 59.5, "radius": 6 }, { "mapId": 60017, "x": 80.5, "y": 85.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10998, "name": "Ornn", "level": 87, "modelId": 51900198, "hp": 14419, "atk": 265, "def": 86, "exp": 11999, "gold": [435, 870],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1113909, "rate": 0.0105 }, { "itemId": 1142909, "rate": 0.0105 }, { "itemId": 2122909, "rate": 0.0105 }, { "itemId": 3120909, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60017, "x": 94.5, "y": 41.5, "radius": 6 }, { "mapId": 60017, "x": 89.5, "y": 105.5, "radius": 6 }, { "mapId": 60017, "x": 102.5, "y": 116.5, "radius": 6 }]
+  },
+  {
+    "templateId": 10999, "name": "Pantheon", "level": 88, "modelId": 51900199, "hp": 14716, "atk": 268, "def": 87, "exp": 12525, "gold": [440, 880],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1114909, "rate": 0.0105 }, { "itemId": 1161909, "rate": 0.0105 }, { "itemId": 2123909, "rate": 0.0105 }, { "itemId": 3130909, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60017, "x": 67.5, "y": 75.5, "radius": 6 }, { "mapId": 60017, "x": 74.5, "y": 48.5, "radius": 6 }, { "mapId": 60017, "x": 74.5, "y": 106.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11000, "name": "Poppy", "level": 88, "modelId": 51900200, "hp": 14716, "atk": 268, "def": 87, "exp": 12525, "gold": [440, 880],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1121909, "rate": 0.0105 }, { "itemId": 1191909, "rate": 0.0105 }, { "itemId": 2131909, "rate": 0.0105 }, { "itemId": 3140909, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60017, "x": 91.5, "y": 127.5, "radius": 6 }, { "mapId": 60017, "x": 76.5, "y": 124.5, "radius": 6 }, { "mapId": 60017, "x": 59.5, "y": 51.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11001, "name": "Pyke", "level": 89, "modelId": 51900201, "hp": 15016, "atk": 271, "def": 88, "exp": 13069, "gold": [445, 890],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1122909, "rate": 0.0105 }, { "itemId": 2111909, "rate": 0.0105 }, { "itemId": 2132909, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60017, "x": 72.5, "y": 29.5, "radius": 6 }, { "mapId": 60017, "x": 53.5, "y": 103.5, "radius": 6 }, { "mapId": 60017, "x": 46.5, "y": 74.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11002, "name": "Qiyana", "level": 90, "modelId": 51900202, "hp": 15319, "atk": 274, "def": 89, "exp": 13386, "gold": [450, 900],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1123909, "rate": 0.0105 }, { "itemId": 2112909, "rate": 0.0105 }, { "itemId": 2133909, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60017, "x": 59.5, "y": 120.5, "radius": 6 }, { "mapId": 60017, "x": 45.5, "y": 40.5, "radius": 6 }, { "mapId": 60017, "x": 32.5, "y": 68.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11003, "name": "Quinn", "level": 91, "modelId": 51900203, "hp": 15625, "atk": 277, "def": 90, "exp": 13704, "gold": [455, 910],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1111909, "rate": 0.0105 }, { "itemId": 1125909, "rate": 0.0105 }, { "itemId": 2113909, "rate": 0.0105 }, { "itemId": 2180909, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60018, "x": 70.5, "y": 115.5, "radius": 6 }, { "mapId": 60018, "x": 80.5, "y": 103.5, "radius": 6 }, { "mapId": 60018, "x": 106.5, "y": 124.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11004, "name": "Rakan", "level": 92, "modelId": 51900204, "hp": 15934, "atk": 280, "def": 91, "exp": 14023, "gold": [460, 920],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1112909, "rate": 0.0105 }, { "itemId": 1131909, "rate": 0.0105 }, { "itemId": 2121909, "rate": 0.0105 }, { "itemId": 3110909, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60018, "x": 97.5, "y": 102.5, "radius": 6 }, { "mapId": 60018, "x": 55.5, "y": 119.5, "radius": 6 }, { "mapId": 60018, "x": 71.5, "y": 91.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11005, "name": "Rammus", "level": 93, "modelId": 51900205, "hp": 16246, "atk": 283, "def": 92, "exp": 14342, "gold": [465, 930],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1113909, "rate": 0.0105 }, { "itemId": 1142909, "rate": 0.0105 }, { "itemId": 2122909, "rate": 0.0105 }, { "itemId": 3120909, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60018, "x": 88.5, "y": 88.5, "radius": 6 }, { "mapId": 60018, "x": 119.5, "y": 114.5, "radius": 6 }, { "mapId": 60018, "x": 41.5, "y": 112.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11006, "name": "Rek'Sai", "level": 94, "modelId": 51900206, "hp": 16561, "atk": 286, "def": 93, "exp": 14651, "gold": [470, 940],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1114909, "rate": 0.0105 }, { "itemId": 1161909, "rate": 0.0105 }, { "itemId": 2123909, "rate": 0.0105 }, { "itemId": 3130909, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60018, "x": 125.5, "y": 100.5, "radius": 6 }, { "mapId": 60018, "x": 108.5, "y": 82.5, "radius": 6 }, { "mapId": 60018, "x": 77.5, "y": 76.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11007, "name": "Rell", "level": 94, "modelId": 51900207, "hp": 16561, "atk": 286, "def": 93, "exp": 14651, "gold": [470, 940],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1121909, "rate": 0.0105 }, { "itemId": 1191909, "rate": 0.0105 }, { "itemId": 2131909, "rate": 0.0105 }, { "itemId": 3140909, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60018, "x": 53.5, "y": 83.5, "radius": 6 }, { "mapId": 60018, "x": 37.5, "y": 95.5, "radius": 6 }, { "mapId": 60018, "x": 131.5, "y": 85.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11008, "name": "Renata Glasc", "level": 95, "modelId": 51900208, "hp": 16879, "atk": 289, "def": 94, "exp": 15232, "gold": [475, 950],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1122909, "rate": 0.0105 }, { "itemId": 2111909, "rate": 0.0105 }, { "itemId": 2132909, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60018, "x": 62.5, "y": 67.5, "radius": 6 }, { "mapId": 60018, "x": 110.5, "y": 56.5, "radius": 6 }, { "mapId": 60018, "x": 46.5, "y": 45.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11009, "name": "Renekton", "level": 96, "modelId": 51900209, "hp": 17200, "atk": 292, "def": 95, "exp": 15819, "gold": [480, 960],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1123909, "rate": 0.0105 }, { "itemId": 2112909, "rate": 0.0105 }, { "itemId": 2133909, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60018, "x": 121.5, "y": 44.5, "radius": 6 }, { "mapId": 60018, "x": 71.5, "y": 32.5, "radius": 6 }, { "mapId": 60018, "x": 100.5, "y": 32.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11010, "name": "Rengar", "level": 97, "modelId": 51900210, "hp": 17524, "atk": 295, "def": 96, "exp": 16387, "gold": [485, 970],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1111910, "rate": 0.0105 }, { "itemId": 1125910, "rate": 0.0105 }, { "itemId": 2113910, "rate": 0.0105 }, { "itemId": 2180910, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60019, "x": 34.5, "y": 104.5, "radius": 6 }, { "mapId": 60019, "x": 60.5, "y": 87.5, "radius": 6 }, { "mapId": 60019, "x": 61.5, "y": 69.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11011, "name": "Riven", "level": 98, "modelId": 51900211, "hp": 17851, "atk": 298, "def": 97, "exp": 16960, "gold": [490, 980],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1112910, "rate": 0.0105 }, { "itemId": 1131910, "rate": 0.0105 }, { "itemId": 2121910, "rate": 0.0105 }, { "itemId": 3110910, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60019, "x": 44.5, "y": 117.5, "radius": 6 }, { "mapId": 60019, "x": 48.5, "y": 51.5, "radius": 6 }, { "mapId": 60019, "x": 77.5, "y": 67.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11012, "name": "Rumble", "level": 99, "modelId": 51900212, "hp": 18181, "atk": 301, "def": 98, "exp": 17524, "gold": [495, 990],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1113910, "rate": 0.0105 }, { "itemId": 1142910, "rate": 0.0105 }, { "itemId": 2122910, "rate": 0.0105 }, { "itemId": 3120910, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60019, "x": 65.5, "y": 50.5, "radius": 6 }, { "mapId": 60019, "x": 55.5, "y": 36.5, "radius": 6 }, { "mapId": 60019, "x": 66.5, "y": 128.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11013, "name": "Ryze", "level": 100, "modelId": 51900213, "hp": 18514, "atk": 304, "def": 99, "exp": 17964, "gold": [500, 1000],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1114910, "rate": 0.0105 }, { "itemId": 1161910, "rate": 0.0105 }, { "itemId": 2123910, "rate": 0.0105 }, { "itemId": 3130910, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60019, "x": 90.5, "y": 79.5, "radius": 6 }, { "mapId": 60019, "x": 87.5, "y": 106.5, "radius": 6 }, { "mapId": 60019, "x": 71.5, "y": 35.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11014, "name": "Samira", "level": 100, "modelId": 51900214, "hp": 18514, "atk": 304, "def": 99, "exp": 17964, "gold": [500, 1000],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1121910, "rate": 0.0105 }, { "itemId": 1191910, "rate": 0.0105 }, { "itemId": 2131910, "rate": 0.0105 }, { "itemId": 3140910, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60019, "x": 92.5, "y": 58.5, "radius": 6 }, { "mapId": 60019, "x": 85.5, "y": 43.5, "radius": 6 }, { "mapId": 60019, "x": 90.5, "y": 126.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11015, "name": "Sejuani", "level": 101, "modelId": 51900215, "hp": 18850, "atk": 307, "def": 100, "exp": 18404, "gold": [505, 1010],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1122910, "rate": 0.0105 }, { "itemId": 2111910, "rate": 0.0105 }, { "itemId": 2132910, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60019, "x": 104.5, "y": 101.5, "radius": 6 }, { "mapId": 60019, "x": 110.5, "y": 67.5, "radius": 6 }, { "mapId": 60019, "x": 104.5, "y": 37.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11016, "name": "Senna", "level": 102, "modelId": 51900216, "hp": 19189, "atk": 310, "def": 101, "exp": 18844, "gold": [510, 1020],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1123910, "rate": 0.0105 }, { "itemId": 2112910, "rate": 0.0105 }, { "itemId": 2133910, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60019, "x": 112.5, "y": 118.5, "radius": 6 }, { "mapId": 60019, "x": 118.5, "y": 52.5, "radius": 6 }, { "mapId": 60019, "x": 128.5, "y": 98.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11017, "name": "Seraphine", "level": 103, "modelId": 51900217, "hp": 19531, "atk": 313, "def": 102, "exp": 19284, "gold": [515, 1030],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1111910, "rate": 0.0105 }, { "itemId": 1125910, "rate": 0.0105 }, { "itemId": 2113910, "rate": 0.0105 }, { "itemId": 2180910, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60020, "x": 78.5, "y": 53.5, "radius": 6 }, { "mapId": 60020, "x": 97.5, "y": 50.5, "radius": 6 }, { "mapId": 60020, "x": 86.5, "y": 65.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11018, "name": "Sett", "level": 104, "modelId": 51900218, "hp": 19876, "atk": 316, "def": 103, "exp": 19724, "gold": [520, 1040],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1112910, "rate": 0.0105 }, { "itemId": 1131910, "rate": 0.0105 }, { "itemId": 2121910, "rate": 0.0105 }, { "itemId": 3110910, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60020, "x": 107.5, "y": 36.5, "radius": 6 }, { "mapId": 60020, "x": 39.5, "y": 57.5, "radius": 6 }, { "mapId": 60020, "x": 81.5, "y": 79.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11019, "name": "Shaco", "level": 105, "modelId": 51900219, "hp": 20224, "atk": 319, "def": 104, "exp": 20164, "gold": [525, 1050],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1113910, "rate": 0.0105 }, { "itemId": 1142910, "rate": 0.0105 }, { "itemId": 2122910, "rate": 0.0105 }, { "itemId": 3120910, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60020, "x": 53.5, "y": 74.5, "radius": 6 }, { "mapId": 60020, "x": 97.5, "y": 75.5, "radius": 6 }, { "mapId": 60020, "x": 121.5, "y": 52.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11020, "name": "Shen", "level": 106, "modelId": 51900220, "hp": 20575, "atk": 322, "def": 105, "exp": 20604, "gold": [530, 1060],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1114910, "rate": 0.0105 }, { "itemId": 1161910, "rate": 0.0105 }, { "itemId": 2123910, "rate": 0.0105 }, { "itemId": 3130910, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60020, "x": 113.5, "y": 82.5, "radius": 6 }, { "mapId": 60020, "x": 98.5, "y": 93.5, "radius": 6 }, { "mapId": 60020, "x": 126.5, "y": 73.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11021, "name": "Shyvana", "level": 106, "modelId": 51900221, "hp": 20575, "atk": 322, "def": 105, "exp": 20604, "gold": [530, 1060],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1121910, "rate": 0.0105 }, { "itemId": 1191910, "rate": 0.0105 }, { "itemId": 2131910, "rate": 0.0105 }, { "itemId": 3140910, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60020, "x": 57.5, "y": 98.5, "radius": 6 }, { "mapId": 60020, "x": 27.5, "y": 82.5, "radius": 6 }, { "mapId": 60020, "x": 36.5, "y": 93.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11022, "name": "Singed", "level": 107, "modelId": 51900222, "hp": 20929, "atk": 325, "def": 106, "exp": 21044, "gold": [535, 1070],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1122910, "rate": 0.0105 }, { "itemId": 2111910, "rate": 0.0105 }, { "itemId": 2132910, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60020, "x": 90.5, "y": 106.5, "radius": 6 }, { "mapId": 60020, "x": 126.5, "y": 90.5, "radius": 6 }, { "mapId": 60020, "x": 70.5, "y": 110.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11023, "name": "Sion", "level": 108, "modelId": 51900223, "hp": 21286, "atk": 328, "def": 107, "exp": 21484, "gold": [540, 1080],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1123910, "rate": 0.0105 }, { "itemId": 2112910, "rate": 0.0105 }, { "itemId": 2133910, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60020, "x": 111.5, "y": 106.5, "radius": 6 }, { "mapId": 60020, "x": 45.5, "y": 112.5, "radius": 6 }, { "mapId": 60020, "x": 88.5, "y": 122.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11024, "name": "Sivir", "level": 109, "modelId": 51900224, "hp": 21646, "atk": 331, "def": 108, "exp": 21924, "gold": [545, 1090],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1111911, "rate": 0.0105 }, { "itemId": 1125911, "rate": 0.0105 }, { "itemId": 2113911, "rate": 0.0105 }, { "itemId": 2180911, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60021, "x": 124.5, "y": 59.5, "radius": 6 }, { "mapId": 60021, "x": 128.5, "y": 92.5, "radius": 6 }, { "mapId": 60021, "x": 108.5, "y": 63.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11025, "name": "Skarner", "level": 110, "modelId": 51900225, "hp": 22009, "atk": 334, "def": 109, "exp": 22364, "gold": [550, 1100],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1112911, "rate": 0.0105 }, { "itemId": 1131911, "rate": 0.0105 }, { "itemId": 2121911, "rate": 0.0105 }, { "itemId": 3110911, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60021, "x": 114.5, "y": 100.5, "radius": 6 }, { "mapId": 60021, "x": 97.5, "y": 79.5, "radius": 6 }, { "mapId": 60021, "x": 98.5, "y": 95.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11026, "name": "Smolder", "level": 111, "modelId": 51900226, "hp": 22375, "atk": 337, "def": 110, "exp": 22804, "gold": [555, 1110],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1113911, "rate": 0.0105 }, { "itemId": 1142911, "rate": 0.0105 }, { "itemId": 2122911, "rate": 0.0105 }, { "itemId": 3120911, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60021, "x": 95.5, "y": 50.5, "radius": 6 }, { "mapId": 60021, "x": 111.5, "y": 37.5, "radius": 6 }, { "mapId": 60021, "x": 83.5, "y": 64.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11027, "name": "Sona", "level": 112, "modelId": 51900227, "hp": 22744, "atk": 340, "def": 111, "exp": 23244, "gold": [560, 1120],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1114911, "rate": 0.0105 }, { "itemId": 1161911, "rate": 0.0105 }, { "itemId": 2123911, "rate": 0.0105 }, { "itemId": 3130911, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60021, "x": 105.5, "y": 115.5, "radius": 6 }, { "mapId": 60021, "x": 81.5, "y": 91.5, "radius": 6 }, { "mapId": 60021, "x": 88.5, "y": 108.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11028, "name": "Soraka", "level": 112, "modelId": 51900228, "hp": 22744, "atk": 340, "def": 111, "exp": 23244, "gold": [560, 1120],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1121911, "rate": 0.0105 }, { "itemId": 1191911, "rate": 0.0105 }, { "itemId": 2131911, "rate": 0.0105 }, { "itemId": 3140911, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60021, "x": 94.5, "y": 34.5, "radius": 6 }, { "mapId": 60021, "x": 67.5, "y": 81.5, "radius": 6 }, { "mapId": 60021, "x": 89.5, "y": 124.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11029, "name": "Swain", "level": 113, "modelId": 51900229, "hp": 23116, "atk": 343, "def": 112, "exp": 23684, "gold": [565, 1130],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1122911, "rate": 0.0105 }, { "itemId": 2111911, "rate": 0.0105 }, { "itemId": 2132911, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60021, "x": 76.5, "y": 38.5, "radius": 6 }, { "mapId": 60021, "x": 68.5, "y": 120.5, "radius": 6 }, { "mapId": 60021, "x": 54.5, "y": 103.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11030, "name": "Sylas", "level": 114, "modelId": 51900230, "hp": 23491, "atk": 346, "def": 113, "exp": 24124, "gold": [570, 1140],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1123911, "rate": 0.0105 }, { "itemId": 2112911, "rate": 0.0105 }, { "itemId": 2133911, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60021, "x": 48.5, "y": 82.5, "radius": 6 }, { "mapId": 60021, "x": 50.5, "y": 44.5, "radius": 6 }, { "mapId": 60021, "x": 48.5, "y": 118.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11031, "name": "Syndra", "level": 115, "modelId": 51900231, "hp": 23869, "atk": 349, "def": 114, "exp": 24564, "gold": [575, 1150],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1111912, "rate": 0.0105 }, { "itemId": 1125912, "rate": 0.0105 }, { "itemId": 2113912, "rate": 0.0105 }, { "itemId": 2180912, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60022, "x": 100.5, "y": 128.5, "radius": 6 }, { "mapId": 60022, "x": 75.5, "y": 103.5, "radius": 6 }, { "mapId": 60022, "x": 61.5, "y": 120.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11032, "name": "Tahm Kench", "level": 116, "modelId": 51900232, "hp": 24250, "atk": 352, "def": 115, "exp": 25004, "gold": [580, 1160],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1112912, "rate": 0.0105 }, { "itemId": 1131912, "rate": 0.0105 }, { "itemId": 2121912, "rate": 0.0105 }, { "itemId": 3110912, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60022, "x": 99.5, "y": 97.5, "radius": 6 }, { "mapId": 60022, "x": 122.5, "y": 110.5, "radius": 6 }, { "mapId": 60022, "x": 52.5, "y": 97.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11033, "name": "Taliyah", "level": 117, "modelId": 51900233, "hp": 24634, "atk": 355, "def": 116, "exp": 25444, "gold": [585, 1170],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1113912, "rate": 0.0105 }, { "itemId": 1142912, "rate": 0.0105 }, { "itemId": 2122912, "rate": 0.0105 }, { "itemId": 3120912, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60022, "x": 80.5, "y": 81.5, "radius": 6 }, { "mapId": 60022, "x": 112.5, "y": 86.5, "radius": 6 }, { "mapId": 60022, "x": 36.5, "y": 105.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11034, "name": "Talon", "level": 118, "modelId": 51900234, "hp": 25021, "atk": 358, "def": 117, "exp": 25884, "gold": [590, 1180],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1114912, "rate": 0.0105 }, { "itemId": 1161912, "rate": 0.0105 }, { "itemId": 2123912, "rate": 0.0105 }, { "itemId": 3130912, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60022, "x": 57.5, "y": 71.5, "radius": 6 }, { "mapId": 60022, "x": 95.5, "y": 65.5, "radius": 6 }, { "mapId": 60022, "x": 129.5, "y": 84.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11035, "name": "Taric", "level": 118, "modelId": 51900235, "hp": 25021, "atk": 358, "def": 117, "exp": 25884, "gold": [590, 1180],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1121912, "rate": 0.0105 }, { "itemId": 1191912, "rate": 0.0105 }, { "itemId": 2131912, "rate": 0.0105 }, { "itemId": 3140912, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60022, "x": 73.5, "y": 59.5, "radius": 6 }, { "mapId": 60022, "x": 34.5, "y": 79.5, "radius": 6 }, { "mapId": 60022, "x": 87.5, "y": 49.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11036, "name": "Teemo", "level": 119, "modelId": 51900236, "hp": 25411, "atk": 361, "def": 118, "exp": 26324, "gold": [595, 1190],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1122912, "rate": 0.0105 }, { "itemId": 2111912, "rate": 0.0105 }, { "itemId": 2132912, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60022, "x": 130.5, "y": 61.5, "radius": 6 }, { "mapId": 60022, "x": 38.5, "y": 58.5, "radius": 6 }, { "mapId": 60022, "x": 120.5, "y": 47.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11037, "name": "Thresh", "level": 120, "modelId": 51900237, "hp": 25804, "atk": 364, "def": 119, "exp": 26764, "gold": [600, 1200],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1123912, "rate": 0.0105 }, { "itemId": 2112912, "rate": 0.0105 }, { "itemId": 2133912, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60022, "x": 105.5, "y": 37.5, "radius": 6 }, { "mapId": 60022, "x": 53.5, "y": 39.5, "radius": 6 }, { "mapId": 60022, "x": 69.5, "y": 32.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11038, "name": "Tristana", "level": 121, "modelId": 51900238, "hp": 26200, "atk": 367, "def": 120, "exp": 27204, "gold": [605, 1210],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1111912, "rate": 0.0105 }, { "itemId": 1125912, "rate": 0.0105 }, { "itemId": 2113912, "rate": 0.0105 }, { "itemId": 2180912, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60023, "x": 49.5, "y": 74.5, "radius": 6 }, { "mapId": 60023, "x": 51.5, "y": 92.5, "radius": 6 }, { "mapId": 60023, "x": 36.5, "y": 66.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11039, "name": "Trundle", "level": 122, "modelId": 51900239, "hp": 26599, "atk": 370, "def": 121, "exp": 27644, "gold": [610, 1220],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1112912, "rate": 0.0105 }, { "itemId": 1131912, "rate": 0.0105 }, { "itemId": 2121912, "rate": 0.0105 }, { "itemId": 3110912, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60023, "x": 34.5, "y": 105.5, "radius": 6 }, { "mapId": 60023, "x": 64.5, "y": 80.5, "radius": 6 }, { "mapId": 60023, "x": 67.5, "y": 94.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11040, "name": "Tryndamere", "level": 123, "modelId": 51900240, "hp": 27001, "atk": 373, "def": 122, "exp": 28084, "gold": [615, 1230],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1113912, "rate": 0.0105 }, { "itemId": 1142912, "rate": 0.0105 }, { "itemId": 2122912, "rate": 0.0105 }, { "itemId": 3120912, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60023, "x": 47.5, "y": 117.5, "radius": 6 }, { "mapId": 60023, "x": 60.5, "y": 59.5, "radius": 6 }, { "mapId": 60023, "x": 44.5, "y": 48.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11041, "name": "Twisted Fate", "level": 124, "modelId": 51900241, "hp": 27406, "atk": 376, "def": 123, "exp": 28524, "gold": [620, 1240],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1114912, "rate": 0.0105 }, { "itemId": 1161912, "rate": 0.0105 }, { "itemId": 2123912, "rate": 0.0105 }, { "itemId": 3130912, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60023, "x": 81.5, "y": 98.5, "radius": 6 }, { "mapId": 60023, "x": 75.5, "y": 52.5, "radius": 6 }, { "mapId": 60023, "x": 56.5, "y": 131.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11042, "name": "Twitch", "level": 124, "modelId": 51900242, "hp": 27406, "atk": 376, "def": 123, "exp": 28524, "gold": [620, 1240],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1121912, "rate": 0.0105 }, { "itemId": 1191912, "rate": 0.0105 }, { "itemId": 2131912, "rate": 0.0105 }, { "itemId": 3140912, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60023, "x": 88.5, "y": 81.5, "radius": 6 }, { "mapId": 60023, "x": 65.5, "y": 40.5, "radius": 6 }, { "mapId": 60023, "x": 83.5, "y": 114.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11043, "name": "Udyr", "level": 125, "modelId": 51900243, "hp": 27814, "atk": 379, "def": 124, "exp": 28964, "gold": [625, 1250],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1122912, "rate": 0.0105 }, { "itemId": 2111912, "rate": 0.0105 }, { "itemId": 2132912, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60023, "x": 75.5, "y": 130.5, "radius": 6 }, { "mapId": 60023, "x": 115.5, "y": 86.5, "radius": 6 }, { "mapId": 60023, "x": 114.5, "y": 69.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11044, "name": "Urgot", "level": 126, "modelId": 51900244, "hp": 28225, "atk": 382, "def": 125, "exp": 29404, "gold": [630, 1260],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1123912, "rate": 0.0105 }, { "itemId": 2112912, "rate": 0.0105 }, { "itemId": 2133912, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60023, "x": 114.5, "y": 55.5, "radius": 6 }, { "mapId": 60023, "x": 120.5, "y": 100.5, "radius": 6 }, { "mapId": 60023, "x": 107.5, "y": 36.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11045, "name": "Varus", "level": 127, "modelId": 51900245, "hp": 28639, "atk": 385, "def": 126, "exp": 29844, "gold": [635, 1270],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1111913, "rate": 0.0105 }, { "itemId": 1125913, "rate": 0.0105 }, { "itemId": 2113913, "rate": 0.0105 }, { "itemId": 2180913, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60024, "x": 91.5, "y": 31.5, "radius": 6 }, { "mapId": 60024, "x": 78.5, "y": 55.5, "radius": 6 }, { "mapId": 60024, "x": 50.5, "y": 37.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11046, "name": "Vayne", "level": 128, "modelId": 51900246, "hp": 29056, "atk": 388, "def": 127, "exp": 30284, "gold": [640, 1280],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1112913, "rate": 0.0105 }, { "itemId": 1131913, "rate": 0.0105 }, { "itemId": 2121913, "rate": 0.0105 }, { "itemId": 3110913, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60024, "x": 87.5, "y": 65.5, "radius": 6 }, { "mapId": 60024, "x": 74.5, "y": 68.5, "radius": 6 }, { "mapId": 60024, "x": 48.5, "y": 61.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11047, "name": "Veigar", "level": 129, "modelId": 51900247, "hp": 29476, "atk": 391, "def": 128, "exp": 30724, "gold": [645, 1290],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1113913, "rate": 0.0105 }, { "itemId": 1142913, "rate": 0.0105 }, { "itemId": 2122913, "rate": 0.0105 }, { "itemId": 3120913, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60024, "x": 101.5, "y": 68.5, "radius": 6 }, { "mapId": 60024, "x": 69.5, "y": 80.5, "radius": 6 }, { "mapId": 60024, "x": 35.5, "y": 58.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11048, "name": "Vel'Koz", "level": 130, "modelId": 51900248, "hp": 29899, "atk": 394, "def": 129, "exp": 31164, "gold": [650, 1300],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1114913, "rate": 0.0105 }, { "itemId": 1161913, "rate": 0.0105 }, { "itemId": 2123913, "rate": 0.0105 }, { "itemId": 3130913, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60024, "x": 97.5, "y": 82.5, "radius": 6 }, { "mapId": 60024, "x": 113.5, "y": 74.5, "radius": 6 }, { "mapId": 60024, "x": 86.5, "y": 90.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11049, "name": "Vex", "level": 130, "modelId": 51900249, "hp": 29899, "atk": 394, "def": 129, "exp": 31164, "gold": [650, 1300],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1121913, "rate": 0.0105 }, { "itemId": 1191913, "rate": 0.0105 }, { "itemId": 2131913, "rate": 0.0105 }, { "itemId": 3140913, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60024, "x": 104.5, "y": 95.5, "radius": 6 }, { "mapId": 60024, "x": 118.5, "y": 87.5, "radius": 6 }, { "mapId": 60024, "x": 28.5, "y": 89.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11050, "name": "Vi", "level": 131, "modelId": 51900250, "hp": 30325, "atk": 397, "def": 130, "exp": 31604, "gold": [655, 1310],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1122913, "rate": 0.0105 }, { "itemId": 2111913, "rate": 0.0105 }, { "itemId": 2132913, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60024, "x": 42.5, "y": 100.5, "radius": 6 }, { "mapId": 60024, "x": 123.5, "y": 99.5, "radius": 6 }, { "mapId": 60024, "x": 47.5, "y": 112.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11051, "name": "Viego", "level": 132, "modelId": 51900251, "hp": 30754, "atk": 400, "def": 131, "exp": 32044, "gold": [660, 1320],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1123913, "rate": 0.0105 }, { "itemId": 2112913, "rate": 0.0105 }, { "itemId": 2133913, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60024, "x": 97.5, "y": 115.5, "radius": 6 }, { "mapId": 60024, "x": 71.5, "y": 129.5, "radius": 6 }, { "mapId": 60024, "x": 54.5, "y": 129.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11052, "name": "Viktor", "level": 133, "modelId": 51900252, "hp": 31186, "atk": 403, "def": 132, "exp": 32484, "gold": [665, 1330],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1111913, "rate": 0.0105 }, { "itemId": 1125913, "rate": 0.0105 }, { "itemId": 2113913, "rate": 0.0105 }, { "itemId": 2180913, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60025, "x": 106.5, "y": 74.5, "radius": 6 }, { "mapId": 60025, "x": 130.5, "y": 58.5, "radius": 6 }, { "mapId": 60025, "x": 125.5, "y": 98.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11053, "name": "Vladimir", "level": 134, "modelId": 51900253, "hp": 31621, "atk": 406, "def": 133, "exp": 32924, "gold": [670, 1340],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1112913, "rate": 0.0105 }, { "itemId": 1131913, "rate": 0.0105 }, { "itemId": 2121913, "rate": 0.0105 }, { "itemId": 3110913, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60025, "x": 101.5, "y": 89.5, "radius": 6 }, { "mapId": 60025, "x": 120.5, "y": 44.5, "radius": 6 }, { "mapId": 60025, "x": 105.5, "y": 48.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11054, "name": "Volibear", "level": 135, "modelId": 51900254, "hp": 32059, "atk": 409, "def": 134, "exp": 33364, "gold": [675, 1350],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1113913, "rate": 0.0105 }, { "itemId": 1142913, "rate": 0.0105 }, { "itemId": 2122913, "rate": 0.0105 }, { "itemId": 3120913, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60025, "x": 112.5, "y": 114.5, "radius": 6 }, { "mapId": 60025, "x": 91.5, "y": 102.5, "radius": 6 }, { "mapId": 60025, "x": 78.5, "y": 86.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11055, "name": "Warwick", "level": 136, "modelId": 51900255, "hp": 32500, "atk": 412, "def": 135, "exp": 33804, "gold": [680, 1360],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1114913, "rate": 0.0105 }, { "itemId": 1161913, "rate": 0.0105 }, { "itemId": 2123913, "rate": 0.0105 }, { "itemId": 3130913, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60025, "x": 76.5, "y": 63.5, "radius": 6 }, { "mapId": 60025, "x": 77.5, "y": 108.5, "radius": 6 }, { "mapId": 60025, "x": 73.5, "y": 46.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11056, "name": "Wukong", "level": 136, "modelId": 51900256, "hp": 32500, "atk": 412, "def": 135, "exp": 33804, "gold": [680, 1360],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1121913, "rate": 0.0105 }, { "itemId": 1191913, "rate": 0.0105 }, { "itemId": 2131913, "rate": 0.0105 }, { "itemId": 3140913, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60025, "x": 87.5, "y": 126.5, "radius": 6 }, { "mapId": 60025, "x": 79.5, "y": 24.5, "radius": 6 }, { "mapId": 60025, "x": 50.5, "y": 66.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11057, "name": "Xayah", "level": 137, "modelId": 51900257, "hp": 32944, "atk": 415, "def": 136, "exp": 34244, "gold": [685, 1370],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1122913, "rate": 0.0105 }, { "itemId": 2111913, "rate": 0.0105 }, { "itemId": 2132913, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60025, "x": 56.5, "y": 107.5, "radius": 6 }, { "mapId": 60025, "x": 62.5, "y": 27.5, "radius": 6 }, { "mapId": 60025, "x": 48.5, "y": 51.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11058, "name": "Xerath", "level": 138, "modelId": 51900258, "hp": 33391, "atk": 418, "def": 137, "exp": 34684, "gold": [690, 1380],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1123913, "rate": 0.0105 }, { "itemId": 2112913, "rate": 0.0105 }, { "itemId": 2133913, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60025, "x": 45.5, "y": 88.5, "radius": 6 }, { "mapId": 60025, "x": 48.5, "y": 35.5, "radius": 6 }, { "mapId": 60025, "x": 47.5, "y": 120.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11059, "name": "Xin Zhao", "level": 139, "modelId": 51900259, "hp": 33841, "atk": 421, "def": 138, "exp": 35124, "gold": [695, 1390],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1111914, "rate": 0.0105 }, { "itemId": 1125914, "rate": 0.0105 }, { "itemId": 2113914, "rate": 0.0105 }, { "itemId": 2180914, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60026, "x": 85.5, "y": 107.5, "radius": 6 }, { "mapId": 60026, "x": 99.5, "y": 107.5, "radius": 6 }, { "mapId": 60026, "x": 68.5, "y": 106.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11060, "name": "Yasuo", "level": 140, "modelId": 51900260, "hp": 34294, "atk": 424, "def": 139, "exp": 35564, "gold": [700, 1400],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1112914, "rate": 0.0105 }, { "itemId": 1131914, "rate": 0.0105 }, { "itemId": 2121914, "rate": 0.0105 }, { "itemId": 3110914, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60026, "x": 92.5, "y": 91.5, "radius": 6 }, { "mapId": 60026, "x": 54.5, "y": 109.5, "radius": 6 }, { "mapId": 60026, "x": 77.5, "y": 90.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11061, "name": "Yone", "level": 141, "modelId": 51900261, "hp": 34750, "atk": 427, "def": 140, "exp": 36004, "gold": [705, 1410],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1113914, "rate": 0.0105 }, { "itemId": 1142914, "rate": 0.0105 }, { "itemId": 2122914, "rate": 0.0105 }, { "itemId": 3120914, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60026, "x": 124.5, "y": 106.5, "radius": 6 }, { "mapId": 60026, "x": 111.5, "y": 83.5, "radius": 6 }, { "mapId": 60026, "x": 63.5, "y": 80.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11062, "name": "Yorick", "level": 142, "modelId": 51900262, "hp": 35209, "atk": 430, "def": 141, "exp": 36444, "gold": [710, 1420],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1114914, "rate": 0.0105 }, { "itemId": 1161914, "rate": 0.0105 }, { "itemId": 2123914, "rate": 0.0105 }, { "itemId": 3130914, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60026, "x": 128.5, "y": 91.5, "radius": 6 }, { "mapId": 60026, "x": 46.5, "y": 83.5, "radius": 6 }, { "mapId": 60026, "x": 91.5, "y": 64.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11063, "name": "Yunara", "level": 142, "modelId": 51900263, "hp": 35209, "atk": 430, "def": 141, "exp": 36444, "gold": [710, 1420],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1121914, "rate": 0.0105 }, { "itemId": 1191914, "rate": 0.0105 }, { "itemId": 2131914, "rate": 0.0105 }, { "itemId": 3140914, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60026, "x": 32.5, "y": 87.5, "radius": 6 }, { "mapId": 60026, "x": 56.5, "y": 63.5, "radius": 6 }, { "mapId": 60026, "x": 35.5, "y": 72.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11064, "name": "Yuumi", "level": 143, "modelId": 51900264, "hp": 35671, "atk": 433, "def": 142, "exp": 36884, "gold": [715, 1430],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1122914, "rate": 0.0105 }, { "itemId": 2111914, "rate": 0.0105 }, { "itemId": 2132914, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60026, "x": 130.5, "y": 65.5, "radius": 6 }, { "mapId": 60026, "x": 102.5, "y": 50.5, "radius": 6 }, { "mapId": 60026, "x": 73.5, "y": 46.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11065, "name": "Zaahen", "level": 144, "modelId": 51900265, "hp": 36136, "atk": 436, "def": 143, "exp": 37324, "gold": [720, 1440],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1123914, "rate": 0.0105 }, { "itemId": 2112914, "rate": 0.0105 }, { "itemId": 2133914, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60026, "x": 117.5, "y": 49.5, "radius": 6 }, { "mapId": 60026, "x": 47.5, "y": 43.5, "radius": 6 }, { "mapId": 60026, "x": 60.5, "y": 37.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11066, "name": "Zac", "level": 145, "modelId": 51900266, "hp": 36604, "atk": 439, "def": 144, "exp": 37764, "gold": [725, 1450],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1111915, "rate": 0.0105 }, { "itemId": 1125915, "rate": 0.0105 }, { "itemId": 2113915, "rate": 0.0105 }, { "itemId": 2180915, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60027, "x": 35.5, "y": 101.5, "radius": 6 }, { "mapId": 60027, "x": 53.5, "y": 75.5, "radius": 6 }, { "mapId": 60027, "x": 55.5, "y": 100.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11067, "name": "Zed", "level": 146, "modelId": 51900267, "hp": 37075, "atk": 442, "def": 145, "exp": 38204, "gold": [730, 1460],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1112915, "rate": 0.0105 }, { "itemId": 1131915, "rate": 0.0105 }, { "itemId": 2121915, "rate": 0.0105 }, { "itemId": 3110915, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60027, "x": 36.5, "y": 54.5, "radius": 6 }, { "mapId": 60027, "x": 67.5, "y": 82.5, "radius": 6 }, { "mapId": 60027, "x": 44.5, "y": 121.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11068, "name": "Zeri", "level": 147, "modelId": 51900268, "hp": 37549, "atk": 445, "def": 146, "exp": 38644, "gold": [735, 1470],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1113915, "rate": 0.0105 }, { "itemId": 1142915, "rate": 0.0105 }, { "itemId": 2122915, "rate": 0.0105 }, { "itemId": 3120915, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60027, "x": 75.5, "y": 66.5, "radius": 6 }, { "mapId": 60027, "x": 47.5, "y": 43.5, "radius": 6 }, { "mapId": 60027, "x": 69.5, "y": 53.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11069, "name": "Ziggs", "level": 148, "modelId": 51900269, "hp": 38026, "atk": 448, "def": 147, "exp": 39084, "gold": [740, 1480],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1114915, "rate": 0.0105 }, { "itemId": 1161915, "rate": 0.0105 }, { "itemId": 2123915, "rate": 0.0105 }, { "itemId": 3130915, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60027, "x": 84.5, "y": 84.5, "radius": 6 }, { "mapId": 60027, "x": 63.5, "y": 130.5, "radius": 6 }, { "mapId": 60027, "x": 64.5, "y": 34.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11070, "name": "Zilean", "level": 148, "modelId": 51900270, "hp": 38026, "atk": 448, "def": 147, "exp": 39084, "gold": [740, 1480],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1121915, "rate": 0.0105 }, { "itemId": 1191915, "rate": 0.0105 }, { "itemId": 2131915, "rate": 0.0105 }, { "itemId": 3140915, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60027, "x": 81.5, "y": 43.5, "radius": 6 }, { "mapId": 60027, "x": 96.5, "y": 57.5, "radius": 6 }, { "mapId": 60027, "x": 100.5, "y": 102.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11071, "name": "Zoe", "level": 149, "modelId": 51900271, "hp": 38506, "atk": 451, "def": 148, "exp": 39524, "gold": [745, 1490],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1122915, "rate": 0.0105 }, { "itemId": 2111915, "rate": 0.0105 }, { "itemId": 2132915, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60027, "x": 105.5, "y": 82.5, "radius": 6 }, { "mapId": 60027, "x": 100.5, "y": 127.5, "radius": 6 }, { "mapId": 60027, "x": 104.5, "y": 37.5, "radius": 6 }]
+  },
+  {
+    "templateId": 11072, "name": "Zyra", "level": 150, "modelId": 51900272, "hp": 38989, "atk": 454, "def": 149, "exp": 39524, "gold": [750, 1500],
+    "drops": [{ "itemId": 5111003, "rate": 0.05 }, { "itemId": 5112003, "rate": 0.04 }, { "itemId": 5111013, "rate": 0.02 }, { "itemId": 5112013, "rate": 0.015 }, { "itemId": 1123915, "rate": 0.0105 }, { "itemId": 2112915, "rate": 0.0105 }, { "itemId": 2133915, "rate": 0.0105 }],
+    "spawns": [{ "mapId": 60027, "x": 119.5, "y": 82.5, "radius": 6 }, { "mapId": 60027, "x": 123.5, "y": 108.5, "radius": 6 }, { "mapId": 60027, "x": 124.5, "y": 60.5, "radius": 6 }]
   }
 ]
