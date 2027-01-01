@@ -1,22 +1,25 @@
 # Adding a map
 
-A new map is a clone of an original one: same ground, same looks, its own id,
-name, people, monsters and gate. The first is **60001 League Of Legends**, made
-from 40009 (Elf Passage, a cave that nothing led to).
+A new map is either a clone of an original one (same ground, same looks, its own id,
+name, people, monsters and gate), or has ground of its own, made by a script from a
+height function: see "A map with its own ground". The first clone is **60001 League Of
+Legends**, made from 40009 (Elf Passage, a cave that nothing led to); the first with
+its own ground is **60002 Sunmere Valley**.
 
 What is in git and what is not:
 
 - `apps/server/src/game/world/data/custom-maps.json` defines the maps. The seed
   adds them to those of `gamedata/data/world/core.json`; the client gets them
   from `/api/custom-maps`. No original file in `gamedata/` is changed.
-- `tools/clone-map.mjs` makes the files of the maps in `gamedata/`, which is not
-  in git. Everybody who runs a server or the dev client runs it once.
+- `tools/clone-map.mjs` (clones) and `tools/make-map.mjs` (own ground) make the files
+  of the maps in `gamedata/`, which is not in git. Everybody who runs a server or the
+  dev client runs both once.
 
 ## Checklist
 
 1. **Donor.** Pick a map from `maps` in `gamedata/assets/maps2/manifest.merged.json`.
    Its `rect` and `size` are in `gamedata/data/world/core.json`.
-2. **Definition.** Add an entry to `custom-maps.json`. The key is the id: 60002 and
+2. **Definition.** Add an entry to `custom-maps.json`. The key is the id: 60003 and
    up, so that it never meets an original one.
    - `name`: the only place it is written; the gate and the client take it from here.
    - `donor`, `rect`, `size`: `rect` and `size` as the donor has them.
@@ -44,6 +47,7 @@ What is in git and what is not:
 
    ```sh
    node tools/clone-map.mjs
+   node tools/make-map.mjs
    pnpm --filter @laxelore/server seed
    pnpm build
    pnpm --filter @laxelore/server start
@@ -58,6 +62,26 @@ and the picture `gamedata/data/world/maps/<id>.webp`. The 3D models stay the don
 
 To give a map a look of its own, change those copies: fog and light in `map.json`,
 the picture as any webp. Running the script again overwrites them.
+
+## A map with its own ground
+
+As in the checklist, but:
+
+1. Leave `donor` out of the entry in `custom-maps.json`. `size` is `[x, y]` in cells,
+   multiples of 32, and `rect` is `[0, 0, x, y]`.
+2. Add the id to `MAPS` in `tools/make-map.mjs`: `height(x, y)` (in cells), the water
+   level, the slope from which one cannot walk, the trail, the colours, the fog, and
+   the original map whose sky it borrows. 60002 is the example.
+3. An outdoor map also gets a line in `NIGHT_SKIES` (`apps/client/src/assets/sky.ts`),
+   for the sky at night with the simple graphics.
+4. `node tools/make-map.mjs [gamedata folder]` makes all files of every map without a
+   donor again: ground grid, ground models, pictures, water, map picture, `map.json`.
+   One can walk where it is dry, not steep, and reachable from the gate's `arrive`, so
+   hills all around close a map. The test of step 5 makes the map in a folder of its
+   own, and checks the places on it.
+
+It has no objects (trees, houses) and no `solid.bin`, so the camera does not stop at
+hills. See the table at the end.
 
 ## Gates and monsters for an original map
 
@@ -100,24 +124,18 @@ World bosses (`world-bosses.json`) and monsters of `/spawn` are apart from this.
 ## When something is missing
 
 - `[gates] ... is left out: its map does not exist`: the seed was not run.
-- `[gates] ... the files of its map are missing`: the script was not run. The gate
+- `[gates] ... the files of its map are missing`: the script it names was not run. The gate
   stays shut on purpose: a character on a map without files cannot enter the game.
 - Before removing a map, move the characters on it (`map_id`, `x`, `y` in
   `characters`), for the same reason.
 - No music plays: the client picks it by map id and has none for new ids.
 
-## What a map from scratch would need
-
-None of this exists yet. In order of effort:
+## What `make-map.mjs` does not do
 
 | Part | Format | What it takes |
 | --- | --- | --- |
-| Ground grid | `terrain.bin`, gzip, version 2: heights, where one can walk, fine 9x9 patches on uneven cells | A writer, the reverse of `parseTerrain` (`apps/client/src/data/terrain.ts`), and a source of heights |
-| Ground models | one GLB per 32x32 cells, node `t_<x>_<y>`, listed with its bounds in `map.json` | Meshes that match the grid's heights, with textures |
+| Fine ground | 9x9 patches on uneven cells in `terrain.bin` | Stairs, kerbs and bridges need them; hills do not |
 | Objects | GLBs with node `o<id>`, plus `instances.bin` with where each stands | Placing them, and marking their cells as not walkable in the grid |
-| Solids | `solid.bin`, read by `apps/client/src/assets/solids.ts` | Optional: without it the client only warns |
-| Picture | `<id>.webp`, covering `rect` | A top view drawn from the grid |
-| Limits of `rect`, water, sky, fog | fields of `map.json` | Values by hand |
+| Solids | `solid.bin`, read by `apps/client/src/assets/solids.ts` | Optional: what the camera stops at |
 
-A flat arena or an island made by a script needs the first two and the picture. Maps
-made in Blender need an exporter for all of them, and are the most work.
+Maps made in Blender need an exporter for the ground too, and are the most work.

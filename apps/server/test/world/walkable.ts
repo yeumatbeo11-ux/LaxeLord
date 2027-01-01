@@ -9,10 +9,10 @@ const { cacheDir } = loadConfig();
 const middle = (x: number, y: number) => ({ x: (Math.floor(x) + 0.5) * CELL, y: (Math.floor(y) + 0.5) * CELL });
 const cell = (x: number, y: number): string => `${Math.floor(x)},${Math.floor(y)}`;
 
-/** Fails for a place that nobody who starts at `from` can walk to. The ground is that of an original map. */
-export async function walkableFrom(name: string, ground: number, from: [number, number]) {
-  const { terrain } = JSON.parse(readFileSync(join(cacheDir, "assets", "maps2", "manifest.merged.json"), "utf8"));
-  const land = await parseTerrain(readFileSync(join(cacheDir, "assets", terrain[ground])));
+/** Fails for a place that nobody who starts at `from` can walk to. The ground is that of an original map, or a terrain.bin. */
+export async function walkableFrom(name: string, ground: number | string, from: [number, number]) {
+  const original = (id: number): string => join(cacheDir, "assets", JSON.parse(readFileSync(join(cacheDir, "assets", "maps2", "manifest.merged.json"), "utf8")).terrain[id]);
+  const land = await parseTerrain(readFileSync(typeof ground === "string" ? ground : original(ground)));
   assert.ok(land.walkable(middle(...from).x, middle(...from).y), `${name}: ${from} lets people out off the ground`);
   const reached = new Set([cell(...from)]);
   const next: [number, number][] = [from];

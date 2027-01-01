@@ -168,8 +168,8 @@ function withCustomMonsters(monsters: MonsterTemplate[], custom: MonsterTemplate
   return [...byId.values()];
 }
 
-/** The server's apps/server/src/game/world/data/custom-maps.json; `donor` is the original map they were cloned from. */
-export type CustomMap = MapDef & { donor: number };
+/** The server's apps/server/src/game/world/data/custom-maps.json; `donor` is the original map a clone was made from. */
+export type CustomMap = MapDef & { donor?: number };
 
 let customMaps: Promise<Record<string, CustomMap>> | undefined;
 

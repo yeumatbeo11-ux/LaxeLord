@@ -2,7 +2,7 @@
 
 Adding a custom monster from start to finish: [CUSTOM-MONSTERS.md](CUSTOM-MONSTERS.md).
 
-Adding a map (`clone-map.mjs`): [docs/NEW-MAP.md](../docs/NEW-MAP.md).
+Adding a map (`clone-map.mjs`, `make-map.mjs`): [docs/NEW-MAP.md](../docs/NEW-MAP.md).
 
 Where players' shops can stand in Mioden (`market-ground.ts`): only to run again when
 that map's terrain changes; the command is at the top of the file.

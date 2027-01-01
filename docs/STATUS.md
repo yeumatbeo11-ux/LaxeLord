@@ -14,6 +14,19 @@ first when starting or resuming; it is the source of truth after compaction.
   (Playwright's own Chromium is not installed).
 - An intermittent native V8 crash (Node 24.24.0) can fail one test file; rerun.
 
+## Original map 60002 "Sunmere Valley" — done 2027-01-01 (uncommitted)
+
+- `tools/make-map.mjs` generates a map's own ground (one `MAPS` entry per map);
+  custom maps no longer need a donor (`docs/NEW-MAP.md`). Space-Time Gate in
+  (free, level 1), walking gate back to Mioden. No protocol/DB/dependency change.
+- Other machines: run `node tools/make-map.mjs`, then seed (gamedata not in git).
+- Checks (coder run): typecheck OK, build OK, tests 380/380, e2e 24/24, headless
+  walk on 60002. Not checked: gate-window pick by hand, day lighting, mobile.
+- Limits: no props, NPCs, music or `solid.bin`.
+- `maps/` was NOT imported: most files are `RSGP`-packed third-party assets, 19
+  JSON files are saved 404 pages.
+- Next: owner playtest; decide level/price of entry, whether to add trees/rocks.
+
 ## Exploit and bug fixes — done 2027-01-01 (uncommitted)
 
 No protocol id/layout or DB schema change. New shared file

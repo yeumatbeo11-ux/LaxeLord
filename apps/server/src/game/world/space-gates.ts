@@ -69,7 +69,7 @@ export class SpaceGates {
     try {
       const known = new Map((await this.ctx.db.select({ id: maps.id, rect: maps.rect }).from(maps)).map((m) => [m.id, m.rect]));
       gates = spaceGateData.gates.filter((g) => {
-        const fault = gateFault(g, known) ?? (lacksFiles(g.map, this.ctx.config.cacheDir) ? "the files of its map are missing, run node tools/clone-map.mjs" : undefined);
+        const fault = gateFault(g, known) ?? (lacksFiles(g.map, this.ctx.config.cacheDir) ? `the files of its map are missing, run node tools/${customMaps[g.map]?.donor ? "clone" : "make"}-map.mjs` : undefined);
         if (fault) console.error(`[gates] ${FILE}: the gate of ${g.name} (${g.map}) is left out: ${fault}`);
         return !fault;
       });

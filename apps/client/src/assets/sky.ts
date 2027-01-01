@@ -8,6 +8,7 @@ export const NIGHT_SKIES: Record<number, string> = {
   40006: "skies/sky/40006.glb",
   50001: "skies/sky/50001.glb",
   50002: "skies/sky/40002.glb",
+  60002: "skies/sky/40006.glb",
 };
 
 export type SkyName = "day" | "evening" | "night";

@@ -41,6 +41,7 @@ const REGION_SPOTS: Record<number, [number, number]> = {
   50001: [0.187, 0.885],
   40012: [0.5664, 0.6828],
   60001: [0.79, 0.4],
+  60002: [0.66, 0.84],
 };
 
 export const REGION_LANDS = [40003, 40006, 40002, 40001];

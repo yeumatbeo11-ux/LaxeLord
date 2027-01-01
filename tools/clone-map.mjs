@@ -1,4 +1,4 @@
-// Makes the gamedata files of every map in custom-maps.json out of those of its donor. Usage: docs/NEW-MAP.md
+// Makes the gamedata files of every map in custom-maps.json that has a donor out of those of the donor. Usage: docs/NEW-MAP.md
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,6 +13,7 @@ const manifest = readJson(join(assets, "maps2", "manifest.merged.json"));
 const customMaps = readJson(join(root, "apps", "server", "src", "game", "world", "data", "custom-maps.json"));
 
 for (const [id, { name, donor }] of Object.entries(customMaps)) {
+  if (!donor) continue;
   if (manifest.maps[id]) throw new Error(`${id} is a map of the original game, choose another id for ${name}`);
   if (!manifest.maps[donor]) throw new Error(`${name} (${id}): there is no map ${donor} to clone`);
   const dir = join(assets, "maps2", id);

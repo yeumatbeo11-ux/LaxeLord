@@ -462,7 +462,7 @@ export class MapWindow {
       this.picked = 0;
       this.render();
     };
-    const far = [4e4, 40009, 40010, 40011, 40005, 50001, 50002, 50003, 50004, 60001].filter((mapId) => model.data.map(mapId));
+    const far = [4e4, 40009, 40010, 40011, 40005, 50001, 50002, 50003, 50004, 60001, 60002].filter((mapId) => model.data.map(mapId));
     return el(
       "div",
       "lw-world",

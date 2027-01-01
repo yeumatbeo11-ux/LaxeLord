@@ -1,5 +1,5 @@
 {
-  "about": "Space-Time Gates; places in cells, angles in degrees. Mioden, Elf Island, Twilight Forest, Ghost Island, castMs, range, free and open are as captured from the original server (test/fixtures/handshake.json, message 310000). Wind Forest (40002) is NEW: the original had no gate there, so its place, look and price are invented. 60001 is NEW too, and has its name from custom-maps.json.",
+  "about": "Space-Time Gates; places in cells, angles in degrees. Mioden, Elf Island, Twilight Forest, Ghost Island, castMs, range, free and open are as captured from the original server (test/fixtures/handshake.json, message 310000). Wind Forest (40002) is NEW: the original had no gate there, so its place, look and price are invented. 60001 and 60002 are NEW too, and have their names from custom-maps.json.",
   "castMs": 3000,
   "range": 8,
   "free": [[40001, 50001]],
@@ -13,6 +13,7 @@
       "warning": "Ghost Island is dangerous: its monsters are strong. It is best to go with a party."
     },
     { "map": 40002, "name": "Wind Forest", "at": [562.5, 868.5], "radius": 5.75, "turn": 0, "arrive": [560, 870], "face": 150, "price": 50, "minLevel": 1 },
-    { "map": 60001, "at": [29.5, 240.5], "radius": 5.75, "turn": 45, "arrive": [32, 238], "face": 315, "price": 0, "minLevel": 1 }
+    { "map": 60001, "at": [29.5, 240.5], "radius": 5.75, "turn": 45, "arrive": [32, 238], "face": 315, "price": 0, "minLevel": 1 },
+    { "map": 60002, "at": [36.5, 84.5], "radius": 5.75, "turn": 90, "arrive": [39, 84], "face": 0, "price": 0, "minLevel": 1 }
   ]
 }

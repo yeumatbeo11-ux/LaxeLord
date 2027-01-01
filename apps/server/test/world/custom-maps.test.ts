@@ -19,8 +19,10 @@ import { characters } from "../../src/core/schema.js";
 import { startPosition } from "../../src/core/creation.js";
 import { CELL, MIODEN, ask, create, enter, join as joinGame, loaded, place } from "../security/player.js";
 import { walkableFrom } from "./walkable.js";
+import { parseTerrain } from "../../../client/src/data/terrain.js";
 
 const LEAGUE = 60001;
+const SUNMERE = 60002;
 const JENNIFER = 42140;
 const WARP = 34003;
 const { cacheDir } = loadConfig();
@@ -29,14 +31,30 @@ const core = readJson(join(cacheDir, "data", "world", "core.json"));
 const gateOf = (map: number) => spaceGateData.gates.find((g) => g.map === map)!;
 
 let server: TestServer;
+let made: string;
 
 before(async () => {
+  made = makeMaps();
   // An empty folder: whether tools/clone-map.mjs was run here must not decide which gates there are.
   server = await startTestServer({ cacheDir: "no-gamedata" });
   (await spaceGatesOf(server.app.ctx).state).castMs = 100;
 });
 
-after(() => server.stop());
+after(async () => {
+  rmSync(made, { recursive: true, force: true });
+  await server.stop();
+});
+
+/** A gamedata folder of its own, with the maps of tools/make-map.mjs in it. */
+function makeMaps(): string {
+  const dir = mkdtempSync(join(tmpdir(), "laxelore-make-"));
+  const maps2 = join(dir, "assets", "maps2");
+  mkdirSync(maps2, { recursive: true });
+  writeFileSync(join(maps2, "manifest.merged.json"), JSON.stringify({ maps: { [MIODEN]: "maps2/town.json" } }));
+  writeFileSync(join(maps2, "town.json"), JSON.stringify({ sky: { file: "sky.glb" } }));
+  execFileSync(process.execPath, [join(REPO_ROOT, "tools", "make-map.mjs"), dir], { stdio: "pipe" });
+  return dir;
+}
 
 /** Everything up to and with the first frame that `ok` takes. */
 async function until(c: RawClient, ok: (f: Frame) => boolean): Promise<Frame[]> {
@@ -53,8 +71,9 @@ test("everything placed on a new map stands on ground that can be walked to from
     assert.ok(!core.maps[id], `${id} is an original map`);
     const gate = gateOf(Number(id));
     assert.ok(gate, `${map.name} has no gate in space-gates.json`);
-    const stands = await walkableFrom(map.name, map.donor, gate.arrive);
+    const stands = await walkableFrom(map.name, map.donor ?? join(made, "assets", "maps2", id, "terrain.bin"), gate.arrive);
     stands("the gate", ...gate.at);
+    for (const { rect: [x0, y0, x1, y1] } of map.gates) stands("the way out", (x0 + x1) / 2, (y0 + y1) / 2);
     for (const [npc, x, y] of map.npcs) {
       assert.ok(known(npcs, npc), `no NPC ${npc}`);
       stands(`NPC ${npc}`, x, y);
@@ -84,6 +103,7 @@ test("a bad entry in custom-maps.json stops the start and says where", async () 
   const bad: [object, RegExp][] = [
     [{ name: " " }, /map 60001\.name/],
     [{ donor: "40009" }, /\.donor must be an id/],
+    [{ donor: null }, /\.donor must be an id/],
     [{ rect: [0, 0, 10] }, /\.rect must be 4 numbers/],
     [{ rect: [190, 0, -70, 260] }, /\.rect must be \[left/],
     [{ size: [0, 5] }, /\.size must be above 0/],
@@ -175,13 +195,43 @@ test("the guide leads from Mioden through the gate to a monster that is only the
   assert.deepEqual([guide.place.map, guide.way.kind, guide.way.to, guide.way.price], [LEAGUE, "portal", LEAGUE, 0]);
 });
 
+test("a map without a donor is made from nothing: closed all around, with every file the client asks for", async () => {
+  const assets = join(made, "assets");
+  const layout = readJson(join(assets, "maps2", String(SUNMERE), "map.json"));
+  const { size: [cellsX, cellsY], gates: [out] } = customMaps[SUNMERE]!;
+  const land = await parseTerrain(readFileSync(join(assets, "maps2", String(SUNMERE), "terrain.bin")));
+  assert.deepEqual([land.cellsX, land.cellsY], [cellsX, cellsY]);
+  for (let i = 0; i < cellsX; i++) for (const [x, y] of [[i, 0], [i, cellsY - 1], [0, i], [cellsX - 1, i]] as const) assert.ok(!land.free(x, y), `one walks off at ${x},${y}`);
+  // The pond, and the ground beside it.
+  assert.ok(!land.free(100, 94) && land.middle(100, 94) < layout.water.levels[0] * CELL);
+  const chunks = Object.entries(layout.terrain.chunks) as [string, { file: string; min: number[]; max: number[] }][];
+  assert.equal(chunks.length, (cellsX / 32) * (cellsY / 32));
+  for (const { file } of [layout.water, ...chunks.map(([, c]) => c)]) {
+    const glb = readFileSync(join(assets, file));
+    assert.equal(glb.readUInt32LE(8), glb.length);
+    const { images } = JSON.parse(glb.toString("utf8", 20, 20 + glb.readUInt32LE(12)));
+    for (const { uri } of images) assert.ok(existsSync(join(assets, file, "..", uri)), `${file} wants ${uri}`);
+  }
+  assert.ok(existsSync(join(assets, layout.objects.instances)) && existsSync(join(made, "data", "world", "maps", `${SUNMERE}.webp`)));
+  const [key, chunk] = chunks[0]!;
+  assert.deepEqual([key, chunk.min[0], chunk.min[2], chunk.max[0], chunk.max[2]], ["0_0", 0, -32, 32, 0]);
+  // The mesh and the grid are the same ground.
+  const [x, height, z] = layout.start.pos;
+  assert.ok(Math.abs(land.heightAt(x * CELL, -z * CELL) / CELL - height) < 0.05);
+
+  const town = await walkableFrom("Mioden", MIODEN, gateOf(MIODEN).arrive);
+  town("the way out of the valley", ...out!.at);
+  const { rect } = core.maps[out!.to].gates.find(({ rect: [x0, y0, x1, y1] }: { rect: number[] }) => out!.at[0] >= x0! && out!.at[0] <= x1! && out!.at[1] >= y0! && out!.at[1] <= y1!) ?? {};
+  assert.equal(rect, undefined, "one is sent straight on");
+});
+
 test("the files of the map come from its donor, never over an original map", (t) => {
   const dir = mkdtempSync(join(tmpdir(), "laxelore-clone-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const maps2 = join(dir, "assets", "maps2");
   const pictures = join(dir, "data", "world", "maps");
   for (const d of [maps2, pictures]) mkdirSync(d, { recursive: true });
-  const donors = [...new Set(Object.values(customMaps).map((m) => m.donor))];
+  const donors = [...new Set(Object.values(customMaps).flatMap((m) => m.donor ?? []))];
   const all = (file: (id: number) => string) => Object.fromEntries(donors.map((id) => [id, file(id)]));
   const manifest = { maps: all((id) => `maps2/${id}.json`), terrain: all((id) => `maps2/${id}.ground`), solids: all((id) => `maps2/${id}.solid`) };
   writeFileSync(join(maps2, "manifest.merged.json"), JSON.stringify(manifest));

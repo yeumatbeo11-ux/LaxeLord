@@ -10,8 +10,8 @@ import { maps } from "./schema.js";
 /** A map the original game did not have (docs/NEW-MAP.md), in the shape core.json has for the others. Places in cells. */
 export interface CustomMap {
   name: string;
-  /** The original map whose ground, looks and picture tools/clone-map.mjs copies. */
-  donor: number;
+  /** The original map whose ground, looks and picture tools/clone-map.mjs copies; without one tools/make-map.mjs makes them. */
+  donor?: number;
   rect: [number, number, number, number];
   size: [number, number];
   npcs: [npcId: number, x: number, y: number][];
@@ -45,7 +45,7 @@ function checkMap(value: unknown, where: string): void {
   for (const k of Object.keys(value)) if (!FIELDS.includes(k)) throw new Error(`${where}: unknown field "${k}"`);
   const m = value as Record<string, unknown>;
   if (typeof m.name !== "string" || !m.name.trim() || m.name.length > MAX_NAME) throw new Error(`${where}.name must be a text of 1 to ${MAX_NAME} characters`);
-  wholeId(m.donor, `${where}.donor`);
+  if (m.donor !== undefined) wholeId(m.donor, `${where}.donor`);
   const [left = 0, top = 0, right = 0, bottom = 0] = numbers(m.rect, 4, `${where}.rect`);
   if (left >= right || top >= bottom) throw new Error(`${where}.rect must be [left, top, right, bottom]`);
   if (numbers(m.size, 2, `${where}.size`).some((n) => n <= 0)) throw new Error(`${where}.size must be above 0`);
@@ -95,7 +95,7 @@ export async function checkCustomMaps(db: Db, custom: Record<string, CustomMap> 
     const need = (ok: boolean, what: string): void => {
       if (!ok) throw new Error(`${FILE}: map ${id}: ${what} does not exist`);
     };
-    need(known.has(m.donor) && !custom[m.donor], `the original map ${m.donor}`);
+    if (m.donor !== undefined) need(known.has(m.donor) && !custom[m.donor], `the original map ${m.donor}`);
     for (const g of m.gates) need(known.has(g.to) || !!custom[g.to], `map ${g.to}`);
     for (const [npc] of m.npcs) need(npcs.has(npc), `NPC ${npc}`);
     for (const monster of Object.keys(m.spawns)) need(monsters.has(Number(monster)) || customMonsters.has(Number(monster)), `monster ${monster}`);

@@ -117,7 +117,7 @@ export function createAssetStore(options: AssetStoreOptions): AssetStore {
         loadCustomMaps(),
       ]);
       const read = new AssetManifest(json);
-      for (const [id, { donor }] of Object.entries(customMaps)) read.addClone(Number(id), donor);
+      for (const [id, { donor }] of Object.entries(customMaps)) read.addCustom(Number(id), donor);
       state = { manifest: read, actors: new ActorLibrary(read, { acquire, warn }), sizes: readSizes(sizes) };
       progress?.(1, 1);
     },
