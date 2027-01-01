@@ -269,7 +269,13 @@ export class Controls {
     };
     let next = step();
     if (next === "next") {
-      if (!sim.attacked && host?.autoLoot()) return;
+      // Before the next monster, even while one strikes already.
+      if (host?.autoLoot()) return;
+      // The server drops things a moment after the death: one more look before the next monster.
+      if (this.tried !== null && (host?.auto.loot.on || this.prey) && !sim.entity(this.tried)?.alive) {
+        this.tried = null;
+        return;
+      }
       this.selectNearest({ passOver: (id) => this.passes(id), ...(host && { within: ATTACK_WITHIN[host.auto.range] }) });
       next = step();
     }

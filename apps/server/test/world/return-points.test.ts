@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import type { Frame } from "@laxelore/protocol/framing.js";
 import { ClientMessage } from "@laxelore/protocol/ids.js";
 import { Reader } from "@laxelore/protocol/reader.js";
-import { decodeGateNews } from "@laxelore/protocol/space-gate.js";
+import { decodeGateNews, encodeGateTravel } from "@laxelore/protocol/space-gate.js";
 import { ProcessRequest, encodeProcessRequest } from "@laxelore/protocol/wire.js";
 import { startTestServer, type TestServer } from "../helpers.js";
 import { limitsUsed } from "../../src/core/rate.js";
@@ -142,6 +142,25 @@ test("travel is free and leads to the place of that map, also where no Space-Tim
   follow(await ask(p.c, loaded()));
   assert.deepEqual([maps(), p.s.char!.money], [ids(STORM, ELF, GHOST, MIODEN), money]);
   assert.deepEqual(warps(await travel(3)), [[MIODEN, 445, 355]]);
+});
+
+test("the map window leads to our own maps free and from anywhere, with the level of their gate; to others only a gate does", async () => {
+  await visit(STORM);
+  const { money, level } = p.s.char!;
+  const go = async (map: number): Promise<unknown[]> => {
+    const out = follow(await ask(p.c, encodeGateTravel(map)));
+    return [why(out), warps(out)];
+  };
+  assert.deepEqual(await go(TWILIGHT), [["far"], []]);
+  assert.deepEqual(await go(60027), [["level"], []]);
+  const { hp } = p.s.char!;
+  combatOf(server.app.ctx).setVitals(p.s, 0, 0);
+  assert.deepEqual(await go(60027), [["dead"], []]);
+  combatOf(server.app.ctx).setVitals(p.s, hp, 0);
+  p.s.char!.level = 145;
+  assert.deepEqual(await go(60027), [[], [[60027, 39, 84]]]);
+  p.s.char!.level = level;
+  assert.equal(p.s.char!.money, money);
 });
 
 test("no travel to an empty slot, when dead, in a trade or duel, from a private copy, or too often", async () => {

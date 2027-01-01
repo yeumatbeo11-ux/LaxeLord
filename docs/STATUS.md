@@ -14,6 +14,15 @@ first when starting or resuming; it is the source of truth after compaction.
   (Playwright's own Chromium is not installed).
 - An intermittent native V8 crash (Node 24.24.0) can fail one test file; rerun.
 
+## Auto-loot, custom map list, class promotion (2027-01-01, uncommitted)
+
+- AUTO loots before the next monster; loot on by default.
+- Map window Region tab lists all custom maps with free Travel (level gated).
+- Automatic promotion at 20 and 30 (`protocol/src/promotion.ts`). Row 4 needs
+  level 30 via `SECOND_PROMOTION_SKILLS` (data only asks for 20).
+- Only typecheck run (owner verifies in play); new and updated tests not run.
+- Return points (last 9 maps) committed in `62c5f3b`.
+
 ## Quest teleport and drop rate x10 (2027-01-01)
 
 - "Go" teleports to a far quest target, free (`game/npc/quest-travel.ts`).

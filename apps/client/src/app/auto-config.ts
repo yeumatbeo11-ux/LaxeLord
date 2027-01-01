@@ -25,10 +25,13 @@ const STORAGE_KEY = "laxelore.auto";
 /** Written before there were settings: character -> marked slots of the quick bars. Only read. */
 const MARKS_KEY = "laxelore.autoskill";
 
+/** Saves without it are from when looting was off unless switched on. */
+const VERSION = 2;
+
 const defaults = (): AutoConfig => ({
   actives: [],
   buffs: {},
-  loot: { on: false, what: "all", within: "normal" },
+  loot: { on: true, what: "all", within: "normal" },
   potions: { hp: 0, mp: 0 },
   range: "far",
 });
@@ -42,15 +45,17 @@ const percent = (v: unknown): number => (typeof v === "number" && v > 0 ? Math.m
 const oneOf = <T extends string>(v: unknown, all: readonly T[], or: T): T => all.find((each) => each === v) ?? or;
 
 export function parseAutoConfig(saved: unknown): AutoConfig {
-  const { actives, buffs, loot, potions, range } = object(saved);
+  const { actives, buffs, loot, potions, range, version } = object(saved);
   const { on, what, within } = object(loot);
   const { hp, mp } = object(potions);
   const distances = Object.keys(LOOT_WITHIN) as Distance[];
   const usual = defaults();
+  // An old save does not tell "switched off" from "never touched": with the rest as it came, it counts as never touched.
+  const untouched = version === undefined && what === usual.loot.what && within === usual.loot.within;
   return {
     actives: Array.isArray(actives) ? [...new Set(actives.filter(isId))] : [],
     buffs: Object.fromEntries(Object.entries(object(buffs)).flatMap(([id, n]) => (isId(Number(id)) ? [[id, buffSeconds(n)]] : []))),
-    loot: { on: on === true, what: oneOf(what, LOOT_WHAT, usual.loot.what), within: oneOf(within, distances, usual.loot.within) },
+    loot: { on: on !== false || untouched, what: oneOf(what, LOOT_WHAT, usual.loot.what), within: oneOf(within, distances, usual.loot.within) },
     potions: { hp: percent(hp), mp: percent(mp) },
     range: oneOf(range, distances, usual.range),
   };
@@ -92,7 +97,7 @@ export function saveAutoConfig(charId: number): void {
   const config = loaded.get(charId);
   if (!config) return;
   try {
-    storage()?.setItem(STORAGE_KEY, JSON.stringify({ ...read(STORAGE_KEY), [charId]: config }));
+    storage()?.setItem(STORAGE_KEY, JSON.stringify({ ...read(STORAGE_KEY), [charId]: { ...config, version: VERSION } }));
   } catch {
   }
 }

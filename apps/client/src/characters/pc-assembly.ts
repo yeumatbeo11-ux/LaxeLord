@@ -147,7 +147,7 @@ export function assemble(index: PcIndex, look: PlayerLook): Assembly {
   };
   const slots = new Map<string, PcFile>();
   for (const slot of ["body", "gloves", "boots"]) slots.set(slot, pick(body.bare, slot, slot));
-  const cape = classId <= 16 ? body.capes[String(classSlot(classId))] : undefined;
+  const cape = body.capes[String(classSlot(classId))];
   if (cape) slots.set("cape", cape);
   look.equip.forEach((id, slot) => {
     const entry = id ? index.items[String(id)] : undefined;

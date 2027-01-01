@@ -1452,7 +1452,7 @@ export class Host {
     // Everything done and the way back not planned yet: nothing more to fight.
     return quest ? (questPrey(model, quest) ?? { monsters: [], items: [] }) : null;
   }
-  /** Auto loot stays around the place where auto attack began, or to which the player walked since. */
+  /** Auto loot looks around the place where the last fight ended; null once the player walks somewhere. */
   #lootFrom: Point | null = null;
   /** Auto attack fetches something: no sign that the player ends auto-run. */
   #autoPicks = false;
@@ -1465,9 +1465,9 @@ export class Host {
     if (!(loot.on || needed.length) || !me || !this.#shown || this.#dead || this.#modal || this.busy || this.#castBar.running) return false;
     if (this.#picking) return true;
     const { store } = this.items;
-    this.#lootFrom ??= { x: me.x, y: me.y };
+    this.#lootFrom = { x: me.x, y: me.y };
     const ground = (store.ground() as GroundItem[])
-      .filter((g) => !this.#skipped.has(g.objectId))
+      .filter((g) => !g.laid && !this.#skipped.has(g.objectId))
       .map((g) => {
         const info = store.tables.item(g.itemId);
         return { ...g, quest: info !== undefined && isQuestItem(info), needed: needed.includes(g.itemId) };

@@ -5,7 +5,7 @@ import { socialText } from "../social-strings.js";
 import { TileReadout } from "./clock.js";
 import type { WorldContext } from "./context.js";
 import type { NpcDef } from "./data.js";
-import { LAST_ORIGINAL_MAP, REGION_LANDS, closedGateMarks, closedGateName, closedGates, createRegionMap } from "./gates-region.js";
+import { LAST_ORIGINAL_MAP, REGION_LANDS, closedGateMarks, closedGateName, closedGates, createRegionMap, levelText } from "./gates-region.js";
 import type { RegionState } from "./gates-region.js";
 import { ARROW_PICTURE, npcIconColumn } from "./minimap.js";
 import { bookIcon } from "./rich-text.js";
@@ -15,7 +15,7 @@ import type { QuestDef } from "./data.js";
 
 type MapContext = Pick<
   WorldContext,
-  "model" | "act" | "me" | "guiding" | "marks" | "party" | "marketArea" | "hour" | "walkable" | "hasMap" | "mapPicture"
+  "model" | "act" | "me" | "guiding" | "marks" | "party" | "marketArea" | "hour" | "walkable" | "hasMap" | "gates" | "mapPicture"
 >;
 
 export function landsMap(
@@ -452,7 +452,7 @@ export class MapWindow {
   }
 
   world(): HTMLElement {
-    const { model } = this.c;
+    const { model, act } = this.c;
     const pick = (mapId: number): void => {
       this.shown = mapId;
       this.tab = "area";
@@ -460,7 +460,18 @@ export class MapWindow {
       this.picked = 0;
       this.render();
     };
-    const far = [4e4, 40009, 40010, 40011, 40005, 50001, 50002, 50003, 50004].filter((mapId) => model.data.map(mapId)).concat(model.data.mapIds.filter((mapId) => mapId > LAST_ORIGINAL_MAP));
+    const far = [4e4, 40009, 40010, 40011, 40005, 50001, 50002, 50003, 50004].filter((mapId) => model.data.map(mapId));
+    const own = model.data.mapIds.filter((mapId) => mapId > LAST_ORIGINAL_MAP);
+    const choice = (mapId: number, note?: string): HTMLButtonElement =>
+      el(
+        "button",
+        "lw-choice",
+        { type: "button", onclick: () => pick(mapId), attrs: { "aria-current": String(mapId === model.mapId) } },
+        el("i", "lw-service is-travel"),
+        el("span", "", {}, model.mapName(mapId)),
+        note && el("small", "", {}, note),
+        ...landMarks(this.c, mapId),
+      );
     return el(
       "div",
       "lw-world",
@@ -472,16 +483,22 @@ export class MapWindow {
         {},
         this.mateBox(),
         el("p", "lw-count", {}, worldText("captains")),
-        ...far.map((mapId) =>
-          el(
-            "button",
-            "lw-choice",
-            { type: "button", onclick: () => pick(mapId), attrs: { "aria-current": String(mapId === model.mapId) } },
-            el("i", "lw-service is-travel"),
-            el("span", "", {}, model.mapName(mapId)),
-            ...landMarks(this.c, mapId),
-          ),
-        ),
+        ...far.map((mapId) => choice(mapId)),
+        ...own.map((mapId) => {
+          const closed = !this.c.hasMap(mapId);
+          return el(
+            "div",
+            "lw-own",
+            {},
+            choice(mapId, levelText(this.c.gates()?.on(mapId)?.minLevel ?? 1)),
+            el(
+              "button",
+              "lw-small",
+              { type: "button", onclick: () => act.toOwnMap(mapId), disabled: closed, ...(closed && { title: worldText("notInWeb") }) },
+              worldText("travel"),
+            ),
+          );
+        }),
       ),
     );
   }

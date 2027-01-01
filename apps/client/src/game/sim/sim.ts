@@ -371,10 +371,6 @@ export class Sim {
   }
 
   /** A living monster struck the player a moment ago. */
-  get attacked(): boolean {
-    return this.all.some((e) => this.struckBy(e));
-  }
-
   struckBy(e: Entity): boolean {
     return e.kind === "monster" && e.alive && e.fights === this.me?.state.id && this.timeMs - e.foughtMs < FIGHT_MEMORY_MS;
   }

@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import type { Frame } from "@laxelore/protocol/framing.js";
 import { encodeGateNews, isFreeWay, isOpenWay, type GateNews, type GatesState, type SpaceGate } from "@laxelore/protocol/space-gate.js";
 import type { ServerContext } from "../../core/context.js";
+import { withinLimit, type Limit } from "../../core/rate.js";
 import type { GameSession } from "../../core/session.js";
 import { customMaps, lacksFiles } from "./custom-maps.js";
 import { maps } from "./schema.js";
@@ -25,6 +26,7 @@ for (const g of spaceGateData.gates) g.name = customMaps[g.map]?.name ?? g.name;
 export const RANGE_SLACK = 1;
 /** In world units: who gets farther than this from where the journey began has moved. */
 const STILL = CELL;
+const TRAVELS: Limit = { burst: 3, everyMs: 5_000 };
 
 /** Why a gate cannot be used, or undefined. `rect` is that of its map, null when unknown. */
 export function gateFault(g: SpaceGate, known: Map<number, number[] | null>): string | undefined {
@@ -115,7 +117,13 @@ export class SpaceGates {
     const now = this.w.now();
     const at = v.player.at(now);
     const gate = state.gates.find((g) => g.map === from);
-    if (!gate || far(at, { x: gate.at[0] * CELL, y: gate.at[1] * CELL }) > (state.range! + RANGE_SLACK) * CELL) return refuse("far");
+    if (!gate || far(at, { x: gate.at[0] * CELL, y: gate.at[1] * CELL }) > (state.range! + RANGE_SLACK) * CELL) {
+      // With no gate at hand, the same message with the id of one of our own maps (custom-maps.json) is the Travel button
+      // of the map window: at once and free, to where the gate of that map lets people out. All other maps need the gate.
+      if (!customMaps[target]) return refuse("far");
+      const why = !to ? "closed" : !withinLimit(s, "map.travel", TRAVELS) ? "wait" : await this.take(s, target, middle(to.arrive));
+      return why ? refuse(why) : undefined;
+    }
     if (target === from) return refuse("here");
     if (!to || !there) return refuse("closed");
     const price = isFreeWay(state, from, target) ? 0 : to.price;

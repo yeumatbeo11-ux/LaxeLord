@@ -1,4 +1,5 @@
 import type { Frame } from "@laxelore/protocol/framing.js";
+import { encodePromote, promotedClass } from "@laxelore/protocol/promotion.js";
 import { rated } from "../../config.js";
 import type { ServerContext } from "../../core/context.js";
 import type { GameSession } from "../../core/session.js";
@@ -568,6 +569,7 @@ export class CombatService {
     if (!c || amount <= 0) return;
     // In the save queue: a quest reward being committed would otherwise overwrite this exp.
     // Nothing is awaited before it, so the save of a player who leaves now comes later and has the exp.
+    const wasClass = c.classId;
     const leveled = await this.ctx.saves.run(c.id, async () => {
       const data = await this.data();
       c.exp = Math.min(MAX_EXP, c.exp + amount);
@@ -578,6 +580,7 @@ export class CombatService {
         c.statPoints += 5;
         c.skillPoints += 1;
       }
+      c.classId = promotedClass(c.classId, c.level);
       // Who died meanwhile stays dead: with HP it could not revive.
       if (c.level !== was && c.hp > 0) {
         const { maxHp, maxMp } = this.ctx.rules.deriveStats(c);
@@ -589,12 +592,13 @@ export class CombatService {
     const d = this.ctx.rules.deriveStats(c);
     this.ctx.saves.saveSoon(c);
     const p = this.w.playerOf(s);
-    if (p) Object.assign(p.look, { level: c.level, hp: c.hp, mp: c.mp, maxHp: d.maxHp, maxMp: d.maxMp });
+    if (p) Object.assign(p.look, { classId: c.classId, level: c.level, hp: c.hp, mp: c.mp, maxHp: d.maxHp, maxMp: d.maxMp });
     const frames: Frame[] = [
       levelFrame(c.id, c.level, { exp: c.exp, statPoints: c.statPoints }),
       charUiFrame(c, d, await weightOf(this.ctx, c.id)),
       hpMp(c.id, c.hp, c.mp, d.maxHp, d.maxMp),
       skillBookFrame(c.id, c.skills, c.skillPoints),
+      ...(c.classId !== wasClass ? [encodePromote(c.id, c.classId)] : []),
     ];
     s.sendAll(frames);
     if (p) this.w.emit(p, [levelFrame(c.id, c.level), hpMp(c.id, c.hp, c.mp, d.maxHp, d.maxMp)], { except: s });

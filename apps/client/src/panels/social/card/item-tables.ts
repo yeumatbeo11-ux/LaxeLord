@@ -1,3 +1,4 @@
+import { skillCharLevel } from "@laxelore/protocol/promotion.js";
 import { dataText, fetchTexts } from "../../../i18n/i18n.js";
 import { itemText } from "./texts.js";
 import type {
@@ -131,7 +132,7 @@ export class ItemTables {
           hp,
           mp,
           points,
-          charLevel,
+          charLevel: skillCharLevel(baseId, charLevel),
           before,
           jobMask,
           effects: effects.map(parseEffect),

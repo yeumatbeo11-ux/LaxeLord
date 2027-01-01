@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { autoConfig, moveSkill, parseAutoConfig, saveAutoConfig, skillUse, toggleSkill, wantedLoot } from "../../../client/src/app/auto-config.js";
 
-const UNSET = { actives: [], buffs: {}, loot: { on: false, what: "all", within: "normal" }, potions: { hp: 0, mp: 0 }, range: "far" };
+const UNSET = { actives: [], buffs: {}, loot: { on: true, what: "all", within: "normal" }, potions: { hp: 0, mp: 0 }, range: "far" };
 
 function withStorage(saved: Record<string, string>, run: (saved: Record<string, string>) => void): void {
   const was = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
@@ -18,11 +18,11 @@ function withStorage(saved: Record<string, string>, run: (saved: Record<string, 
   }
 }
 
-test("whatever is saved, the settings are sound; nothing saved leaves everything off", () => {
+test("whatever is saved, the settings are sound; nothing saved leaves all but looting off", () => {
   for (const saved of [undefined, null, 5, "x", [], { actives: 3, buffs: [], loot: 1, potions: null, range: "moon" }]) assert.deepEqual(parseAutoConfig(saved), UNSET);
   assert.deepEqual(
     parseAutoConfig({ actives: [7, 7, -1, "8", 9.5, 9], buffs: { 3: 1, 4: 1e9, 5: "x", y: 20 }, loot: { on: 1, what: "gold", within: "near" }, potions: { hp: 500, mp: -3 }, range: "near" }),
-    { actives: [7, 9], buffs: { 3: 5, 4: 3600, 5: 60 }, loot: { on: false, what: "gold", within: "near" }, potions: { hp: 95, mp: 0 }, range: "near" },
+    { actives: [7, 9], buffs: { 3: 5, 4: 3600, 5: 60 }, loot: { on: true, what: "gold", within: "near" }, potions: { hp: 95, mp: 0 }, range: "near" },
   );
 });
 
@@ -36,6 +36,16 @@ test("marks from before the settings become skills once, when the bar is known, 
     assert.deepEqual(JSON.parse(saved["laxelore.auto"]!)[51].actives, [200, 212]);
     assert.deepEqual(autoConfig(52, byslot), UNSET);
     assert.equal(saved["laxelore.autoskill"], marks);
+  });
+});
+
+test("looting is on for saves from when it was off by default, but stays off where the player switched it off", () => {
+  const saved = (loot: object, version?: number): boolean => parseAutoConfig({ loot: { on: false, what: "all", within: "normal", ...loot }, version }).loot.on;
+  assert.deepEqual([saved({}), saved({ what: "gold" }), saved({ within: "far" }), saved({}, 2)], [true, false, false, false]);
+  withStorage({}, (store) => {
+    autoConfig(63, () => []).loot.on = false;
+    saveAutoConfig(63);
+    assert.equal(parseAutoConfig(JSON.parse(store["laxelore.auto"]!)[63]).loot.on, false);
   });
 });
 

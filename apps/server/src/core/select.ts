@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import { ClientMessage, OPEN_TEXT } from "@laxelore/protocol/ids.js";
+import { promotedClass } from "@laxelore/protocol/promotion.js";
 import { decodeDeleteCharacter } from "@laxelore/protocol/wire.js";
 import type { ServerContext } from "./context.js";
 import type { GameSession } from "./session.js";
@@ -166,6 +167,8 @@ export function registerSelect(ctx: ServerContext): void {
         console.warn(`[select] ${char.name} (${char.id}) was on map ${char.mapId}, which does not exist: moved to the start on map ${pos.mapId}`);
         Object.assign(char, pos);
       }
+      // For who passed the level before there were promotions.
+      char.classId = promotedClass(char.classId, char.level);
       s.char = char;
       s.phase = "loading";
       s.send(userLoginPos(char.mapId, char.x, char.y));

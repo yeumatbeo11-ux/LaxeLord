@@ -32,6 +32,7 @@ export const closedGateMarks = (mapId: number): { x: number; y: number; label: s
     .map((gate) => ({ x: gate.at[0], y: -gate.at[2], label: `${closedGateName(gate)}\n${gateText("locked")}` }));
 
 export const lockedText = (): string => gateText("locked");
+export const levelText = (level: number): string => gateText("minLevel", { level });
 
 /** Maps without one, as most of our own, are only in the list beside the picture: it has no room for the names of all. */
 const REGION_SPOTS: Record<number, [number, number]> = {

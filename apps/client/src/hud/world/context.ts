@@ -109,13 +109,15 @@ export interface WorldActions {
   reset(kind: string): void;
   travel(from: number, to: number): void;
   warpToPoint(slot: number): void;
+  /** To one of our own maps, at once and free. */
+  toOwnMap(mapId: number): void;
   defaultPoint(slot: number): void;
   wayBack(): void;
   leave(): void;
 }
 
 export interface GateWays {
-  on(mapId: number): { at?: [number, number]; arrive?: [number, number] } | null | undefined;
+  on(mapId: number): { at?: [number, number]; arrive?: [number, number]; minLevel?: number } | null | undefined;
   ways(mapId: number, self: WorldModel["self"]): { gate: { map: number }; price: number; closed: unknown }[];
 }
 
@@ -134,6 +136,7 @@ export interface WorldContext {
   monsterLevel(templateId: number): number | undefined;
   itemIcon(itemId: number): ItemIcon | null;
   hasMap(mapId: number): boolean;
+  gates(): GateWays | null | undefined;
   mapPicture(mapId: number): string;
   texts(): Promise<WorldTexts>;
 }

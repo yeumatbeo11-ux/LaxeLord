@@ -1,4 +1,5 @@
 import { and, asc, eq } from "drizzle-orm";
+import { baseClass } from "@laxelore/protocol/promotion.js";
 import type { TextCodec } from "@laxelore/protocol/text-codec.js";
 import type { Db } from "../db/client.js";
 import { mapNpcs } from "../game/world/schema.js";
@@ -50,7 +51,7 @@ export async function startPosition(db: Db, classId: number): Promise<{ mapId: n
   const [quest] = await db
     .select({ npc: questTemplates.startNpc })
     .from(questTemplates)
-    .where(and(eq(questTemplates.classId, classId), eq(questTemplates.level, 0)))
+    .where(and(eq(questTemplates.classId, baseClass(classId)), eq(questTemplates.level, 0)))
     .orderBy(asc(questTemplates.id))
     .limit(1);
   if (quest?.npc) {

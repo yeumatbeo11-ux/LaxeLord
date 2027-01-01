@@ -1,6 +1,7 @@
 import { addToMaps, loadCustomMaps, loadMapAdditions } from "../../data/game-data.js";
 import { fetchTexts, pair } from "../../i18n/i18n.js";
 import { encodeQuestGo } from "@laxelore/protocol/quest-go.js";
+import { encodeGateTravel } from "@laxelore/protocol/space-gate.js";
 import { encodeMove } from "@laxelore/protocol/wire.js";
 import type {
   Bearing,
@@ -299,6 +300,10 @@ export function createWorld(options: WorldOptions): World {
       if (options.stays?.()) return;
       send(warpToPointMessage(model.self.charId, slot));
     },
+    toOwnMap: (mapId) => {
+      if (options.stays?.()) return;
+      send(encodeGateTravel(mapId));
+    },
     defaultPoint: (slot) => send(defaultPointMessage(model.self.charId, slot)),
     wayBack: function () {
       const target = wayBackTarget();
@@ -552,6 +557,7 @@ export function createWorld(options: WorldOptions): World {
           monsterLevel: (templateId) => options.monsterLevel?.(templateId),
           itemIcon,
           hasMap,
+          gates: () => options.gates?.(),
           mapPicture: (mapId) => `${base}maps/${mapId}.webp`,
           texts: () =>
             (texts ??= fetchJson<WorldTexts>(`${base}texts.json`)

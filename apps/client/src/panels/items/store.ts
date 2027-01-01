@@ -69,6 +69,8 @@ import { Teachers } from "./teachers.js";
 
 const SORT_WAIT_MS = 3e3;
 const WARP_SAME_MAP = 2;
+/** How long the answer to a drop is waited for. */
+const LAY_MS = 3_000;
 /** After this long anybody may take what lies there: OWNER_MS in the server's game/items/index.ts. */
 const OWNER_MS = 30_000;
 /** A timer may fire a little before its time. */
@@ -132,6 +134,8 @@ export interface GroundItem extends MapItem {
   mine: boolean;
   dropModel: number;
   fresh: boolean;
+  /** The player put it down: auto attack does not take it back. */
+  laid: boolean;
 }
 
 export type StoreEvent =
@@ -181,7 +185,9 @@ export class ItemStore {
     () => this.position(),
   );
   /** `since`: first seen. What already lay there is older, so the server may free it sooner than shown here. */
-  #ground = new Map<number, MapItem & { since: number }>();
+  #ground = new Map<number, MapItem & { since: number; laid: boolean }>();
+  /** What the player asked to put down last; the server does not say which thing on the ground it became. */
+  #laying = { itemId: 0, until: 0 };
   #fresh = new Set<number>();
   #npcs = new Map<number, NpcHere>();
   #sold = new Map<number, Sold[]>();
@@ -316,8 +322,11 @@ export class ItemStore {
       case ItemMessage.mapItemLies:
       case ItemMessage.mapItemOwner: {
         const item = decodeMapItem(r);
-        const since = this.#ground.get(item.objectId)?.since ?? this.#now();
-        this.#ground.set(item.objectId, { ...item, since });
+        const known = this.#ground.get(item.objectId);
+        const since = known?.since ?? this.#now();
+        const laid = known?.laid ?? (item.ownerId === this.charId && item.itemId === this.#laying.itemId && since < this.#laying.until);
+        if (laid && !known) this.#laying.until = 0;
+        this.#ground.set(item.objectId, { ...item, since, laid });
         if (!this.mayPickUp({ ...item, since })) setTimeout(() => this.#emit({ t: "ground" }), OWNER_MS + TIMER_SLACK_MS);
         if (frame.id === ItemMessage.mapItemDrops) this.#fresh.add(item.objectId);
         return this.#emit({ t: "ground" });
@@ -675,6 +684,7 @@ export class ItemStore {
     const item = this.bag[slot];
     if (!item) return false;
     const ground: ItemSlot = { owner: this.charId, container: Container.ground, slot: 0, item: null };
+    this.#laying = { itemId: item.id, until: this.#now() + LAY_MS };
     return this.#send(
       encodeMoveItem(
         this.charId,
@@ -685,9 +695,9 @@ export class ItemStore {
   }
 
   dropMoney(amount: number): boolean {
-    return amount <= 0 || amount > (this.stats?.money ?? 0)
-      ? this.#refuse(itemErrorText(703))
-      : this.#send(encodeMoveMoney(this.charId, MoneyMove.drop, amount));
+    if (amount <= 0 || amount > (this.stats?.money ?? 0)) return this.#refuse(itemErrorText(703));
+    this.#laying = { itemId: GOLD_ITEM_ID, until: this.#now() + LAY_MS };
+    return this.#send(encodeMoveMoney(this.charId, MoneyMove.drop, amount));
   }
 
   pickUp(objectId: number): boolean {

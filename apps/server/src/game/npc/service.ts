@@ -1,4 +1,5 @@
 import type { Frame } from "@laxelore/protocol/framing.js";
+import { encodePromote, promotedClass } from "@laxelore/protocol/promotion.js";
 import type { ItemSlot } from "@laxelore/protocol/item-codec.js";
 import type { ServerContext } from "../../core/context.js";
 import type { CharacterTx } from "../../core/saves.js";
@@ -130,17 +131,22 @@ export class NpcService {
     const next = data.levelFor(c.exp);
     if (next <= c.level) return out;
     const gained = next - c.level;
+    const wasClass = c.classId;
     c.level = next;
+    c.classId = promotedClass(c.classId, next);
     c.statPoints += STAT_POINTS_PER_LEVEL * gained;
     c.skillPoints += SKILL_POINTS_PER_LEVEL * gained;
     const d = this.ctx.rules.deriveStats(c);
     const healed = c.hp > 0 ? { ...c, hp: d.maxHp, mp: d.maxMp } : c;
     out.push(level(c.id, c.level, c.exp, c.statPoints), await this.charUi({ ...op, c: healed }), skillBook(c.id, c.skills, c.skillPoints));
+    if (c.classId !== wasClass) out.push(encodePromote(c.id, c.classId));
     op.onCommit(() => {
       // Healed on the live row, not the draft: who died meanwhile stays dead, with HP it could not revive.
       if (s.char && s.char.hp > 0) combatOf(this.ctx).setVitals(s, d.maxHp, d.maxMp, false);
       const me = this.world.playerOf(s);
-      if (me) this.world.emit(me, level(c.id, c.level));
+      if (!me) return;
+      Object.assign(me.look, { classId: c.classId, level: c.level });
+      this.world.emit(me, level(c.id, c.level));
     });
     return out;
   }

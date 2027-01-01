@@ -1,5 +1,6 @@
 export const ServerMessage = {
   Logout: 1202,
+  UpdatePromote: 9432,
   KeyNotice: 11000,
   LogIn: 11001,
   WorldList: 11002,

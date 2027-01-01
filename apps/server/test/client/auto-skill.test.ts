@@ -27,7 +27,6 @@ function fighting(target: { kind: string; alive: boolean; templateId?: number } 
       known: (_me: unknown, code: number) => ({ code, target: TARGETS[code], costMp: 5 }),
       wields: () => true,
       get idle() { return state.idle; },
-      get attacked() { return state.attacked; },
       get mayCast() { return state.mayCast; },
       get swinging() { return state.swinging; },
       reaches: () => true,
@@ -135,13 +134,23 @@ test("a cure is cast only against what it cures, and then without waiting for it
   assert.deepEqual(casts, [PURIFY, PURIFY]);
 });
 
-test("loot comes before the next monster, but not while one strikes the player", () => {
-  for (const [attacked, picks] of [[false, []], [true, ["selectNearest"]]] as const) {
-    const { controls, intents, state } = fighting({ kind: "monster", alive: false });
-    Object.assign(state, { idle: true, loot: true, attacked });
+test("loot comes before the next monster, also while one strikes the player, and after a kill it is waited for once", () => {
+  for (const attacked of [false, true]) {
+    const target = { kind: "monster", alive: true };
+    const { controls, intents, state } = fighting(target, {});
+    Object.assign(state, { idle: true, attacked });
+    const at = performance.now();
     controls.autoAttack(true);
-    controls.fight(performance.now());
-    assert.deepEqual(intents, picks);
+    controls.fight(at);
+    target.alive = false;
+    controls.fight(at + LOOK_EVERY_MS);
+    assert.deepEqual(intents, ["attack"], "the drops may still come");
+    state.loot = true;
+    controls.fight(at + 2 * LOOK_EVERY_MS);
+    assert.deepEqual(intents, ["attack"]);
+    state.loot = false;
+    controls.fight(at + 3 * LOOK_EVERY_MS);
+    assert.deepEqual(intents, ["attack", "selectNearest"]);
   }
 });
 

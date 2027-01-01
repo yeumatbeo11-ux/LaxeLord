@@ -1,4 +1,5 @@
 import { asc } from "drizzle-orm";
+import { skillCharLevel } from "@laxelore/protocol/promotion.js";
 import type { Db } from "../../db/client.js";
 import { expLevels } from "../combat/schema.js";
 import { danvianQuests } from "./bounty-data.js";
@@ -113,7 +114,7 @@ export class NpcData {
     }
     for (const q of danvianQuests()) d.quests.set(q.id, q);
     for (const i of items) d.items.set(i.id, i);
-    for (const s of skills) d.skills.set(s.code, s);
+    for (const s of skills) d.skills.set(s.code, { ...s, charLevel: skillCharLevel(s.baseId, s.charLevel) });
     d.exp = exp.map((e) => e.exp);
     return d;
   }

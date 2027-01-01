@@ -1,3 +1,4 @@
+import { decodePromote } from "@laxelore/protocol/promotion.js";
 import { Reader } from "@laxelore/protocol/reader.js";
 import { Writer } from "@laxelore/protocol/writer.js";
 import {
@@ -169,7 +170,7 @@ export function decodeWorldMessage(packet: { id: number; body: Uint8Array }): Wo
         arg: r.u32(92),
       };
     case WorldOpcode.updatePromote:
-      return { t: "promote", classId: r.u16(4), objectId: r.u32(6) };
+      return { t: "promote", ...decodePromote(r) };
     case WorldOpcode.updateCharUi: {
       const { classId, level, money } = decodeStats(r);
       return { t: "charUi", classId, level, money };
