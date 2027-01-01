@@ -260,14 +260,17 @@ export class GroundObject extends MapObject {
   readonly droppedAt: number;
   /** Set while someone's pick-up is being written, so nobody else gets the same item. */
   claimed = false;
+  /** What a player dropped with more to it than id and count: enhancement, wear, options. */
+  readonly item: Item | undefined;
 
-  constructor(id: number, itemId: number, count: number, at: XY, ownerId: number, now: number, partyId = 0) {
+  constructor(id: number, itemId: number, count: number, at: XY, ownerId: number, now: number, partyId = 0, item?: Item) {
     super(id, at);
     this.itemId = itemId;
     this.count = count;
     this.ownerId = ownerId;
     this.partyId = partyId;
     this.droppedAt = now;
+    this.item = item;
   }
 
   create(_present: boolean, now: number): Frame {

@@ -2,7 +2,7 @@ import { decodeItemUpdate, ItemMessage } from "@laxelore/protocol/item-codec.js"
 import type { ServerContext } from "../../core/context.js";
 import { combatOf } from "../combat/service.js";
 import { Box } from "../npc/bag.js";
-import { enhance, layDown, takeBack } from "./enhance.js";
+import { clearAnvil, enhance, layDown, takeBack } from "./enhance.js";
 import { gatherersOf } from "./gather.js";
 import { craft, learn } from "./service.js";
 import { ANVIL, CANCEL_GATHER, CraftMessage, ENHANCE_LAID, oddsFrame } from "./wire.js";
@@ -16,6 +16,7 @@ export function register(ctx: ServerContext): void {
 
   ctx.onEnterWorld((s) => s.send(oddsFrame()));
   ctx.onLeaveWorld((s) => gatherers.leave(s));
+  ctx.onLeaveWorld(clearAnvil);
   ctx.onTick((_dt, now) => gatherers.tick(now));
   combatOf(ctx).onAct.push((s) => gatherers.stop(s));
 

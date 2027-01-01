@@ -1,5 +1,5 @@
 import { Writer } from "./writer.js";
-import { decodeMyCharacter, decodeNpc, decodeQuickSlot, decodeStats, type QuickSlot, type Stats } from "./wire.js";
+import { bagSlotsIn, decodeMyCharacter, decodeNpc, decodeQuickSlot, decodeStats, type QuickSlot, type Stats } from "./wire.js";
 import type { Reader, Vec3 } from "./reader.js";
 import type { Frame } from "./framing.js";
 
@@ -126,7 +126,7 @@ export const decodeCharacterStats = (r: Reader): Stats & { tendency: number } =>
 
 export const decodeInventory = (r: Reader): { weight: number; items: (Item | null)[] } => ({
   weight: r.i32(20),
-  items: r.list(24, 60, ITEM_STRIDE, (t) => readItem(r, t)),
+  items: r.list(24, bagSlotsIn(r), ITEM_STRIDE, (t) => readItem(r, t)),
 });
 
 export const decodeStorage = (r: Reader): { money: number; items: (Item | null)[] } => ({

@@ -13,6 +13,7 @@ import {
   encodeLogin,
   encodeProcessRequest,
   encodeSelectCharacter,
+  BAG_SLOTS,
 } from "@laxelore/protocol/wire.js";
 import { ACCOUNT, PASSWORD, RawClient, whileFailing } from "../helpers.js";
 import { ask, loaded } from "../security/player.js";
@@ -408,7 +409,7 @@ test("a buy that fails after the item was added leaves gold and bag as they were
 
 test("a quest turn-in that fails or has no room for every reward grants nothing", async (t) => {
   t.mock.method(console, "error", () => {});
-  const bag: (Item | null)[] = Array.from({ length: 60 }, () => makeItem(2180001));
+  const bag: (Item | null)[] = Array.from({ length: BAG_SLOTS }, () => makeItem(2180001));
   bag[59] = null;
   await makeLxteste1({ bag, level: 1, exp: 0, money: 10, at: [357, 450] });
   await app.ctx.db.insert(characterQuests).values({ characterId: CHAR, questId: 10010, state: 1, progress: [0, 0, 0, 0] });
@@ -611,7 +612,7 @@ test("fits counts what stacks take before asking for free slots", async () => {
   const data = await npcOf(app.ctx).tables();
   const most = data.maxStack(5111002);
   assert.ok(most > 1);
-  const bag: (Item | null)[] = Array.from({ length: 60 }, () => makeItem(2180001));
+  const bag: (Item | null)[] = Array.from({ length: BAG_SLOTS }, () => makeItem(2180001));
   bag[0] = makeItem(5111002, most - 1);
   bag[1] = null;
   await makeLxteste1({ bag, at: [357, 450] });

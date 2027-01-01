@@ -2,7 +2,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Reader } from "@laxelore/protocol/reader.js";
-import { decodeCharacterList, decodeMyCharacter } from "@laxelore/protocol/wire.js";
+import { BAG_SLOTS, decodeCharacterList, decodeMyCharacter } from "@laxelore/protocol/wire.js";
 import { decodeInventory } from "@laxelore/protocol/item-codec.js";
 import type { Frame } from "@laxelore/protocol/framing.js";
 import { eq } from "drizzle-orm";
@@ -133,6 +133,14 @@ test("captured handshake: same ids, sizes and bytes", async () => {
     }
     const got: Frame = await client.next();
     assert.equal(got.id, f.id, `expected ${f.id}, got ${got.id}`);
+    if (f.id === 34006) {
+      // Our bag has more slots than the original's (owner's decision): the same bytes, then the empty ones.
+      assert.equal(got.body.length, f.bytes.length + (BAG_SLOTS - 60) * 64);
+      assert.ok(got.body.subarray(f.bytes.length).every((b) => b === 0));
+      got.body = got.body.subarray(0, f.bytes.length);
+      // The header names the length as well.
+      got.body.set(f.bytes.subarray(0, 4));
+    }
     assert.equal(got.body.length, f.bytes.length, `size of ${f.id}`);
     if (f.id === 11001) token = new DataView(got.body.buffer, got.body.byteOffset).getUint32(2, true);
     const a = masked(f.id, got.body);

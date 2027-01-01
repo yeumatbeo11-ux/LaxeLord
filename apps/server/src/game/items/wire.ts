@@ -3,7 +3,7 @@ import { ItemMessage, writeItemSlot, type ItemSlot } from "@laxelore/protocol/it
 import type { Frame } from "@laxelore/protocol/framing.js";
 
 export const ItemOp = { move: 2, moved: 3, count: 6, picked: 9 } as const;
-export const MoneyKind = { pickUp: 10 } as const;
+export const MoneyKind = { drop: 1, pickUp: 10 } as const;
 export const GROUND = 10;
 
 export const EMPTY_SLOT: ItemSlot = { owner: 0, container: 0, slot: 0, item: null };

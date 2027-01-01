@@ -247,6 +247,33 @@ test("player script on our own server", { timeout: 900_000 }, async (t) => {
     await setLoot(false);
   });
 
+  await t.test("the bag: five pages in one row, sorted by its button; an item and gold dropped and picked up", async () => {
+    await page.keyboard.press("KeyI");
+    const sort = page.locator(".it-pages .it-sort:visible");
+    await sort.waitFor();
+    const tabs = await page.locator(".it-pages .it-tab:visible").evaluateAll((all) => all.map((tab) => tab.getBoundingClientRect().top));
+    assert.deepEqual([tabs.length, new Set(tabs).size], [5, 1]);
+    const { bag: was, money } = await bag();
+    await store("(s) => s.move({ place: \"bag\", slot: s.bag.findIndex(Boolean) }, { place: \"bag\", slot: 99 })");
+    await until("an item on the last page", () => store<boolean>("(s) => s.bag[99] !== null"));
+    await sort.click();
+    await until("sorted", async () => (await bag()).bag.every(([slot], i) => slot === i));
+    assert.equal((await bag()).bag.length, was.length);
+    await page.keyboard.press("KeyI");
+
+    const [[, itemId, count]] = (await bag()).bag as [[number, number, number]];
+    const lies = (item: number) => store<number | undefined>("(s, item) => s.ground().find((g) => g.itemId === item)?.objectId", item);
+    await store("(s, n) => s.drop(0, n)", count);
+    const pile = await until("the item on the ground", () => lies(itemId));
+    await store("(s, id) => s.pickUp(id)", pile);
+    await until("the item back", async () => (await bag()).bag.length === was.length);
+    await store("(s, n) => s.dropMoney(n)", money);
+    const gold = await until("the gold on the ground", () => lies(70000));
+    assert.equal((await bag()).money, 0);
+    await store("(s, id) => s.pickUp(id)", gold);
+    await until("the gold back", async () => (await bag()).money === money);
+  });
+
   await t.test("auto attack kills on its own until the player walks", async () => {
     const auto = (): Promise<{ on: boolean; target: number | null; shown: boolean }> =>
       page.evaluate(() => {

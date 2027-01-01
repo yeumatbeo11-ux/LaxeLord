@@ -1,8 +1,10 @@
 import { ClientMessage } from "@laxelore/protocol/ids.js";
 import { decodeItemUpdate, ItemMessage, type ItemSlot } from "@laxelore/protocol/item-codec.js";
+import { SORT_FRAME_ID, sortReply } from "@laxelore/protocol/item-sort.js";
 import type { ServerContext } from "../../core/context.js";
 import type { GameSession } from "../../core/session.js";
-import { errorCode } from "../../core/wire.js";
+import { withinLimit, type Limit } from "../../core/rate.js";
+import { errorCode, readRequest } from "../../core/wire.js";
 import { worldOf } from "../world/service.js";
 import { CELL, GroundObject } from "../world/objects.js";
 import { spaceGatesOf } from "../world/space-gates.js";
@@ -12,9 +14,11 @@ import { isAttackCode } from "../combat/index.js";
 import { loadBonus } from "../combat/stats.js";
 import { partyOf } from "../party/index.js";
 import { charUiFrame, useItemReply } from "../combat/wire.js";
+import { isPlain } from "../npc/bag.js";
 import { bagChanged } from "../npc/index.js";
 import { GOLD, ItemType, itemData } from "./data.js";
 import { Box, Inventory, type Place } from "./inventory.js";
+import { sortPlace } from "./sort.js";
 import { EMPTY_SLOT, GROUND, ItemOp, MoneyKind, itemUpdate } from "./wire.js";
 
 export { itemData, ItemData } from "./data.js";
@@ -23,6 +27,8 @@ export { Inventory, weightOf } from "./inventory.js";
 const Err = { tooFar: 40, gone: 54, notInBag: 101, cannot: 103, noRoom: 123, notNow: 125 } as const;
 const PICK_REACH = 8 * CELL;
 const OWNER_MS = 30_000;
+/** Everybody near is told of each pile, and it lies there for minutes. */
+const DROPS: Limit = { burst: 30, everyMs: 500 };
 
 export function register(ctx: ServerContext): void {
   const w = worldOf(ctx);
@@ -57,7 +63,10 @@ export function register(ctx: ServerContext): void {
     let placed: Place[] | null;
     try {
       const data = await itemData(ctx);
-      placed = await ctx.saves.transact(c, async ({ db }) => (await Inventory.open(db, c.id, data)).add(g.itemId, g.count));
+      placed = await ctx.saves.transact(c, async ({ db }) => {
+        const inv = await Inventory.open(db, c.id, data);
+        return g.item ? inv.put(g.item) : inv.add(g.itemId, g.count);
+      });
     } catch (e) {
       console.error("[items] pick up:", e);
       g.claimed = false;
@@ -73,6 +82,52 @@ export function register(ctx: ServerContext): void {
     return 0;
   };
 
+  /** Each lies there only once the bag or the purse without it is saved: a crash may lose it, never double it. */
+  const drop = async (s: GameSession, c: NonNullable<GameSession["char"]>, from: ItemSlot): Promise<number> => {
+    const p = w.standing(s);
+    if (c.hp <= 0 || !p || from.owner !== c.id || from.container !== Box.bag) return Err.cannot;
+    if (!withinLimit(s, "items.drop", DROPS)) return Err.notNow;
+    const { mapId } = p;
+    const at = p.at(w.now());
+    const data = await itemData(ctx);
+    const left = await ctx.saves.transact(c, async ({ db, onCommit }) => {
+      const inv = await Inventory.open(db, c.id, data);
+      const have = inv.item(Box.bag, from.slot);
+      const count = from.item?.count ?? 0;
+      if (!have || have.id !== from.item?.id || count < 1 || count > have.count) return null;
+      const whole = data.maxStack(have.id) > 1 && isPlain(have) ? undefined : { ...have, count };
+      onCommit(() => void w.dropItem(mapId, at, have.id, count, c.id, w.now(), 0, whole));
+      return inv.setCount(Box.bag, from.slot, have.count - count);
+    });
+    if (!left) return Err.notInBag;
+    s.send(itemUpdate(c.id, ItemOp.moved, 0, slotOf(s, left), { owner: c.id, container: GROUND, slot: 0, item: null }));
+    await bagChanged(ctx, s);
+    return 0;
+  };
+
+  const dropGold = async (s: GameSession, c: NonNullable<GameSession["char"]>, amount: number): Promise<number> => {
+    const p = w.standing(s);
+    if (c.hp <= 0 || !p) return Err.cannot;
+    if (!withinLimit(s, "items.drop", DROPS)) return Err.notNow;
+    const { mapId } = p;
+    const at = p.at(w.now());
+    const done = await ctx.saves.transact(c, async ({ c: draft, onCommit }) => {
+      if (amount < 1 || amount > draft.money) return false;
+      draft.money -= amount;
+      onCommit(() => void w.dropItem(mapId, at, GOLD, amount, c.id));
+      return true;
+    });
+    if (done) s.send(moneyFrame(c.id, c.money));
+    return done ? 0 : Err.cannot;
+  };
+
+  /** A failed write has been rolled back. */
+  const orCannot = (work: Promise<number>): Promise<number> =>
+    work.catch((e: unknown) => {
+      console.error("[items] drop:", e);
+      return Err.cannot;
+    });
+
   ctx.on(ItemMessage.updateItem, async (s, r) => {
     const u = decodeItemUpdate(r);
     const c = s.char;
@@ -84,6 +139,10 @@ export function register(ctx: ServerContext): void {
     if (u.from.container === GROUND && u.to.container === Box.bag) {
       // The slot asked for is ignored: the client always names slot 0.
       const error = u.to.owner === c.id ? await pickUp(s, c, u.from.owner) : Err.cannot;
+      return error ? fail(error) : true;
+    }
+    if (u.to.container === GROUND) {
+      const error = await orCannot(drop(s, c, u.from));
       return error ? fail(error) : true;
     }
     const boxes = new Set<number>([Box.bag, Box.equipment]);
@@ -148,9 +207,23 @@ export function register(ctx: ServerContext): void {
 
   ctx.on(ItemMessage.moveMoney, async (s, r) => {
     const c = s.char;
-    if (!c || r.u16(16) !== MoneyKind.pickUp) return false;
-    const error = await pickUp(s, c, r.u32(18));
+    const kind = r.u16(16);
+    if (!c || (kind !== MoneyKind.pickUp && kind !== MoneyKind.drop)) return false;
+    const error = await (kind === MoneyKind.drop ? orCannot(dropGold(s, c, r.u32(18))) : pickUp(s, c, r.u32(18)));
     if (error) s.send(errorCode(c.id, ItemMessage.moveMoney, error));
     return true;
+  });
+
+  ctx.on(SORT_FRAME_ID, async (s, _r, f) => {
+    const q = readRequest(f);
+    if (!s.char || !q) return;
+    if (q.op === "hello") s.send(sortReply({ t: "can" }));
+    if (q.op !== "sort") return;
+    try {
+      s.sendAll(await sortPlace(ctx, s, q.place));
+    } catch (e) {
+      console.error("[items] sort:", e);
+      s.send(sortReply({ t: "no", why: "failed" }));
+    }
   });
 }

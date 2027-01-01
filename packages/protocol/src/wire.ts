@@ -611,9 +611,15 @@ export function decodeChat(r: Reader): Chat {
 
 export const decodeAnnounce = (r: Reader): { text: string } => ({ text: r.freeText(16, r.size - 16, r.size - 16) });
 
+/** Five pages of 20; the original had 60, and its captured frames still decode by their length. */
+export const BAG_SLOTS = 100;
+
+/** How many bag slots a 34006 of this length holds. */
+export const bagSlotsIn = (r: Reader): number => Math.min(BAG_SLOTS, Math.floor((r.size - 24) / ITEM_STRIDE));
+
 export const decodeInventory = (r: Reader): { weight: number; items: (WireItem | null)[] } => ({
   weight: r.i32(20),
-  items: decodeItems(r, 24, 60),
+  items: decodeItems(r, 24, bagSlotsIn(r)),
 });
 
 export interface ItemPlace {

@@ -1,4 +1,5 @@
 import type { Frame } from "@laxelore/protocol/framing.js";
+import type { Item } from "@laxelore/protocol/item-codec.js";
 import type { ServerContext } from "../../core/context.js";
 import type { CharacterRow, GameSession } from "../../core/session.js";
 import { Container, bySlot, loadItems } from "../../core/characters.js";
@@ -319,10 +320,10 @@ export class WorldService {
     return here.spawn({ templateId, x: at.x, y: at.y, radius: 2 * CELL, fixed: false, once: true, loot }, this.now());
   }
 
-  dropItem(mapId: number, at: XY, itemId: number, count: number, ownerId: number, now = this.now(), partyId = 0): GroundObject | undefined {
+  dropItem(mapId: number, at: XY, itemId: number, count: number, ownerId: number, now = this.now(), partyId = 0, item?: Item): GroundObject | undefined {
     const here = this.ready.get(mapId);
     if (!here) return undefined;
-    const g = new GroundObject(this.nextId(Kind.ground), itemId, count, at, ownerId, now, partyId);
+    const g = new GroundObject(this.nextId(Kind.ground), itemId, count, at, ownerId, now, partyId, item);
     here.add(g, now);
     for (const v of this.viewers.values()) {
       const w = this.wanted(v, now).get(g.id);

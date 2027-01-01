@@ -38,8 +38,9 @@ import {
   type ItemUpdate,
   type MapItem,
 } from "@laxelore/protocol/item-codec.js";
+import { parseSortReply, sortHello, sortRequest, SORT_FRAME_ID } from "@laxelore/protocol/item-sort.js";
 import { Reader, type Vec3 } from "@laxelore/protocol/reader.js";
-import { decodeLevelUp, decodeVitals, encodeEmpty, type QuickSlot, type Stats } from "@laxelore/protocol/wire.js";
+import { BAG_SLOTS, decodeLevelUp, decodeVitals, encodeEmpty, type QuickSlot, type Stats } from "@laxelore/protocol/wire.js";
 import { itemErrorText, skillErrorText } from "../social/card/errors.js";
 import {
   buyPrice,
@@ -64,7 +65,6 @@ import { MADE_SETS_MESSAGE, parseMadeSets } from "../social/card/made-sets.js";
 import { nextSkillLevel } from "../social/card/skill-rules.js";
 import { countedName, itemText, type ItemTextKey } from "../social/card/texts.js";
 import type { Item, ItemInfo, NpcInfo, SkillInfo } from "../social/card/types.js";
-import { parseSortReply, sortHello, sortRequest, SORT_FRAME_ID } from "./sort.js";
 import { Teachers } from "./teachers.js";
 
 const SORT_WAIT_MS = 3e3;
@@ -160,7 +160,7 @@ export class ItemStore {
   charId = 0;
   gender = 1;
   stats: StoreStats | null = null;
-  bag = emptySlots(60);
+  bag = emptySlots(BAG_SLOTS);
   equip = emptySlots(13);
   storage = emptySlots(45);
   storageMoney = 0;
@@ -356,7 +356,7 @@ export class ItemStore {
     Object.assign(this, {
       charId: 0,
       stats: null,
-      bag: emptySlots(60),
+      bag: emptySlots(BAG_SLOTS),
       equip: emptySlots(13),
       storage: emptySlots(45),
       storageMoney: 0,

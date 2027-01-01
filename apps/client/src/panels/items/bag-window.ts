@@ -1,3 +1,4 @@
+import { BAG_SLOTS } from "@laxelore/protocol/wire.js";
 import { pair } from "../../i18n/i18n.js";
 import { classNames } from "../../ui/classes.js";
 import { el, setText, setVar } from "../../ui/dom.js";
@@ -54,7 +55,7 @@ export function bagWindow(
       String(set + 1),
     ),
   );
-  const pages = new SlotPages("bag", 60, store, windows);
+  const pages = new SlotPages("bag", BAG_SLOTS, store, windows);
   const gold = el("b");
   const weight = el("b");
   const load = tagThing(el("div", "it-load", {}, el("i"), weight), { t: "about", what: "carry" });

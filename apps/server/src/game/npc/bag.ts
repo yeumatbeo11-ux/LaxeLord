@@ -1,12 +1,13 @@
 import { and, eq } from "drizzle-orm";
 import { makeItem, type Item } from "@laxelore/protocol/item-codec.js";
+import { BAG_SLOTS } from "@laxelore/protocol/wire.js";
 import type { Db } from "../../db/client.js";
 import { characterItems } from "../items/schema.js";
 import { toItem, type ItemRow } from "../../core/characters.js";
 import type { NpcData } from "./data.js";
 
 export const Box = { bag: 1, equipment: 3, storage: 4, shop: 8 } as const;
-export const SIZE: Record<number, number> = { [Box.bag]: 60, [Box.equipment]: 13, [Box.storage]: 45 };
+export const SIZE: Record<number, number> = { [Box.bag]: BAG_SLOTS, [Box.equipment]: 13, [Box.storage]: 45 };
 
 export interface Change {
   slot: number;

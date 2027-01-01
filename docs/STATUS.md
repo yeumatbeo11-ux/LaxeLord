@@ -14,6 +14,18 @@ first when starting or resuming; it is the source of truth after compaction.
   (Playwright's own Chromium is not installed).
 - An intermittent native V8 crash (Node 24.24.0) can fail one test file; rerun.
 
+## Drop, sort, 5 bag pages — done 2027-01-01 (uncommitted)
+
+- Items and gold can be dropped; sort works for bag and storage
+  (`game/items/sort.ts`, frame defs in `protocol/src/item-sort.ts`).
+- `BAG_SLOTS = 100` (`protocol/src/wire.ts`). Inventory frame 34006 grew from
+  3864 to 6424 bytes: restart server and reload client together.
+- Checks (coder run): typecheck OK, build OK (one CSS warning), server tests
+  398/398, `play.e2e.ts` 24/24.
+- Open (owner): quest items can be dropped and picked up by others after 30 s.
+- Open: splitting a stack in the bag seems to move the whole stack (read from
+  code, not tested).
+
 ## Skill quest fix and starter quest — done 2027-01-01 (uncommitted)
 
 - Skill quests (10070, 11670) store a first-to-last skill code range in `need`;

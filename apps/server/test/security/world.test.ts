@@ -4,7 +4,7 @@ import type { Frame } from "@laxelore/protocol/framing.js";
 import { ClientMessage } from "@laxelore/protocol/ids.js";
 import { Container, GOLD_ITEM_ID, MoneyMove, decodeItemUpdate, encodeMoveItem, encodeMoveMoney, makeItem } from "@laxelore/protocol/item-codec.js";
 import { Reader } from "@laxelore/protocol/reader.js";
-import { ProcessRequest, encodeAttack, encodeMove, encodeProcessRequest, encodeWarp } from "@laxelore/protocol/wire.js";
+import { BAG_SLOTS, ProcessRequest, encodeAttack, encodeMove, encodeProcessRequest, encodeWarp } from "@laxelore/protocol/wire.js";
 import { Writer } from "@laxelore/protocol/writer.js";
 import { startTestServer, type TestServer } from "../helpers.js";
 import { combatOf } from "../../src/game/combat/index.js";
@@ -186,7 +186,7 @@ test("the ground: an item moved to the bag lands there once and leaves the groun
 
 test("the ground: a refused move to the bag says why and changes nothing", async () => {
   const p = await join(server, "secmoveno", { at: [300, 300] });
-  const full = await join(server, "secfull", { at: [300, 300], bag: Array.from({ length: 60 }, () => [2123001, 1]) });
+  const full = await join(server, "secfull", { at: [300, 300], bag: Array.from({ length: BAG_SLOTS }, () => [2123001, 1]) });
   const here = where(p);
   const far = w.dropItem(MIODEN, { x: here.x + 9 * CELL, y: here.y }, POTION, 3, 0)!;
   const owned = w.dropItem(MIODEN, here, POTION, 3, full.id)!;

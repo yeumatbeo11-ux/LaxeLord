@@ -1,4 +1,4 @@
-import type { Frame } from "@laxelore/protocol/framing.js";
+import type { Frame } from "./framing.js";
 
 export const SORT_FRAME_ID = 48290;
 export const SORT_JSON_OFFSET = 12;
@@ -26,6 +26,8 @@ export const sortFrame = (payload: object): Frame => {
   body.set(json, SORT_JSON_OFFSET);
   return { id: SORT_FRAME_ID, body };
 };
+
+export const sortReply = (reply: SortReply): Frame => sortFrame(reply);
 
 export const sortHello = (): Frame => sortFrame({ op: "hello" });
 

@@ -7,6 +7,7 @@ import type { Frame } from "@laxelore/protocol/framing.js";
 import { ServerMessage } from "@laxelore/protocol/ids.js";
 import { ItemMessage, decodeItemUpdate, type Item } from "@laxelore/protocol/item-codec.js";
 import { Reader } from "@laxelore/protocol/reader.js";
+import { BAG_SLOTS } from "@laxelore/protocol/wire.js";
 import { loadConfig } from "../../src/config.js";
 import { loadCharacter } from "../../src/core/characters.js";
 import { enterBundle } from "../../src/core/enter.js";
@@ -172,7 +173,7 @@ test("making: only what is known, for the materials, with the maker's name on it
 });
 
 test("nothing is lost when the bag is full or the database fails", async () => {
-  const full = await join(server, "packed", { bag: [[BRANCH, 2], [COPPER, 6], ...Array(58).fill([SWORD, 1])] });
+  const full = await join(server, "packed", { bag: [[BRANCH, 2], [COPPER, 6], ...Array(BAG_SLOTS - 2).fill([SWORD, 1])] });
   knowing(full, SWORD_BIT);
   const before = await state(server, full);
   assert.equal((await craftOf(full, CraftMode.one, SWORD_RECIPE)).reply.error, CraftError.bagFull);
@@ -296,7 +297,7 @@ test("gathering ends without a plant on walking off, stopping, bad luck or a ful
   assert.equal(w().object(node.id), node, "still there");
   assert.deepEqual(await bag(p), []);
 
-  const full = await inForest("laden", Array(60).fill([SWORD, 1]));
+  const full = await inForest("laden", Array(BAG_SLOTS).fill([SWORD, 1]));
   place(server, full, node.to.x + 20, node.to.y);
   assert.equal((await collect(full, node.id)).error, 123);
   p.s.char!.level = 1;

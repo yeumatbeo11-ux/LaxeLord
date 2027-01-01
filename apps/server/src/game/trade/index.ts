@@ -1,12 +1,13 @@
 import { ClientMessage, SPACE_GATE } from "@laxelore/protocol/ids.js";
 import { ItemMessage, decodeItemUpdate } from "@laxelore/protocol/item-codec.js";
+import { SORT_FRAME_ID, sortReply } from "@laxelore/protocol/item-sort.js";
 import { HandshakeType, PartyMessage, decodeHandshake, decodeRequest } from "@laxelore/protocol/party.js";
 import { decodeGateTravel, encodeGateNews } from "@laxelore/protocol/space-gate.js";
 import { TRADE_START, TradeMessage, decodeTradeAccept, decodeTradeChange, decodeTradeLock } from "@laxelore/protocol/trade.js";
 import type { ServerContext } from "../../core/context.js";
 import type { GameHandler } from "../../core/registry.js";
 import type { GameSession } from "../../core/session.js";
-import { announce, errorCode } from "../../core/wire.js";
+import { announce, errorCode, readRequest } from "../../core/wire.js";
 import { isAttackCode } from "../combat/index.js";
 import { useItemReply } from "../combat/wire.js";
 import { CraftMessage } from "../craft/wire.js";
@@ -82,6 +83,11 @@ function freeze(ctx: ServerContext, busy: (s: GameSession) => boolean): void {
   });
   on(ItemMessage.moveMoney, (s) => {
     s.send(errorCode(s.charId, ItemMessage.moveMoney, CANNOT));
+    return true;
+  });
+  on(SORT_FRAME_ID, (s, _r, f) => {
+    if (readRequest(f)?.op !== "sort") return false;
+    s.send(sortReply({ t: "no", why: tradesOf(ctx).of(s) ? "trade" : "busy" }));
     return true;
   });
   on(PartyMessage.request, (s, r) => {

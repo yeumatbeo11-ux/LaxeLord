@@ -30,7 +30,7 @@ export async function openStorage(n: NpcService, s: GameSession, objectId: numbe
   });
 }
 
-async function atStorage(n: NpcService, s: GameSession): Promise<boolean> {
+export async function atStorage(n: NpcService, s: GameSession): Promise<boolean> {
   const id = n.session(s).storageNpc;
   return id !== 0 && (await n.near(s, id))?.info.storage === true;
 }

@@ -3,6 +3,7 @@ import { Writer } from "@laxelore/protocol/writer.js";
 import { ServerMessage, OPEN_TEXT } from "@laxelore/protocol/ids.js";
 import { writeItem, type Item } from "@laxelore/protocol/item-codec.js";
 import type { TextCodec } from "@laxelore/protocol/text-codec.js";
+import { BAG_SLOTS } from "@laxelore/protocol/wire.js";
 import type { Frame } from "@laxelore/protocol/framing.js";
 
 const frame = (id: number, body: Uint8Array): Frame => ({ id, body });
@@ -201,8 +202,6 @@ export const hpMp = (objectId: number, hp: number, mp: number, maxHp: number, ma
 
 export const changeMotion = (objectId: number, motion: number, moveSpeed: number, attackSpeed: number): Frame =>
   frame(ServerMessage.ChangeMotion, new Writer(21).header(objectId).u8(16, motion).u16(17, moveSpeed).u16(19, attackSpeed).body);
-
-export const BAG_SLOTS = 60;
 
 export function inventory(charId: number, weight: number, items: (Item | null)[]): Frame {
   const w = new Writer(24 + BAG_SLOTS * 64).header(charId).u32(20, weight);

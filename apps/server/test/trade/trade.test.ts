@@ -4,7 +4,9 @@ import { eq, inArray } from "drizzle-orm";
 import type { Frame } from "@laxelore/protocol/framing.js";
 import { MoneyMove, decodeItemUpdate, encodeMoveItem, encodeMoveMoney, encodeUseItem, makeItem, type Item } from "@laxelore/protocol/item-codec.js";
 import { HandshakeResult, HandshakeStage, HandshakeType, PartyMessage, encodeHandshake, encodeRequest } from "@laxelore/protocol/party.js";
+import { parseSortReply, sortRequest } from "@laxelore/protocol/item-sort.js";
 import { Reader } from "@laxelore/protocol/reader.js";
+import { BAG_SLOTS } from "@laxelore/protocol/wire.js";
 import { encodeGateTravel, decodeGateNews } from "@laxelore/protocol/space-gate.js";
 import {
   TRADE_START,
@@ -223,8 +225,12 @@ test("dupe: during a trade nothing leaves the bag another way, and gold is not s
     encodeUseItem(a.id, POTION, 0, 1, 1),
     encodeMoveMoney(a.id, MoneyMove.storage, 50),
     encodeGateTravel(40003),
+    encodeMoveItem(a.id, mine, slot(a.id, 10, 0)),
+    encodeMoveMoney(a.id, MoneyMove.drop, 50),
+    sortRequest("bag"),
   );
-  assert.equal(out.filter((f) => f.id === 34034 && decodeItemUpdate(new Reader(f)).error !== 0).length, 4);
+  assert.deepEqual(out.map(parseSortReply).filter(Boolean), [{ t: "no", why: "trade" }]);
+  assert.equal(out.filter((f) => f.id === 34034 && decodeItemUpdate(new Reader(f)).error !== 0).length, 5);
   assert.ok(out.some((f) => decodeGateNews(f)?.t === "refused"));
   assert.deepEqual(await owned(a, b), was);
   a.store.cancelTrade();
@@ -346,7 +352,7 @@ test("a swap that fails in the DB, or finds an item changed, moves nothing and c
 });
 
 test("no space and too heavy are refused; a full bag may swap one for one", async () => {
-  const swords = Array.from({ length: 60 }, (): [number, number] => [SWORD, 1]);
+  const swords = Array.from({ length: BAG_SLOTS }, (): [number, number] => [SWORD, 1]);
   const [a, b] = await open({ bag: [[POTION, 5]] }, { bag: swords });
   const both = async (x: Social, y: Social): Promise<void> => {
     await settle(x, y);

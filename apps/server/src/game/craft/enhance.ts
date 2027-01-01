@@ -17,6 +17,8 @@ import { CraftOp, EnhanceError, onAnvil } from "./wire.js";
  * a lost connection loses nothing, and what lies there is looked at again when it is enhanced.
  */
 const anvil = (s: GameSession): [number, number] => s.state("craft.anvil", (): [number, number] => [-1, -1]);
+export const isLaid = (s: GameSession): boolean => anvil(s).some((slot) => slot >= 0);
+export const clearAnvil = (s: GameSession): void => s.dropState("craft.anvil");
 const bagOf = (ctx: ServerContext, s: GameSession): Promise<Container> => Container.open(ctx.db, s.charId, Box.bag);
 
 /** Empties the anvil on the client and shows the bag as it is. */

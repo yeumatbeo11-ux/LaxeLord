@@ -4,7 +4,7 @@ import { eq, inArray } from "drizzle-orm";
 import type { Frame } from "@laxelore/protocol/framing.js";
 import { ClientMessage } from "@laxelore/protocol/ids.js";
 import { Reader } from "@laxelore/protocol/reader.js";
-import { encodeDeleteCharacter } from "@laxelore/protocol/wire.js";
+import { BAG_SLOTS, encodeDeleteCharacter } from "@laxelore/protocol/wire.js";
 import { startApp } from "../../src/app.js";
 import { limitsUsed } from "../../src/core/rate.js";
 import { characters } from "../../src/core/schema.js";
@@ -302,7 +302,7 @@ test("closed, its goods and orders stay until it opens again or all is taken bac
   assert.deepEqual([a.market.mine.name, a.market.mine.goods.length, a.market.mine.wanted.length], ["Better things", 1, 1]);
   assert.deepEqual(await say(a, OPEN, { op: "close" }), ["", ""]);
   // A full bag: the gold comes back, the potions do not.
-  await db().insert(characterItems).values(Array.from({ length: 60 }, (_, slot) => ({ characterId: a.id, container: 1, slot, itemId: SWORD, count: 1 })).filter((i) => i.slot !== 1));
+  await db().insert(characterItems).values(Array.from({ length: BAG_SLOTS }, (_, slot) => ({ characterId: a.id, container: 1, slot, itemId: SWORD, count: 1 })).filter((i) => i.slot !== 1));
   assert.deepEqual(await say(a, { op: "empty" }), [""]);
   assert.deepEqual([a.s.char!.money, (await goodsOf(a.id)).length, (await ordersOf(a.id)).length], [100, 1, 0]);
   const [why] = await say(a, { op: "empty" });

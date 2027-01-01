@@ -1,13 +1,12 @@
 import type { Frame } from "@laxelore/protocol/framing.js";
 import { ClientMessage } from "@laxelore/protocol/ids.js";
-import { WarpType } from "@laxelore/protocol/wire.js";
+import { BAG_SLOTS, WarpType } from "@laxelore/protocol/wire.js";
 import type { ServerContext } from "./context.js";
 import type { GameSession, Phase } from "./session.js";
 import { weightOf } from "../game/items/inventory.js";
 import { Container, bySlot, loadItems, loadQuests } from "./characters.js";
 import { CELL } from "./creation.js";
 import {
-  BAG_SLOTS,
   EQUIPMENT_SLOTS,
   announce,
   changeMotion,

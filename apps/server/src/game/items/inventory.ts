@@ -1,5 +1,6 @@
 import { and, eq, inArray } from "drizzle-orm";
 import { makeItem, type Item } from "@laxelore/protocol/item-codec.js";
+import { BAG_SLOTS } from "@laxelore/protocol/wire.js";
 import type { Db } from "../../db/client.js";
 import { toItem, type ItemRow } from "../../core/characters.js";
 import { characterItems } from "./schema.js";
@@ -7,7 +8,7 @@ import type { ServerContext } from "../../core/context.js";
 import { ItemType, itemData, type ItemData } from "./data.js";
 
 export const Box = { bag: 1, equipment: 3 } as const;
-export const SIZE: Record<number, number> = { [Box.bag]: 60, [Box.equipment]: 13 };
+export const SIZE: Record<number, number> = { [Box.bag]: BAG_SLOTS, [Box.equipment]: 13 };
 
 export interface Place {
   box: number;
@@ -133,20 +134,27 @@ export class Inventory {
       left -= n;
     }
     while (left > 0) {
-      const slot = bag.findIndex((r) => r === null);
       const n = Math.min(left, most);
       const item = makeItem(itemId, n);
       const rule = this.data.rule(itemId);
       if (rule?.type === ItemType.equipment) item.durability = rule.durability;
-      const [made] = await this.db
-        .insert(characterItems)
-        .values({ characterId: this.charId, container: Box.bag, slot, itemId, count: n, durability: item.durability })
-        .returning();
-      bag[slot] = made!;
-      out.push(this.place(Box.bag, slot));
+      out.push(...(await this.put(item))!);
       left -= n;
     }
     return out;
+  }
+
+  /** An item with all it has, in the first free slot; null without one. */
+  async put({ id: itemId, ...rest }: Item): Promise<Place[] | null> {
+    const bag = this.boxes.get(Box.bag)!;
+    const slot = bag.findIndex((r) => r === null);
+    if (slot < 0) return null;
+    const [made] = await this.db
+      .insert(characterItems)
+      .values({ characterId: this.charId, container: Box.bag, slot, itemId, ...rest })
+      .returning();
+    bag[slot] = made!;
+    return [this.place(Box.bag, slot)];
   }
 }
 
