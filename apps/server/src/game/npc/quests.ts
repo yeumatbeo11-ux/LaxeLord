@@ -68,7 +68,7 @@ export function book(n: NpcService, data: NpcData, s: GameSession, all: Map<numb
   );
 }
 
-export async function save({ db, c }: Op, questId: number, st: QuestState | undefined): Promise<void> {
+export async function save({ db, c }: Pick<Op, "db" | "c">, questId: number, st: QuestState | undefined): Promise<void> {
   const where = and(eq(characterQuests.characterId, c.id), eq(characterQuests.questId, questId));
   if (!st) {
     await db.delete(characterQuests).where(where);
@@ -125,6 +125,20 @@ const atNpc = async (n: NpcService, s: GameSession, r: Reader, work: (op: Op) =>
 
 export const accept = (n: NpcService, s: GameSession, r: Reader): Promise<Frame[]> => atNpc(n, s, r, (op) => acceptQuest(n, op, r));
 
+/** What is still to do; for a collect quest, what the bag holds is done already. */
+function begun(q: QuestDef, bag?: Container): QuestState {
+  const need = [0, 1, 2].map((i) => q.need[i]?.[1] ?? 0);
+  if (bag && q.what === QuestWhat.collect) need.forEach((v, i) => (need[i] = Math.max(0, v - bag.count(q.need[i]?.[0] ?? 0))));
+  return { state: ACTIVE, progress: [...need, counted(q) ? textSerial++ : 0] };
+}
+
+/** NEW: a fresh character has the first quest open to it accepted, so its player knows where to begin. */
+export async function acceptFirst(data: NpcData, db: Db, c: CharacterRow): Promise<void> {
+  const open = [...data.quests.values()].filter((q) => !q.bring.length && mayAccept(q, c, new Map(), []));
+  const first = open.sort((a, b) => a.id - b.id)[0];
+  if (first) await save({ db, c }, first.id, begun(first));
+}
+
 async function acceptQuest(n: NpcService, op: Op, r: Reader): Promise<Frame[]> {
   const { s, c, data } = op;
   const npcId = r.u32(56);
@@ -135,9 +149,7 @@ async function acceptQuest(n: NpcService, op: Op, r: Reader): Promise<Frame[]> {
   const bag = await n.open(op, Box.bag);
   if (!bag.fits(carried(q), data)) return [processEcho(s.charId, request, REFUSED)];
   const given = await grant(bag, carried(q), data);
-  const need = [0, 1, 2].map((i) => q.need[i]?.[1] ?? 0);
-  if (q.what === QuestWhat.collect) need.forEach((v, i) => (need[i] = Math.max(0, v - bag.count(q.need[i]?.[0] ?? 0))));
-  const st: QuestState = { state: ACTIVE, progress: [...need, counted(q) ? textSerial++ : 0] };
+  const st = begun(q, bag);
   all.set(q.id, st);
   await save(op, q.id, st);
   return [...added(s, given), processEcho(s.charId, request), book(n, data, s, all), ...(await weighed(n, op, bag, given))];
@@ -220,7 +232,9 @@ async function count(n: NpcService, op: Op, tracked: (questId: number, st: Quest
     if (!q) continue;
     let changed = false;
     q.need.forEach(([t], i) => {
-      if (t === target && (st.progress[i] ?? 0) > 0) {
+      // A skill quest names the first and the last code that count: 2000 to 9099 is every skill of every class.
+      const last = q.what === QuestWhat.skill ? (q.need[1]?.[0] ?? t) : t;
+      if (target >= t && target <= last && (st.progress[i] ?? 0) > 0) {
         st.progress[i]!--;
         changed = true;
       }

@@ -3,16 +3,17 @@ import assert from "node:assert/strict";
 import { LoginConnection } from "@laxelore/protocol/login-connection.js";
 import { GameConnection } from "@laxelore/protocol/game-connection.js";
 import { ServerError } from "@laxelore/protocol/errors.js";
-import { FrameDecoder, encodeFrame } from "@laxelore/protocol/framing.js";
+import { FrameDecoder, encodeFrame, type Frame } from "@laxelore/protocol/framing.js";
 import { ClientMessage, ServerMessage } from "@laxelore/protocol/ids.js";
 import { Reader } from "@laxelore/protocol/reader.js";
 import { defaultCodec } from "@laxelore/protocol/text-codec.js";
 import { decodeDeleteCharacter, encodeDeleteCharacter, encodeGameServerLogin, type NewCharacter } from "@laxelore/protocol/wire.js";
 import { eq } from "drizzle-orm";
-import { ACCOUNT, PASSWORD, RawClient, startTestServer, type TestServer } from "./helpers.js";
-import { characters } from "../src/core/schema.js";
+import { ACCOUNT, PASSWORD, RawClient, startTestServer, whileFailing, type TestServer } from "./helpers.js";
+import { characters, classTemplates } from "../src/core/schema.js";
 import { PER_ACCOUNT, PER_IP, countFailure, lockedOut } from "../src/core/login-throttle.js";
 import { seedAccount } from "../src/db/seed-data.js";
+import { characterQuests } from "../src/game/npc/schema.js";
 
 let server: TestServer;
 
@@ -133,6 +134,44 @@ test("login → list → create → enter → back → quit", async () => {
     game.close();
   }
   assert.equal(await listWith(token), 1, "the token ends with the quit");
+});
+
+test("a new character starts with its first quest, or is not made at all", async (t) => {
+  const { db } = server.app.ctx;
+  await seedAccount(db, "starter", PASSWORD);
+  const { token } = await logIn("starter");
+  const game = new GameConnection({ url: `${server.base}/game`, account: "starter", token, pingIntervalMs: 0 });
+  const questsOf = (id: number) => db.select().from(characterQuests).where(eq(characterQuests.characterId, id));
+  try {
+    await game.connect();
+    t.mock.method(console, "error", () => {});
+    await whileFailing(db, "insert", "character_quests", async () => {
+      assert.equal(await codeOf(game.createCharacter(fighter("Halfway"))), 624);
+    });
+    assert.deepEqual(await db.select().from(characters).where(eq(characters.name, "Halfway")), []);
+
+    const templates = await db.select().from(classTemplates);
+    // The Mechanician has no quest of its own: the first one open to all.
+    for (const [classId, quest] of [[1, 10010], [7, 10040], [2, 10060]] as const) {
+      const { tribe, stats } = templates.find((c) => c.classId === classId)!;
+      const [strength = 0, condition = 0, agility = 0, intelligence = 0, wisdom = 0] = stats;
+      const made = await game.createCharacter({ ...fighter(`Starter${classId}`, { strength: strength + 5, condition, agility, intelligence, wisdom }), tribe, classId });
+      assert.deepEqual(await questsOf(made.charId), [{ characterId: made.charId, questId: quest, state: 1, progress: [0, 0, 0, 0] }]);
+    }
+
+    const books: number[][] = [];
+    game.on("unhandled", ((f: Frame) => {
+      // The quest book: 25 places of 45 bytes, the quest's id first.
+      if (f.id === 34030) books.push(Array.from({ length: 25 }, (_, i) => new Reader(f).u32(20 + i * 45)).filter(Boolean));
+    }) as never);
+    await game.enterWorld(game.characters.find((c) => c.name === "Starter1")!.charId);
+    await game.mapLoaded();
+    await game.ping();
+    assert.ok(books.length > 0);
+    for (const b of books) assert.deepEqual(b, [10010], "the client lists it on the first entry");
+  } finally {
+    game.close();
+  }
 });
 
 test("a dropped connection keeps its token", async () => {

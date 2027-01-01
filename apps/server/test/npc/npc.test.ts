@@ -727,6 +727,37 @@ test("a skill quest counts a cast that worked, and none that was refused", async
   await leave(c);
 });
 
+test("the skill quest of every class counts any class skill, an attack or one on oneself, and no other code", async () => {
+  const quest = 10070;
+  const gauge = 11670;
+  await makeLxteste1({ level: 1, at: [357, 450] });
+  await app.ctx.db.insert(characterQuests).values([quest, gauge].map((questId) => ({ characterId: CHAR, questId, state: 1, progress: [1, 0, 0, 0] })));
+  const c = await enter();
+  const s = app.ctx.online.get(accountId)!;
+  const combat = combatOf(app.ctx);
+  const target = (await worldOf(app.ctx).spawnOnce(s, 10001))!;
+  target.hp = target.maxHp = 10_000;
+  const request = frameAt("nia", 7426);
+  const used = reader({ id: request.id, body: bytes(request) }).u32(16);
+  const npcs = npcOf(app.ctx);
+  const left = (id: number) => npcs.session(s).quests!.get(id)!.progress[0];
+  const { skills } = await combat.data();
+  const onSelf = [...skills.values()].find((k) => k.code >= 8000 && k.target === "self" && !k.passive && !k.costHp)!.code;
+  // The Magician's first attack, the Fighter's at the next rank, and a buff.
+  for (const code of [8000, 2001, onSelf]) {
+    npcs.session(s).quests!.get(quest)!.progress = [1, 0, 0, 0];
+    s.char!.skills = [code];
+    s.char!.mp = 1000;
+    combat.fighter(s)!.ready.clear();
+    await ask(c, { id: request.id, body: patch(patch(bytes(request), 16, used, code), 65, HIT, target.id) });
+    for (let i = 0; i < 50 && left(quest) !== 0; i++) await new Promise((r) => setTimeout(r, 20));
+    assert.equal(left(quest), 0, `skill ${code}`);
+    assert.equal(left(gauge), 1, "gauge skills are others");
+  }
+  worldOf(app.ctx).removeObject(target);
+  await leave(c);
+});
+
 test("giving up a quest takes its items back and tells the weight", async () => {
   const q = [...(await npcOf(app.ctx).tables()).quests.values()].find((d) => !d.what && d.bring.length)!;
   const bag: (Item | null)[] = Array(60).fill(null);

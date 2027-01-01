@@ -159,6 +159,9 @@ test("player script on our own server", { timeout: 900_000 }, async (t) => {
     const seen = await g.seen();
     assert.ok(seen.some((e) => e.kind === "npc"), "no NPCs in sight");
     assert.ok(seen.some((e) => e.kind === "monster"), "no monsters in sight");
+    const first = page.locator(".lw-track.is-followed");
+    await first.waitFor();
+    assert.match(await first.innerText(), /Fighter Training/, "the first quest is followed from the start");
   });
 
   await t.test("walk", async () => {

@@ -17,6 +17,7 @@ import { LoginError, throttled } from "./login.js";
 import { PER_IP, countFailure, lockedOut } from "./login-throttle.js";
 import { verifyPassword } from "./password.js";
 import { accounts } from "./schema.js";
+import { acceptFirst, npcOf } from "../game/npc/index.js";
 import { maps } from "../game/world/schema.js";
 import { characterList, deleteCharacterResult, logout, makeCharacterResult, openText, userLoginPos } from "./wire.js";
 
@@ -113,8 +114,14 @@ export function registerSelect(ctx: ServerContext): void {
         quickBar: kit.quickBar,
       };
       const derived = ctx.rules.deriveStats(base);
+      // Loaded before the transaction: inside it, a read on the outer connection would wait forever.
+      const npcData = await npcOf(ctx).tables();
       try {
-        const made = await insertCharacter(ctx.db, { ...base, hp: derived.maxHp, mp: derived.maxMp }, kit.items);
+        const made = await ctx.db.transaction(async (tx) => {
+          const c = await insertCharacter(tx, { ...base, hp: derived.maxHp, mp: derived.maxMp }, kit.items);
+          await acceptFirst(npcData, tx, c);
+          return c;
+        });
         s.send(makeCharacterResult(s.accountId, 0, made.id, classId));
       } catch (e) {
         console.error("[create]", e);

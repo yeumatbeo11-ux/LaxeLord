@@ -18,6 +18,7 @@ import { moveMoney, moveStored, openStorage } from "./storage.js";
 import { NpcMessage, Process, ItemOp, money, processEcho, questList, skillBook } from "./wire.js";
 
 export { npcOf, NpcService } from "./service.js";
+export { acceptFirst } from "./quests.js";
 export { seedNpc } from "./seed.js";
 
 const STORAGE_MONEY = 4;

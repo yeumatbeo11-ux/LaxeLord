@@ -14,6 +14,19 @@ first when starting or resuming; it is the source of truth after compaction.
   (Playwright's own Chromium is not installed).
 - An intermittent native V8 crash (Node 24.24.0) can fail one test file; rerun.
 
+## Skill quest fix and starter quest — done 2027-01-01 (uncommitted)
+
+- Skill quests (10070, 11670) store a first-to-last skill code range in `need`;
+  the server matched exact codes, so only code 2000 counted. Fixed in
+  `game/npc/quests.ts`.
+- A new character now has its first quest accepted (`acceptFirst`). Mechanician,
+  Knight and Atalanta have no class quest and get 10060. Existing characters
+  unchanged.
+- Checks (coder run): typecheck OK, server tests 388/388, `play.e2e.ts` 23/23.
+  Build and the other two e2e files not run.
+- Not done: 11670 still cannot be completed (no gauge skills, 11660 not
+  tracked); goals of 11650, 11700, 11710 are not tracked.
+
 ## Levels 1 to 150: 25 maps, 173 monsters, 286 pieces of gear — done 2027-01-01 (uncommitted)
 
 Everything about it, with the commands: [MAPS-MONSTERS-ITEMS.md](MAPS-MONSTERS-ITEMS.md).
